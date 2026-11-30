@@ -95,6 +95,45 @@
     text-shadow:0 0 26px rgba(200,30,30,.85),0 3px 10px rgba(0,0,0,.9);transition:opacity .25s,transform .25s;}
   #busted.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
 
+  /* ---------- SLICE 3 — purpose loop HUD (jobs / rep / shop) ----------
+     Owned by Slice 3 only. Appended right after the GTA HUD block.
+     Amber + dusk-blue, same plate style as the rest of the HUD. */
+  #loopHud{position:absolute;top:calc(118px + env(safe-area-inset-top));left:12px;text-align:left;display:none;}
+  body.playing #loopHud{display:block;}
+  #loopRep{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:22px;font-weight:700;letter-spacing:.05em;
+    color:#8ec9ff;text-shadow:0 1px 3px rgba(0,0,0,.8);}
+  #loopRep small{font-size:13px;letter-spacing:.22em;color:var(--dim);font-weight:600;}
+  #loopJob{margin-top:3px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:15px;font-weight:600;
+    letter-spacing:.05em;color:var(--amber);text-shadow:0 1px 3px rgba(0,0,0,.8);display:none;max-width:46vw;}
+  #loopBtns{margin-top:7px;display:flex;gap:6px;pointer-events:auto;}
+  #loopBtns button{background:var(--plate);border:1px solid var(--line);border-radius:6px;color:var(--ink);
+    padding:6px 12px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:14px;font-weight:700;
+    letter-spacing:.12em;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
+  #loopBtns button:active{border-color:var(--amber);color:var(--amber);}
+  #loopPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(430px,92vw);max-height:78vh;
+    overflow-y:auto;background:rgba(10,11,13,.96);border:1px solid var(--line);border-left:3px solid var(--amber);
+    border-radius:8px;padding:16px 18px 18px;display:none;pointer-events:auto;z-index:8;
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
+  #loopPanel.open{display:block;}
+  #loopPanel h2{margin:0 0 2px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:26px;letter-spacing:.04em;}
+  #loopPanel h2 span{color:var(--amber);}
+  #loopPanel .lpSub{font-size:13px;color:var(--dim);margin-bottom:12px;line-height:1.45;}
+  #loopTabs{display:flex;gap:6px;margin-bottom:12px;}
+  #loopTabs button{flex:1;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:6px;color:var(--dim);
+    padding:7px 4px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:15px;font-weight:700;letter-spacing:.1em;}
+  #loopTabs button.sel{color:var(--ink);border-color:var(--amber);background:rgba(255,176,58,.16);}
+  .lpRow{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid rgba(255,255,255,.08);}
+  .lpRow .lpInfo{flex:1;min-width:0;}
+  .lpRow .lpName{font-size:16px;font-weight:600;}
+  .lpRow .lpDesc{font-size:12.5px;color:var(--dim);line-height:1.4;margin-top:1px;}
+  .lpRow .lpPay{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:16px;font-weight:700;color:#7dd87d;white-space:nowrap;}
+  .lpRow button{background:var(--amber);color:#141414;border:0;border-radius:6px;padding:8px 13px;
+    font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:15px;font-weight:700;letter-spacing:.06em;white-space:nowrap;}
+  .lpRow button:disabled{background:#3c3f45;color:#8a877e;}
+  .lpRow button.ghost{background:rgba(255,255,255,.08);color:var(--ink);border:1px solid var(--line);}
+  #loopClose{position:absolute;top:10px;right:12px;background:none;border:0;color:var(--dim);font-size:22px;line-height:1;padding:4px;}
+  #loopClose:active{color:var(--ink);}
+
   /* high effect (v25): a warm, hazy full-screen wash + soft edge
      vignette, driven by HighSystem. Pure DOM gradients — no
      backdrop blur, so it costs nothing on the GPU. The layer is
@@ -135,8 +174,14 @@
      loading bar, then a full-art title screen (PRESS START),
      then the console menu. Opaque and full-screen — it IS
      the game's front door, not a card over the page. */
-  #consoleUI{position:fixed;inset:0;z-index:30;background:#000;color:var(--ink);
+  #consoleUI{position:fixed;inset:0;z-index:30;background:transparent;color:var(--ink);
     font-family:"Barlow Condensed","Arial Narrow",sans-serif;overflow:hidden;}
+  /* The menu is cinematic, not a poster: the live 3D garage renders
+     behind it (the canvas sits under this layer) and the camera
+     drifts slowly while you are on the title/menu — see step().
+     Only the boot splash stays opaque black, so nothing unbuilt
+     ever flashes. If WebGL fails, the canvas is black and these
+     gradients still read as a clean dusk menu on their own. */
   body.playing #consoleUI{display:none;}
   #consoleUI .hidden{display:none!important;}
   /* stage 1: boot splash */
@@ -147,9 +192,17 @@
   #bootBar{height:100%;width:0%;background:var(--amber);transition:width .25s ease;}
   #bootMsg{font-size:12.5px;letter-spacing:.34em;text-indent:.34em;color:#5d5b54;}
   @keyframes bootIn{to{opacity:1;}}
-  /* stage 2: title screen */
+  /* stage 2: title screen — live garage behind a dusk gradient,
+     no static hero photo. The cross emblem is the real artwork
+     (assets/emblem-cross.webp), never a redrawn logo. */
   #titleScr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;
-    background:linear-gradient(rgba(5,5,8,.38),rgba(5,5,8,.30) 40%,rgba(5,5,8,.82)),url(assets/garage-hero.webp) center/cover no-repeat;}
+    background:linear-gradient(rgba(5,5,8,.42),rgba(5,5,8,.30) 40%,rgba(5,5,8,.86));animation:titleIn .6s ease both;}
+  @keyframes titleIn{from{opacity:0;}to{opacity:1;}}
+  .ttlCross{width:74px;height:74px;object-fit:contain;margin-bottom:18px;filter:drop-shadow(0 4px 18px rgba(0,0,0,.8));animation:crossGlow 5s ease-in-out infinite;}
+  @keyframes crossGlow{0%,100%{filter:drop-shadow(0 4px 18px rgba(0,0,0,.8));}50%{filter:drop-shadow(0 4px 22px rgba(255,176,58,.45));}}
+  .ttlRule{width:min(300px,58vw);height:2px;margin-top:18px;background:linear-gradient(90deg,transparent,var(--amber),transparent);position:relative;overflow:hidden;}
+  .ttlRule::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);transform:translateX(-100%);animation:ruleSweep 4.5s ease-in-out infinite;}
+  @keyframes ruleSweep{0%,55%{transform:translateX(-100%);}90%,100%{transform:translateX(100%);}}
   .ttlLogo{margin:0;font-size:clamp(46px,10.5vw,98px);font-weight:700;letter-spacing:.02em;line-height:.92;color:#f4f1e8;max-width:980px;
     text-shadow:0 1px 0 #9a968c,0 2px 0 #6d6a61,0 4px 6px rgba(0,0,0,.55),0 10px 34px rgba(0,0,0,.8);}
   .ttlLogo span{color:var(--amber);text-shadow:0 1px 0 #a86e14,0 2px 0 #7a4d0c,0 4px 6px rgba(0,0,0,.55),0 10px 34px rgba(0,0,0,.8);}
@@ -158,20 +211,24 @@
     text-shadow:0 2px 12px rgba(0,0,0,.95);animation:pressPulse 1.7s ease-in-out infinite;}
   @keyframes pressPulse{0%,100%{opacity:1;}50%{opacity:.22;}}
   #pressHint{margin-top:14px;font-size:12.5px;font-weight:600;letter-spacing:.28em;text-indent:.28em;color:rgba(240,238,230,.74);text-shadow:0 2px 10px rgba(0,0,0,.9);}
-  @media (prefers-reduced-motion: reduce){ #pressStart{animation:none;} #bootCross,#bootName{animation-duration:.01s;} #menuScr,#menuPanel,#menuPanel.panelSwap{animation:none!important;} #loadBar.filling{animation-duration:.01s!important;} }
-  /* loading beat between title and menu */
-  #loadScr{position:absolute;inset:0;background:#050506;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:6;transition:opacity .22s ease;}
+  @media (prefers-reduced-motion: reduce){ #pressStart{animation:none;} #bootCross,#bootName{animation-duration:.01s;} #menuScr,#menuPanel,#menuPanel.panelSwap{animation:none!important;} #loadBar.filling{animation-duration:.01s!important;} #titleScr,.ttlCross,.ttlRule::after{animation:none!important;} }
+  /* loading beat between title and menu — now a REAL loading
+     screen: phase, current file, honest counts. No fake fill. */
+  #loadScr{position:absolute;inset:0;background:#050506;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:6;transition:opacity .22s ease;}
   #loadScr.fading{opacity:0;pointer-events:none;}
   #loadScr .loadLabel{font-size:14px;font-weight:600;letter-spacing:.42em;text-indent:.42em;color:#d8d4c8;}
+  #loadScr .loadPhase{font-size:12px;font-weight:600;letter-spacing:.3em;text-indent:.3em;color:var(--amber);}
+  #loadScr .loadItem{font-size:12.5px;letter-spacing:.12em;color:#8f8c84;max-width:78vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  #loadScr .loadCounts{font-size:12px;letter-spacing:.18em;color:#6d6a61;}
+  #loadScr .loadPct{font-size:clamp(30px,7vw,44px);font-weight:700;letter-spacing:.04em;color:#f4f1e8;}
   #loadBarWrap{width:min(280px,62vw);height:3px;background:#26262a;overflow:hidden;}
-  #loadBar{height:100%;width:0%;background:var(--amber);}
-  #loadBar.filling{animation:loadFill .7s ease forwards;}
-  @keyframes loadFill{from{width:0%;}to{width:100%;}}
+  #loadBar{height:100%;width:0%;background:var(--amber);transition:width .2s ease;}
   .ttlFoot{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;padding:0 20px;
     font-size:12px;letter-spacing:.22em;color:rgba(230,226,216,.66);}
-  /* stage 3: the menu */
+  /* stage 3: the menu — live garage behind a legibility gradient,
+     same treatment as the title: no static hero photo. */
   #menuScr{position:absolute;inset:0;display:flex;flex-direction:column;padding:calc(20px + env(safe-area-inset-top)) 22px calc(14px + env(safe-area-inset-bottom));
-    background:linear-gradient(rgba(5,5,8,.66),rgba(5,5,8,.86)),url(assets/garage-hero.webp) center/cover no-repeat;animation:menuIn .38s ease both;}
+    background:linear-gradient(rgba(5,5,8,.62),rgba(5,5,8,.82) 55%,rgba(5,5,8,.9));animation:menuIn .38s ease both;}
   @keyframes menuIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
   @keyframes panelIn{from{opacity:0;transform:translateX(12px);}to{opacity:1;transform:none;}}
   @keyframes panelSwap{from{opacity:.2;}to{opacity:1;}}
@@ -207,6 +264,7 @@
   #menuPanel .credits{font-size:11px;line-height:1.6;color:#8f8c84;font-family:inherit;}
   .menuFoot{display:flex;flex-wrap:wrap;gap:10px 26px;font-size:13.5px;letter-spacing:.26em;color:#b9b5aa;padding-top:12px;}
   .menuFoot .fb{color:var(--amber);font-weight:700;}
+  #menuStatus{margin-left:auto;color:var(--amber);font-weight:700;letter-spacing:.18em;white-space:nowrap;}
   @media (max-width:640px){
     .menuCols{flex-direction:column;gap:16px;margin-top:3vh;}
     #menuList{min-width:0;}
@@ -247,6 +305,19 @@
   <div id="gtaHud"><div id="gtaStars"><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span></div><div id="gtaMoney">$200</div></div>
   <canvas id="minimap" width="296" height="296"></canvas>
   <div id="busted">BUSTED</div>
+  <!-- SLICE 3 — purpose loop HUD (jobs / rep / shop). Owned by Slice 3 only. -->
+  <div id="loopHud">
+    <div id="loopRep"><small>REP</small> <span id="loopRepNum">0</span></div>
+    <div id="loopJob"></div>
+    <div id="loopBtns"><button id="loopJobsBtn" type="button">JOBS</button><button id="loopShopBtn" type="button">SHOP</button></div>
+  </div>
+  <div id="loopPanel">
+    <button id="loopClose" type="button" aria-label="Close">&times;</button>
+    <h2 id="loopPanelTitle">NIGHT <span>WORK</span></h2>
+    <div class="lpSub" id="loopPanelSub"></div>
+    <div id="loopTabs"><button id="loopTabJobs" type="button" class="sel">JOBS</button><button id="loopTabShop" type="button">SHOP</button></div>
+    <div id="loopBody"></div>
+  </div>
 </div>
 
 <div id="touchUI">
@@ -267,15 +338,21 @@
     <div id="bootMsg">LOADING</div>
   </div>
   <div id="titleScr" class="hidden">
+    <img class="ttlCross" src="assets/emblem-cross.webp" alt="Dying to Live cross emblem">
     <h1 class="ttlLogo">DYING <span>TO LIVE</span></h1>
     <div class="ttlSub">THE GARAGE</div>
+    <div class="ttlRule"></div>
     <div id="pressStart">PRESS START</div>
     <div id="pressHint">PRESS ENTER &middot; TAP TO START</div>
     <div class="ttlFoot"><span>&copy; 2026 DYING TO LIVE</span><span id="ttlVer">A GARAGE &middot; AN APARTMENT &middot; A WHOLE BOROUGH</span></div>
   </div>
   <div id="loadScr" class="hidden">
     <div class="loadLabel">LOADING</div>
+    <div class="loadPct" id="loadPct">0%</div>
     <div id="loadBarWrap"><div id="loadBar"></div></div>
+    <div class="loadPhase" id="loadPhase">ROLLING IN THE CARS</div>
+    <div class="loadItem" id="loadItem">&nbsp;</div>
+    <div class="loadCounts" id="loadCounts"></div>
   </div>
   <div id="menuScr" class="hidden">
     <div class="menuHead">THE <span>GARAGE</span></div>
@@ -289,7 +366,7 @@
       </ul>
       <div id="menuPanel"></div>
     </div>
-    <div class="menuFoot"><span><span class="fb">&#9650;&#9660;</span> MOVE</span><span><span class="fb">&#10005;</span> SELECT</span><span><span class="fb">&#9719;</span> BACK</span></div>
+    <div class="menuFoot"><span><span class="fb">&#9650;&#9660;</span> MOVE</span><span><span class="fb">&#10005;</span> SELECT</span><span><span class="fb">&#9719;</span> BACK</span><span id="menuStatus">WARMING UP…</span></div>
   </div>
 </div>
 
@@ -772,21 +849,37 @@ function boot(){
    starts at 'balanced' — the post chain is earned, never assumed. */
 AssetSystem.install();
 var quality='balanced';
-/* ---- preload gate (v46: feeds the console boot screen).
-   The boot splash's loading bar and the title screen's PRESS
-   START both key off this: startReady flips once the game's
-   loads settle. Every GLTF/texture load in this file flows
-   through three's DefaultLoadingManager, so its progress is
-   the game's progress: ready on a full drain (after a 2 s
-   floor, so late-queued loads count), or after 1.2 s of load
-   silence past that floor — with a 15 s hard fallback so a
-   slow device is never locked out. ---- */
+/* ---- preload gate + honest boot readiness.
+   The boot splash's bar and the title screen's PRESS START key
+   off real loader progress — never a fake fill. Every GLTF /
+   texture load flows through three's DefaultLoadingManager, so
+   its loaded/total IS the game's progress, and the current file
+   name is shown as it loads. Two readiness flags:
+   startReady = the asset loads have settled (title may show);
+   gameReady  = assets + shader warm-up + a real frame-rate
+   probe have all finished (NEW GAME may start). The probe
+   measures the actual render rate of the live scene behind the
+   menu and auto-picks the quality tier from measured FPS, so
+   the game only starts once it can run smoothly off spawn.
+   A 60 s hard fallback still guarantees nobody is ever locked
+   out on a slow device. ---- */
 var startReady=false, loadFrac=0, bootT=performance.now(), lastLoadAct=performance.now();
+var mgrLoaded=0, mgrTotal=0, lastItem='';
+function friendlyItem(url){
+  if(!url) return '';
+  var f=String(url).split('/').pop().split('?')[0];
+  return f.replace(/\.glb$/i,'').replace(/\.hdr$/i,' HDR').replace(/[-_]/g,' ').toUpperCase();
+}
 function enableStart(){
   if(startReady) return; startReady=true; loadFrac=1;
+  BootReady.onAssetsSettled();
 }
 if(THREE.DefaultLoadingManager){
-  THREE.DefaultLoadingManager.onProgress=function(url,loaded,total){ lastLoadAct=performance.now(); if(total>0) loadFrac=Math.max(loadFrac,loaded/total); };
+  THREE.DefaultLoadingManager.onProgress=function(url,loaded,total){
+    lastLoadAct=performance.now(); mgrLoaded=loaded; mgrTotal=total;
+    if(url) lastItem=friendlyItem(url);
+    if(total>0) loadFrac=Math.max(loadFrac,loaded/total);
+  };
   THREE.DefaultLoadingManager.onLoad=function(){
     lastLoadAct=performance.now();
     if(performance.now()-bootT>2000) enableStart();
@@ -797,6 +890,121 @@ var loadWatch=setInterval(function(){
   var now=performance.now();
   if((now-bootT>2500&&now-lastLoadAct>1200)||now-bootT>15000) enableStart();
 },300);
+/* BootReady: warm-up + frame-rate probe. Runs after the asset
+   loads settle (boot() has finished synchronously by then, so
+   renderer/scene/camera all exist when these timers fire).
+   Warm-up compiles the scene's shaders once, up front, so the
+   first seconds in the garage do not hitch on compile. The probe
+   then measures the GAME's own render rate — PerfSystem counts
+   only frames the game loop actually rendered, so a software
+   renderer's skipped frames count against the score instead of
+   hiding inside a fast rAF tick — sampled in 250 ms windows,
+   and the tier is picked from the MEDIAN window, so one slow
+   frame cannot lie about the hardware. The adaptive
+   QualitySystem keeps adjusting in play afterwards. */
+var BootReady={
+  phase:'assets', gameReady:false, probeFps:0, probeSamples:0, warmupDone:false,
+  _started:false, _fpsSamples:[], _probeTimer:null, _pFrames:0, _pT:0, _t0:0,
+  status:function(){
+    var st=AssetSystem.stats();
+    return {phase:this.phase, gameReady:this.gameReady, assetsReady:startReady,
+      frac:loadFrac, loaded:mgrLoaded, total:mgrTotal, lastItem:lastItem,
+      probeFps:this.probeFps, probeSamples:this.probeSamples,
+      tier:QualitySystem.tier, assets:st};
+  },
+  onAssetsSettled:function(){
+    if(this._started) return; this._started=true;
+    var self=this;
+    setTimeout(function(){ self.warmup(); },60);
+  },
+  warmup:function(){
+    /* The safety net may already have declared the game ready
+       while this timer was pending (slow asset settle): in that
+       case there is nothing to warm up for — bail instead of
+       overwriting the ready state with a fresh probe phase
+       that can never finish. */
+    if(this.gameReady) return;
+    this.phase='warmup';
+    var self=this;
+    try{
+      if(!softwareGL&&renderer&&scene&&camera&&renderer.compile){
+        renderer.compile(scene,camera);
+        /* A few real frames through the pipeline so the first
+           compiled programs are actually exercised. */
+        if(renderer.render){ renderer.render(scene,camera); renderer.render(scene,camera); }
+      }
+    }catch(e){ ErrorGuard.report(e,'warmup'); }
+    this.warmupDone=true;
+    this.phase='probe';
+    this._fpsSamples=[]; this.probeSamples=0;
+    this._pFrames=PerfSystem.stats().frames; this._pT=performance.now(); this._t0=this._pT;
+    this._probeTimer=setInterval(function(){
+      if(self.gameReady){ clearInterval(self._probeTimer); self._probeTimer=null; return; }
+      var now=performance.now();
+      var f=PerfSystem.stats().frames;
+      var dt=(now-self._pT)/1000, df=f-self._pFrames;
+      self._pFrames=f; self._pT=now;
+      if(dt>0&&df>0){ self._fpsSamples.push(df/dt); self.probeSamples=self._fpsSamples.length; }
+      if(now-self._t0>2500&&self._fpsSamples.length>=4){ self.finishProbe(); return; }
+      if(now-self._t0>6000){ self.finishProbe(); return; }
+    },250);
+    /* Watchdog anchored to the PROBE, not to page load: on a slow
+       device the page itself can take longer to load than any
+       eval-anchored timer, and a timer that fires mid-load would
+       declare the game ready before a single frame was measured. */
+    setTimeout(function(){ self.finishProbe(); },8000);
+  },
+  finishProbe:function(){
+    if(this.gameReady) return;
+    if(this._probeTimer){ clearInterval(this._probeTimer); this._probeTimer=null; }
+    var fps=0;
+    try{
+      if(this._fpsSamples.length){
+        var s=this._fpsSamples.slice().sort(function(a,b){ return a-b; });
+        fps=Math.round(s[Math.floor(s.length/2)]*10)/10;
+      }
+    }catch(e){ fps=0; }
+    this.probeFps=fps;
+    var tier;
+    if(softwareGL) tier='minimal';
+    else if(fps>=50) tier='full';
+    else if(fps>=30) tier='balanced';
+    else if(fps>=20) tier='lean';
+    else tier='minimal';
+    /* Never pick above the battery ceiling, and never force a
+       tier the menu already set by hand while probing. */
+    try{
+      var cap=QualitySystem.batteryCap?QualitySystem.rank[QualitySystem.batteryCap]:3;
+      if(QualitySystem.rank[tier]>cap) tier=QualitySystem.order[cap];
+      QualitySystem.setTier(tier,'boot-probe');
+    }catch(e){ ErrorGuard.report(e,'boot-probe'); }
+    this.phase='ready'; this.gameReady=true;
+  },
+  /* Safety net: if the probe never completes (hidden tab, throttled
+     timers), finish with whatever was measured rather than stalling.
+     It never skips the warm-up: if the warm-up has not run yet
+     (its timer starved on a slow device), run it now so the probe
+     still gets its say. The 60 s backstop below is the only path
+     that can declare ready with no measurement at all. */
+  forceReady:function(){
+    if(this.gameReady) return;
+    if(this.phase==='probe'){ this.finishProbe(); return; }
+    if(this.phase==='assets'||this.phase==='warmup'){
+      if(!this._started){ this._started=true; this.warmup(); }
+      else { var self=this; setTimeout(function(){ self.forceReady(); },500); }
+      return;
+    }
+    this.phase='ready'; this.gameReady=true;
+  }
+};
+window.__GARAGE_BOOT__={ status:function(){ return BootReady.status(); } };
+/* Last-resort backstop, eval-anchored but generous: only fires if
+   the warm-up never ran at all (assets never settled AND the
+   load-screen safety never kicked it). A slow device can take
+   longer than this to load, so it must never be the path that
+   skips the probe on a device that is merely slow — the probe's
+   own watchdog above handles that case. */
+setTimeout(function(){ if(!BootReady.gameReady){ BootReady.phase='ready'; BootReady.gameReady=true; } },60000);
 
 /* ================= THREE SETUP ================= */
 var canvas=document.getElementById('scene');
@@ -1238,6 +1446,103 @@ var sidewallMat=new THREE.MeshStandardMaterial({map:sidewallTex,roughness:0.92})
 var discMat=new THREE.MeshStandardMaterial({color:0xb4bac2,roughness:0.24,metalness:1,envMapIntensity:1.0});
 var chromeMat=new THREE.MeshStandardMaterial({color:0xd7dbe0,roughness:0.13,metalness:1,envMapIntensity:1.1});
 var darkMetal=new THREE.MeshStandardMaterial({color:0x2b2e33,roughness:0.5,metalness:0.7});
+
+/* ================= NEON-DUSK PALETTE + SHARED ATLAS =================
+   One palette everywhere: warm amber garage light against cool
+   dusk-blue town (the fog slate family). One shared procedural
+   texture atlas — a single 1024x512 canvas, 8 tiles of 256px —
+   reused by the garage, apartment, town, borough, club and
+   diner, so the whole game reads as one indie game instead of
+   separate scenes. No new photo textures, no new downloads:
+   every tile is drawn here at boot. atlasTile() clones the one
+   texture (same image, one GPU upload) with its own offset /
+   repeat, so each surface can tile it independently. */
+var PALETTE={amber:0xffb03a,amberDeep:0xff7a3a,amberSoft:0xffc37a,duskBlue:0x5a8fd6,duskFog:0x39424e,neonPink:0xff5ca8};
+var atlasTex=makeTex(1024,512,function(g,w,h){
+  function tile(tx,ty,draw){ g.save(); g.translate(tx*256,ty*256); g.beginPath(); g.rect(0,0,256,256); g.clip(); draw(g); g.restore(); }
+  function speckle(n,alpha){ for(var i=0;i<n;i++){ var v=Math.random()*255|0;
+    g.fillStyle='rgba('+v+','+v+','+v+','+(Math.random()*alpha)+')'; g.fillRect(Math.random()*256,Math.random()*256,2,2); } }
+  tile(0,0,function(g){ // concrete
+    g.fillStyle='#7d7f84'; g.fillRect(0,0,256,256); speckle(9000,0.09);
+    g.strokeStyle='rgba(0,0,0,0.28)'; g.lineWidth=2;
+    g.strokeRect(1,1,254,254); g.beginPath(); g.moveTo(128,0); g.lineTo(128,256); g.stroke();
+    for(var s=0;s<8;s++){ var x=Math.random()*256,y=Math.random()*256,r=30+Math.random()*70;
+      var gr=g.createRadialGradient(x,y,4,x,y,r); gr.addColorStop(0,'rgba(20,20,22,0.16)'); gr.addColorStop(1,'rgba(20,20,22,0)');
+      g.fillStyle=gr; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); }
+  });
+  tile(1,0,function(g){ // asphalt
+    g.fillStyle='#26282c'; g.fillRect(0,0,256,256); speckle(12000,0.12);
+    for(var c=0;c<5;c++){ g.strokeStyle='rgba(8,8,10,0.4)'; g.lineWidth=1.5; g.beginPath();
+      var cx0=Math.random()*256, cy0=Math.random()*256; g.moveTo(cx0,cy0);
+      for(var k=0;k<5;k++){ cx0+=(Math.random()-0.5)*90; cy0+=(Math.random()-0.5)*90; g.lineTo(cx0,cy0); } g.stroke(); }
+  });
+  tile(2,0,function(g){ // diamond plate
+    g.fillStyle='#3a3d44'; g.fillRect(0,0,256,256);
+    for(var y=0;y<8;y++) for(var x=0;x<8;x++){
+      g.save(); g.translate(x*32+16,y*32+16); g.rotate((x+y)%2?0.6:-0.6);
+      var gr=g.createLinearGradient(-9,0,9,0); gr.addColorStop(0,'#565a62'); gr.addColorStop(0.5,'#232529'); gr.addColorStop(1,'#6a6e76');
+      g.fillStyle=gr; g.beginPath(); g.roundRect(-11,-5,22,10,5); g.fill(); g.restore(); }
+    speckle(2500,0.06);
+  });
+  tile(3,0,function(g){ // dark wood
+    g.fillStyle='#4a3421'; g.fillRect(0,0,256,256);
+    for(var p=0;p<4;p++){ var y0=p*64;
+      g.fillStyle='rgb('+(96+((p*29)%30))+','+(64+((p*17)%20))+','+(36+((p*11)%14))+')'; g.fillRect(0,y0,256,62);
+      for(var s2=0;s2<14;s2++){ g.strokeStyle=Math.random()<0.6?'rgba(40,24,10,0.25)':'rgba(210,170,110,0.10)';
+        g.lineWidth=1; g.beginPath(); var gy=y0+4+Math.random()*56; g.moveTo(0,gy);
+        g.bezierCurveTo(80,gy+(Math.random()*4-2),170,gy+(Math.random()*4-2),256,gy); g.stroke(); }
+      g.fillStyle='rgba(20,12,6,0.8)'; g.fillRect(0,y0+62,256,2); }
+  });
+  tile(0,1,function(g){ // fabric weave
+    g.fillStyle='#c9c9c9'; g.fillRect(0,0,256,256);
+    for(var y2=0;y2<256;y2+=3){ g.fillStyle='rgba(70,70,70,'+(0.05+((y2/3)%2)*0.04)+')'; g.fillRect(0,y2,256,1); }
+    for(var x2=0;x2<256;x2+=3){ g.fillStyle='rgba(70,70,70,'+(0.04+((x2/3)%2)*0.04)+')'; g.fillRect(x2,0,1,256); }
+  });
+  tile(1,1,function(g){ // brick
+    g.fillStyle='#4a3428'; g.fillRect(0,0,256,256);
+    g.fillStyle='rgba(0,0,0,0.22)';
+    for(var by=0;by<256;by+=22){ g.fillRect(0,by,256,3);
+      for(var bx=((by/22)%2)*32;bx<256;bx+=64) g.fillRect(bx,by,3,22); }
+    speckle(6000,0.08);
+  });
+  tile(2,1,function(g){ // amber neon gradient (sign backings)
+    var gr=g.createLinearGradient(0,0,0,256);
+    gr.addColorStop(0,'#3a2408'); gr.addColorStop(0.5,'#7a4a10'); gr.addColorStop(1,'#2a1a06');
+    g.fillStyle=gr; g.fillRect(0,0,256,256); speckle(1500,0.05);
+  });
+  tile(3,1,function(g){ // dusk-blue neon gradient
+    var gr=g.createLinearGradient(0,0,0,256);
+    gr.addColorStop(0,'#0e1e38'); gr.addColorStop(0.5,'#1d3a5e'); gr.addColorStop(1,'#0a1424');
+    g.fillStyle=gr; g.fillRect(0,0,256,256); speckle(1500,0.05);
+  });
+});
+atlasTex.wrapS=atlasTex.wrapT=THREE.RepeatWrapping;
+function atlasTile(col,row,rx,ry){
+  var t=atlasTex.clone();
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.repeat.set(rx||1,ry||1); t.offset.set(col/4,row/2); t.needsUpdate=true;
+  return t;
+}
+/* shared atlas materials — one texture object each, same image */
+var atlasAsphaltMat=new THREE.MeshStandardMaterial({map:atlasTile(1,0,2,2),roughness:0.97});
+var atlasWoodMat=new THREE.MeshStandardMaterial({map:atlasTile(3,0,2,1),roughness:0.6,envMapIntensity:0.7});
+/* one emissive neon material per colour — the cheap half of the
+   dusk look: emissive + the existing bloom + a glow sprite next
+   to it, no new lights, no new post pass */
+var neonMats={};
+function neonMat(color,intensity){
+  var k=color+':'+intensity;
+  if(!neonMats[k]) neonMats[k]=new THREE.MeshStandardMaterial({color:0x111111,emissive:color,emissiveIntensity:intensity||2.2,roughness:0.4});
+  return neonMats[k];
+}
+/* a thin emissive strip + its halo sprite, in one call. parent
+   is a Group/scene; ry rotates a wall-mounted strip. */
+function neonStrip(w,h,color,x,y,z,parent,ry){
+  var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.05),neonMat(color,2.2));
+  m.position.set(x,y,z); if(ry) m.rotation.y=ry; (parent||scene).add(m);
+  var s=glowSprite(color,Math.max(w,h)*0.9,0.20); s.position.set(x,y,z-0.25); (parent||scene).add(s);
+  return m;
+}
 
 /* ================= GARAGE SHELL ================= */
 var GAR={W:26,D:20,H:5.2};
@@ -2213,17 +2518,24 @@ function buildPolish(){
     box(2.6,0.07,0.34,housing,x,5.14,-2,scene,false);
     box(2.4,0.045,0.2,tubeMat,x,5.09,-2,scene,false);
   });
-  // LED strips: cyan down the left wall, pink down the right, warm
-  // along the back — thin emissive lines just under the ceiling
-  var cyanMat=new THREE.MeshStandardMaterial({color:0x061014,emissive:0x36c5ff,emissiveIntensity:2.4,roughness:0.4});
-  var pinkMat=new THREE.MeshStandardMaterial({color:0x140610,emissive:0xff3d7e,emissiveIntensity:2.4,roughness:0.4});
-  var warmMat=new THREE.MeshStandardMaterial({color:0x141006,emissive:0xffa050,emissiveIntensity:2.0,roughness:0.4});
+  // LED strips: dusk blue down the left wall, warm amber down
+  // the right, amber along the back — one palette now, the old
+  // cyan/pink pair fought the amber garage light
+  var cyanMat=neonMat(PALETTE.duskBlue,2.4);
+  var pinkMat=neonMat(PALETTE.amber,2.4);
+  var warmMat=neonMat(0xffa050,2.0);
   box(0.05,0.05,19,cyanMat,-12.92,4.55,0,scene,false);
   box(0.05,0.05,19,pinkMat,12.92,4.55,0,scene,false);
   box(25,0.05,0.05,warmMat,0,4.55,-9.92,scene,false);
+  // amber cove strips along both ceiling edges + a dusk-blue
+  // strip over the bay doors — the garage reads warm from the
+  // floor and cool at the doors, the same split as the town
+  box(0.06,0.06,19,neonMat(PALETTE.amber,2.2),-12.9,4.9,0,scene,false);
+  box(0.06,0.06,19,neonMat(PALETTE.amber,2.2),12.9,4.9,0,scene,false);
+  neonStrip(25,0.06,PALETTE.duskBlue,0,4.9,9.85,scene);
   // coloured accent wash at the back of the shop
-  var a1=new THREE.PointLight(0x36c5ff,9,13,1.8); a1.position.set(-9.5,3.6,-6.5); scene.add(a1);
-  var a2=new THREE.PointLight(0xff3d7e,9,13,1.8); a2.position.set(9.5,3.6,-6.5); scene.add(a2);
+  var a1=new THREE.PointLight(PALETTE.duskBlue,9,13,1.8); a1.position.set(-9.5,3.6,-6.5); scene.add(a1);
+  var a2=new THREE.PointLight(PALETTE.amber,9,13,1.8); a2.position.set(9.5,3.6,-6.5); scene.add(a2);
   // (v16: the polish pass's dust Points cloud is gone with the
   // rest of the particle systems — fixtures, LED strips and accent
   // lights above all stay.)
@@ -2240,6 +2552,32 @@ function buildPolish(){
    reads exists. */
 var dustPts=null, dustBase=null;
 function buildAtmosphere(){
+  /* ---- procedural dusk sky: one gradient canvas (deep indigo
+     overhead, amber horizon band, canvas stars) on a big sphere,
+     plus a low moon sprite. No HDR swap — the existing garage
+     HDRI stays the environment. The dome is centred on the town
+     (z 55) so it wraps garage + streets; depthWrite off and
+     renderOrder -10 so the skyline ring and towers draw over it,
+     fog off so the haze never washes it out. ---- */
+  var skyTex=makeTex(1024,512,function(g,w,h){
+    var gr=g.createLinearGradient(0,0,0,h);
+    gr.addColorStop(0,'#10152a'); gr.addColorStop(0.42,'#232c46');
+    gr.addColorStop(0.58,'#4a3a4a'); gr.addColorStop(0.66,'#b06a2e');
+    gr.addColorStop(0.72,'#7a4a26'); gr.addColorStop(1,'#1a2027');
+    g.fillStyle=gr; g.fillRect(0,0,w,h);
+    for(var i=0;i<260;i++){ // canvas stars, only in the dark upper sky
+      var sx=Math.random()*w, sy=Math.random()*h*0.42, r=Math.random()*1.4+0.4;
+      g.fillStyle='rgba(255,255,255,'+(0.25+Math.random()*0.6)+')';
+      g.beginPath(); g.arc(sx,sy,r,0,7); g.fill(); }
+    var hg=g.createLinearGradient(0,h*0.55,0,h*0.72);
+    hg.addColorStop(0,'rgba(255,154,77,0)'); hg.addColorStop(0.5,'rgba(255,154,77,0.20)'); hg.addColorStop(1,'rgba(255,154,77,0)');
+    g.fillStyle=hg; g.fillRect(0,h*0.55,w,h*0.17);
+  });
+  var skyDome=new THREE.Mesh(new THREE.SphereGeometry(75,24,16),
+    new THREE.MeshBasicMaterial({map:skyTex,side:THREE.BackSide,fog:false,depthWrite:false}));
+  skyDome.position.set(0,0,55); skyDome.renderOrder=-10; scene.add(skyDome);
+  var moon=glowSprite(0xf5ecd7,9,0.95); moon.material.fog=false; moon.position.set(-48,52,118); scene.add(moon);
+  var moonCore=glowSprite(0xffffff,3.2,0.95); moonCore.material.fog=false; moonCore.position.set(-48,52,118); scene.add(moonCore);
   floorGlow(0,-8.3,7.5,3.2,0xff7a3a,0.10);       // main neon sign spill
   floorGlow(11.5,-5.6,3.6,3.6,0xff2e63,0.08);    // DTL cross spill
   [-10,-5,0,5,10].forEach(function(x){ floorGlow(x,-2,4.8,3.6,0xffd9a0,0.045); }); // bay light pools
@@ -2591,6 +2929,7 @@ function buildApartment(){
   var fixMat=new THREE.MeshStandardMaterial({color:0xf8f4e8,emissive:0xffe9c4,emissiveIntensity:1.25,roughness:0.5});
   box(1.45,0.06,0.48,fixMat,0,2.68,-29);
   var aptLight=new THREE.PointLight(0xffd9b0,16,14,1.8); aptLight.position.set(0,2.4,-29); scene.add(aptLight);
+  var aptFixGlow=glowSprite(0xffd9b0,2.6,0.25); aptFixGlow.position.set(0,2.55,-29); scene.add(aptFixGlow);
   // v31: the window — a real framed opening onto the 3D city.
   // Dark-wood frame bars sit in the opening's depth, a centre
   // mullion cross divides it into four panes, and one sheet of
@@ -2759,6 +3098,7 @@ function buildApartment(){
   // reads as its own space after dark, not a lit corner
   box(1.1,0.06,0.4,fixMat,4.1,2.68,-31.4,false);
   var bedLight=new THREE.PointLight(0xffd9b0,7,8,1.8); bedLight.position.set(4.1,2.35,-31.4); scene.add(bedLight);
+  var bedFixGlow=glowSprite(0xffd9b0,2.0,0.22); bedFixGlow.position.set(4.1,2.55,-31.4); scene.add(bedFixGlow);
   // nightstand between the bed and the window, with the lamp
   box(0.5,0.42,0.4,darkWood,3.18,0.21,-32.45); addCollider(3.18,-32.45,0.3,0.25);
   box(0.24,0.04,0.17,rust,3.08,0.44,-32.38); // a book on it
@@ -2767,6 +3107,7 @@ function buildApartment(){
   APT.lampShadeMat=new THREE.MeshStandardMaterial({color:0xf5e6c8,emissive:0xffc37a,emissiveIntensity:0.08,roughness:0.8});
   var shade=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,0.17,14,1,true),APT.lampShadeMat);
   shade.position.set(3.18,0.74,-32.45); scene.add(shade);
+  var lampGlow=glowSprite(0xffc37a,1.1,0.32); lampGlow.position.set(3.18,0.74,-32.45); scene.add(lampGlow);
   APT.lampLight=new THREE.PointLight(0xffc37a,0,6,1.8);
   APT.lampLight.position.set(3.18,0.8,-32.45); scene.add(APT.lampLight);
   // dresser on the east wall, north of the TV stand + a plant by it
@@ -4537,8 +4878,8 @@ var TownSystem=(function(){
       m.rotation.x=-Math.PI/2; m.position.set(x,y,z); g.add(m); return m;
     }
     var grassMat=new THREE.MeshStandardMaterial({color:0x18251b,roughness:1});
-    var walkMat=new THREE.MeshStandardMaterial({color:0x3b3e44,roughness:0.95});
-    var asphaltMat=new THREE.MeshStandardMaterial({color:0x232529,roughness:0.97});
+    var walkMat=new THREE.MeshStandardMaterial({map:atlasTile(0,0,1,8),color:0x8a8d92,roughness:0.95});
+    var asphaltMat=atlasAsphaltMat;
     function roadTex(vertical){
       var t=makeTex(256,256,function(g2,w,h){
         g2.fillStyle='#232529'; g2.fillRect(0,0,w,h);
@@ -4576,6 +4917,10 @@ var TownSystem=(function(){
       tbox(sg[1],3.9,0.35,extMat,sg[0],1.95,10.2);
     });
     tbox(26.6,1.32,0.35,extMat,0,4.56,10.2);
+    /* amber strip over the bay doors, seen from the street —
+       the garage glows warm against the dusk-blue town */
+    tbox(26.6,0.09,0.07,neonMat(PALETTE.amber,2.2),0,4.95,10.42);
+    var extGlow=glowSprite(PALETTE.amber,7,0.18); extGlow.position.set(0,4.9,11.0); g.add(extGlow);
     /* ---- houses: one box + one prism roof each, three shared
        canvas fronts (siding + a grid of windows, some lit) ---- */
     function houseTexFn(base,trim){
@@ -4616,6 +4961,10 @@ var TownSystem=(function(){
       if(lot[2]) roof.rotation.y=Math.PI/2;
       g.add(roof);
       addCollider(lot[0],lot[1],hw/2+0.06,hd/2+0.06); // v41: hugs the walls (was +0.2 — an invisible kerb around every house)
+      // warm window glow on every other house front — the lit
+      // windows in the canvas fronts now spill light, so the
+      // street reads lived-in at dusk instead of dark boxes
+      if(i%2===0){ var hg=glowSprite(0xffc37a,3.4,0.26); hg.position.set(lot[0],1.5,lot[1]+hd/2+0.4); g.add(hg); }
       // a driveway strip and a tree for most lots
       if(i%3!==2) tplane(3,7,asphaltMat,lot[0]+hw/2+1.6,0.014,lot[1]);
     });
@@ -4635,6 +4984,10 @@ var TownSystem=(function(){
       var band=new THREE.Mesh(new THREE.PlaneGeometry(w*0.86,1.5),
         new THREE.MeshStandardMaterial({color:0x2a2f36,emissive:0xffca7a,emissiveIntensity:0.5,roughness:0.4}));
       band.position.set(0,1.35,-d/2-0.02); band.rotation.y=Math.PI; grp.add(band);
+      /* amber neon strip under the sign + its halo — every shop
+         on Main Street now carries the same warm accent */
+      neonStrip(w*0.86,0.07,PALETTE.amber,0,h-1.32,-d/2-0.04,grp,Math.PI);
+      var sg=glowSprite(0xffb03a,3.4,0.20); sg.position.set(0,h-0.72,-d/2-0.7); grp.add(sg);
       addCollider(x,z,w/2+0.06,d/2+0.06); // v41: hugs the walls (was +0.15)
       return grp;
     }
@@ -4760,7 +5113,7 @@ var TownSystem=(function(){
       var stageLight=new THREE.PointLight(0xff4fa0,30,10,1.9);
       stageLight.position.set(cx,2.7,back-1.6); g.add(stageLight); CLUB_FX.stageLight=stageLight;
       // the bar, along the west wall: counter, shelf, bottles, stools
-      var barMat=new THREE.MeshStandardMaterial({color:0x2c1a12,roughness:0.55});
+      var barMat=atlasWoodMat;
       tbox(0.62,1.04,3.6,barMat,cx-W/2+1.5,0.52,cz);
       tbox(0.78,0.05,3.8,tableMat,cx-W/2+1.5,1.06,cz);
       tbox(0.24,0.05,3.2,barMat,cx-W/2+0.27,1.75,cz);
@@ -4828,9 +5181,16 @@ var TownSystem=(function(){
        0.4 m up, bare cones with no trunk), and each has a small
        collider so nobody walks or drives through the foliage. ---- */
     var pineMat=new THREE.MeshStandardMaterial({color:0x152419,roughness:1});
+    var trunkMat=new THREE.MeshStandardMaterial({color:0x2c2119,roughness:1});
     [[-24,28],[-6,44],[24,28],[8,44],[-24,58],[24,74],[-6,92],[60,44],[-60,74],[36,58],[-36,92],[60,92],[-60,28],[12,92],[-64,58],[64,40]].forEach(function(T,i){
       var cone=new THREE.Mesh(new THREE.ConeGeometry(1.5+((i*31)%10)/10*0.5,4.6,7),pineMat);
       cone.position.set(T[0],2.3,T[1]); g.add(cone);
+      /* layered silhouette: a second smaller cone + a real trunk
+         — the old single cones read as bare spikes at dusk */
+      var cone2=new THREE.Mesh(new THREE.ConeGeometry(1.0+((i*31)%10)/10*0.35,2.6,7),pineMat);
+      cone2.position.set(T[0],4.3,T[1]); g.add(cone2);
+      var trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,0.7,7),trunkMat);
+      trunk.position.set(T[0],0.35,T[1]); g.add(trunk);
       addCollider(T[0],T[1],0.3,0.3); // v41: trunk-sized (was 0.4 — the foliage's edge is not a wall)
     });
     /* ---- the edge of town: a fence line on all four sides.
@@ -4941,6 +5301,12 @@ var CitySystem=(function(){
   tower(39,92,7,9,11,2);      // N edge
   tower(64,63,9,10,16,1);     // E block, east of the club
   tower(39,73,7,9,12,0);      // E block, behind the club
+  /* rooftop glow: warm halos over the two south-strip towers
+     and a cool one on the glass corner tower — the borough's
+     roofline glows amber/blue against the dusk sky */
+  [[44,12.5,13.8,0xffb03a,5],[ -44,13.5,13.8,0xffb03a,5],[65,21.5,92,0x5a8fd6,6]].forEach(function(R){
+    var rg=glowSprite(R[3],R[4],0.30); rg.position.set(R[0],R[1],R[2]); scene.add(rg);
+  });
   /* ---- the skyline ring: hazier, taller silhouettes beyond
      the fence on the three open sides (the garage/apartment
      side already has its own skyline). Basic materials + fog
@@ -5126,8 +5492,7 @@ var CitySystem=(function(){
     var openSign=new THREE.Mesh(new THREE.PlaneGeometry(1.7,0.42),new THREE.MeshBasicMaterial({map:openTex}));
     openSign.position.set(cx+2.2,2.2,front-0.17); openSign.rotation.y=Math.PI; scene.add(openSign);
     // interior: floor, counter along the back, tables + stools
-    var floor=new THREE.Mesh(new THREE.PlaneGeometry(W-0.5,D-0.5),
-      new THREE.MeshStandardMaterial({color:0x4c423a,roughness:0.7}));
+    var floor=new THREE.Mesh(new THREE.PlaneGeometry(W-0.5,D-0.5),atlasWoodMat);
     floor.rotation.x=-Math.PI/2; floor.position.set(cx,0.012,cz); scene.add(floor);
     var counterMat=new THREE.MeshStandardMaterial({color:0x5e2f26,roughness:0.5});
     var topMat=new THREE.MeshStandardMaterial({color:0xcfc8ba,roughness:0.3,metalness:0.2});
@@ -5160,6 +5525,7 @@ var CitySystem=(function(){
       addCollider(tp[0],tp[1],0.44,0.44);
     });
     var dl=new THREE.PointLight(0xffc37a,34,12,1.9); dl.position.set(cx,3.1,cz); scene.add(dl);
+    var dinGlow=glowSprite(0xffc37a,4.5,0.22); dinGlow.position.set(cx,2.2,cz); scene.add(dinGlow);
     addDecor('diner',function(){ return 'Order a burger — $12'; },
       new THREE.Vector3(cx,1.0,back-2.6), null,
       function(it2){
@@ -5504,6 +5870,11 @@ function buildTrafficCar(kind,color){
   blob.rotation.x=-Math.PI/2; blob.position.y=0.012; blob.renderOrder=1; g.add(blob);
   var paintCol=kind==='taxi'?0xf2b21b:(kind==='cop'?0xe8e9ea:color);
   var paint=paintMat(paintCol);
+  /* Slice 3: blank NPC bodies — unbranded, plain, varied silhouettes
+     only. No badges, no brand names, no invented text anywhere. The
+     sedan / SUV shapes below are untouched; hatch, wagon, van, coupe
+     and pickup share the same extruded-silhouette language. */
+  var bodyW=kind==='suv'?1.8:(kind==='van'?1.86:(kind==='pickup'?1.82:1.66));
   var s=new THREE.Shape();
   if(kind==='suv'){
     s.moveTo(-2.42,0.32); s.lineTo(-2.44,1.28);
@@ -5514,6 +5885,52 @@ function buildTrafficCar(kind,color){
     s.lineTo(2.44,0.32); s.lineTo(1.9,0.32); s.absarc(1.5,0.32,0.42,0,Math.PI,false);
     s.lineTo(-1.08,0.32); s.absarc(-1.5,0.32,0.42,0,Math.PI,false);
     s.lineTo(-2.42,0.32); s.closePath();
+  } else if(kind==='van'){
+    s.moveTo(-2.3,0.32); s.lineTo(-2.32,1.42);
+    s.quadraticCurveTo(-2.3,1.56,-2.05,1.58);
+    s.lineTo(1.75,1.58);
+    s.quadraticCurveTo(2.2,1.55,2.32,1.05);
+    s.quadraticCurveTo(2.38,0.8,2.38,0.52);
+    s.lineTo(2.38,0.32); s.lineTo(1.88,0.32); s.absarc(1.48,0.32,0.40,0,Math.PI,false);
+    s.lineTo(-1.08,0.32); s.absarc(-1.48,0.32,0.40,0,Math.PI,false);
+    s.lineTo(-2.3,0.32); s.closePath();
+  } else if(kind==='pickup'){
+    s.moveTo(-2.4,0.32); s.lineTo(-2.42,0.98);
+    s.lineTo(-0.55,0.98); s.lineTo(-0.4,1.34);
+    s.quadraticCurveTo(-0.3,1.44,0.0,1.44);
+    s.lineTo(1.05,1.42);
+    s.quadraticCurveTo(1.75,1.28,2.15,0.9);
+    s.quadraticCurveTo(2.4,0.78,2.42,0.52);
+    s.lineTo(2.42,0.32); s.lineTo(1.9,0.32); s.absarc(1.5,0.32,0.41,0,Math.PI,false);
+    s.lineTo(-1.1,0.32); s.absarc(-1.5,0.32,0.41,0,Math.PI,false);
+    s.lineTo(-2.4,0.32); s.closePath();
+  } else if(kind==='hatch'){
+    s.moveTo(-2.02,0.30); s.lineTo(-2.04,0.98);
+    s.quadraticCurveTo(-2.02,1.1,-1.8,1.14);
+    s.quadraticCurveTo(-1.0,1.3,-0.3,1.32);
+    s.quadraticCurveTo(0.7,1.28,1.35,1.0);
+    s.quadraticCurveTo(2.0,0.8,2.04,0.52);
+    s.lineTo(2.04,0.30); s.lineTo(1.62,0.30); s.absarc(1.22,0.30,0.38,0,Math.PI,false);
+    s.lineTo(-0.84,0.30); s.absarc(-1.22,0.30,0.38,0,Math.PI,false);
+    s.lineTo(-2.02,0.30); s.closePath();
+  } else if(kind==='wagon'){
+    s.moveTo(-2.36,0.30); s.lineTo(-2.38,1.0);
+    s.quadraticCurveTo(-2.36,1.12,-2.1,1.14);
+    s.lineTo(0.9,1.16);
+    s.quadraticCurveTo(1.7,1.05,2.1,0.82);
+    s.quadraticCurveTo(2.36,0.74,2.38,0.52);
+    s.lineTo(2.38,0.30); s.lineTo(1.88,0.30); s.absarc(1.48,0.30,0.40,0,Math.PI,false);
+    s.lineTo(-1.08,0.30); s.absarc(-1.48,0.30,0.40,0,Math.PI,false);
+    s.lineTo(-2.36,0.30); s.closePath();
+  } else if(kind==='coupe'){
+    s.moveTo(-2.3,0.30); s.lineTo(-2.32,0.82);
+    s.quadraticCurveTo(-2.3,0.94,-2.0,0.97);
+    s.quadraticCurveTo(-1.2,1.04,-0.5,1.12);
+    s.quadraticCurveTo(0.4,1.14,1.0,0.96);
+    s.quadraticCurveTo(1.8,0.72,2.28,0.52);
+    s.lineTo(2.3,0.30); s.lineTo(1.82,0.30); s.absarc(1.44,0.30,0.39,0,Math.PI,false);
+    s.lineTo(-1.06,0.30); s.absarc(-1.44,0.30,0.39,0,Math.PI,false);
+    s.lineTo(-2.3,0.30); s.closePath();
   } else {
     s.moveTo(-2.36,0.30); s.lineTo(-2.38,0.92);
     s.quadraticCurveTo(-2.36,1.02,-2.05,1.05);
@@ -5525,18 +5942,41 @@ function buildTrafficCar(kind,color){
     s.lineTo(-1.08,0.30); s.absarc(-1.48,0.30,0.40,0,Math.PI,false);
     s.lineTo(-2.36,0.30); s.closePath();
   }
-  g.add(extrudeProfile(s,kind==='suv'?1.8:1.66,paint));
+  g.add(extrudeProfile(s,bodyW,paint));
   var glassMatT=new THREE.MeshStandardMaterial({color:0x11161d,roughness:0.08,metalness:0.4,transparent:true,opacity:0.62,envMapIntensity:1.2});
   var c=new THREE.Shape();
   if(kind==='suv'){
     c.moveTo(-2.1,0.95); c.lineTo(1.05,0.98); c.lineTo(1.05,1.38); c.lineTo(-2.1,1.36); c.lineTo(-2.1,0.95); c.closePath();
+  } else if(kind==='van'){
+    c.moveTo(-2.05,1.0); c.lineTo(1.7,1.0); c.lineTo(1.7,1.48); c.lineTo(-2.05,1.48); c.lineTo(-2.05,1.0); c.closePath();
+  } else if(kind==='pickup'){
+    c.moveTo(-0.28,0.96); c.lineTo(0.95,0.96); c.lineTo(0.95,1.34); c.lineTo(-0.28,1.34); c.lineTo(-0.28,0.96); c.closePath();
+  } else if(kind==='hatch'){
+    c.moveTo(-1.7,0.92);
+    c.quadraticCurveTo(-0.9,1.16,-0.2,1.24);
+    c.quadraticCurveTo(0.6,1.2,1.1,0.94);
+    c.lineTo(1.35,0.9); c.lineTo(-1.7,0.9); c.closePath();
+  } else if(kind==='wagon'){
+    c.moveTo(-2.0,0.9); c.lineTo(0.85,0.92); c.lineTo(0.85,1.08); c.lineTo(-2.0,1.06); c.lineTo(-2.0,0.9); c.closePath();
+  } else if(kind==='coupe'){
+    c.moveTo(-1.55,0.84);
+    c.quadraticCurveTo(-0.7,1.0,-0.1,1.05);
+    c.quadraticCurveTo(0.6,1.0,1.0,0.84);
+    c.lineTo(1.3,0.82); c.lineTo(-1.55,0.82); c.closePath();
   } else {
     c.moveTo(-1.9,0.86);
     c.quadraticCurveTo(-1.1,1.06,-0.3,1.19);
     c.quadraticCurveTo(0.45,1.14,1.05,0.9);
     c.lineTo(1.55,0.84); c.lineTo(1.55,0.86); c.lineTo(-1.9,0.86); c.closePath();
   }
-  g.add(extrudeProfile(c,kind==='suv'?1.62:1.34,glassMatT));
+  g.add(extrudeProfile(c,kind==='suv'?1.62:bodyW-0.32,glassMatT));
+  if(kind==='pickup'){
+    // the open bed: floor + side rails, cab glass only over the cab
+    box(1.6,0.05,1.8,blackTrim,0,0.99,-1.45,g,false);
+    box(0.07,0.17,1.8,paint, 0.82,1.07,-1.45,g,false);
+    box(0.07,0.17,1.8,paint,-0.82,1.07,-1.45,g,false);
+    box(1.66,0.17,0.07,paint,0,1.07,-2.36,g,false);
+  }
   if(kind==='cop'){
     // black doors over the white body + the light bar
     var doorMat=new THREE.MeshStandardMaterial({color:0x14161a,roughness:0.35,metalness:0.15});
@@ -5736,16 +6176,27 @@ var TrafficSystem=(function(){
   /* v45: traffic is a mix now — the real Prius still runs its
      loops, joined by taxis, sedans and an SUV on procedural
      bodies (buildTrafficCar), each with its own drive spec */
+  /* Slice 3: the borough is a ten-car town now — the real Prius
+     still runs, joined by blank unbranded bodies in every
+     silhouette (hatch, wagon, van, coupe, pickup) so no two
+     cars on a street look alike. */
   var KINDS=[
-    {kind:'prius'},{kind:'taxi'},{kind:'prius'},
+    {kind:'prius'},{kind:'taxi'},{kind:'hatch',color:0x8a2f2f},
     {kind:'suv',color:0x2e3438},{kind:'sedan',color:0x707880},
-    {kind:'prius'},{kind:'taxi'},{kind:'sedan',color:0x4a5a74}
+    {kind:'prius'},{kind:'wagon',color:0x3d5a4a},
+    {kind:'van',color:0x9aa0a8},{kind:'coupe',color:0x2f3a5c},
+    {kind:'pickup',color:0x5c4a33}
   ];
   var SPECS={
     prius:{id:'prius',name:'Toyota Prius',short:'Prius',W:1.76,L:4.64,idleHz:50,crankHz:27},
     taxi:{id:'taxi',name:'City Cab',short:'Taxi',W:1.8,L:4.7,idleHz:48,crankHz:26},
     sedan:{id:'sedan',name:'Grey Sedan',short:'Sedan',W:1.8,L:4.72,idleHz:47,crankHz:26},
-    suv:{id:'suv',name:'Trail SUV',short:'SUV',W:1.94,L:4.86,idleHz:43,crankHz:23}
+    suv:{id:'suv',name:'Trail SUV',short:'SUV',W:1.94,L:4.86,idleHz:43,crankHz:23},
+    hatch:{id:'hatch',name:'City Hatch',short:'Hatch',W:1.74,L:4.1,idleHz:52,crankHz:28},
+    wagon:{id:'wagon',name:'Family Wagon',short:'Wagon',W:1.8,L:4.76,idleHz:46,crankHz:26},
+    van:{id:'van',name:'Work Van',short:'Van',W:1.9,L:4.76,idleHz:42,crankHz:23},
+    coupe:{id:'coupe',name:'Street Coupe',short:'Coupe',W:1.82,L:4.6,idleHz:49,crankHz:27},
+    pickup:{id:'pickup',name:'Work Pickup',short:'Pickup',W:1.86,L:4.84,idleHz:44,crankHz:24}
   };
   function makePrius(i){
     var kd=KINDS[i%KINDS.length];
@@ -5755,7 +6206,8 @@ var TrafficSystem=(function(){
       wheelFL:built.wheelFL, wheelFR:built.wheelFR,
       spec:SPECS[kd.kind],
       loop:loop, wp:i%loop.length, heading:0, speed:5, state:'traffic', engineOn:false, _audio:null, stealIt:null,
-      blockTime:0, col:null, driverOut:false };
+      blockTime:0, farT:0, col:null, driverOut:false,
+      cruise:5.0+((i*13)%36)/10 }; // Slice 3: varied cruise speeds, 5.0–8.5 — no two cars pace alike
     // when the real Prius model lands, buildPrius empties the
     // shared spinWheels array itself; the steer refs are copied
     // values, so it calls back here to null them on p as well
@@ -5781,7 +6233,7 @@ var TrafficSystem=(function(){
     priuses.push(p);
     return p;
   }
-  for(var pi=0;pi<7;pi++) makePrius(pi);
+  for(var pi=0;pi<10;pi++) makePrius(pi);
   /* v45: parked, stealable cars — they start in the 'parked'
      state with the driver long gone (driverOut set, so nobody
      ever climbs out of one), sitting on asphalt pads behind the
@@ -5817,6 +6269,8 @@ var TrafficSystem=(function(){
   makeParked('sedan',0x707880,-24,39.5,0.06);
   makeParked('suv',0x37414a,36,59,-0.12);
   makeParked('taxi',0,-58,50.5,1.62);
+  makeParked('hatch',0x8a2f2f,44,39.5,-1.57); // Slice 3: two more blank parked cars, same steal machinery
+  makeParked('pickup',0x5c4a33,-44,68.5,0.05);
   /* v45: ambient pedestrians — borough foot traffic. Cheap
      two-leg walkers in muted clothes, each on a rectangular
      sidewalk loop routed around the houses, shops and towers
@@ -5982,11 +6436,29 @@ var TrafficSystem=(function(){
         p.col.minX=gp.x-ahx; p.col.maxX=gp.x+ahx; p.col.minZ=gp.z-ahz; p.col.maxZ=gp.z+ahz;
       }
       if(p.state!=='traffic') continue;
+      /* Slice 3: clean despawn / respawn — a car that has been
+         far from the player for a while is no longer part of
+         the scene the player is in, so it rejoins on the loop
+         waypoint nearest the player instead of piling up
+         off-screen or leaving a street empty. */
+      var pdx0=player.x-gp.x, pdz0=player.z-gp.z;
+      if(pdx0*pdx0+pdz0*pdz0>85*85){ p.farT+=dt; } else p.farT=0;
+      if(p.farT>12){
+        p.farT=0; var bw=0, bd=1e9;
+        for(var wi=0;wi<p.loop.length;wi++){
+          var wd=Math.pow(p.loop[wi][0]-player.x,2)+Math.pow(p.loop[wi][1]-player.z,2);
+          if(wd<bd){ bd=wd; bw=wi; }
+        }
+        p.wp=bw; gp.x=p.loop[bw][0]; gp.z=p.loop[bw][1];
+        var nw=p.loop[(bw+1)%p.loop.length];
+        p.heading=Math.atan2(nw[0]-gp.x,nw[1]-gp.z); p.group.rotation.y=p.heading;
+        p.speed=p.cruise; p.blockTime=0;
+      }
       var wp=p.loop[p.wp];
       var dx=wp[0]-gp.x, dz=wp[1]-gp.z, dist=Math.sqrt(dx*dx+dz*dz);
       if(dist<2.4){ p.wp=(p.wp+1)%p.loop.length; wp=p.loop[p.wp]; dx=wp[0]-gp.x; dz=wp[1]-gp.z; }
       var want=Math.atan2(dx,dz), turn=angWrap(want-p.heading);
-      var cruise=Math.abs(turn)>0.45?3.0:6.6;
+      var cruise=Math.abs(turn)>0.45?p.cruise*0.45:p.cruise; // Slice 3: each car keeps its own pace
       var fx=Math.sin(p.heading), fz=Math.cos(p.heading), blocked=false, hardBlock=false, blockers=null;
       // yield: the player on foot (this is what lets him walk up
       // and steal it), the car he is driving, or a Prius ahead
@@ -6099,7 +6571,8 @@ var TrafficSystem=(function(){
     steal:stealPrius,
     vehicles:function(){ return priuses; },
     peds:function(){ return peds; },
-    ambPeds:function(){ return ambPeds; }
+    ambPeds:function(){ return ambPeds; },
+    addParked:makeParked // Slice 3: the shop buys a blank car by parking one here
   };
 })();
 
@@ -6207,9 +6680,13 @@ var DriveSystem={
     else if(th<0) sp-=(sp>0.6?17:6.5)*(-th)*dt;
     sp-=sp*0.5*dt;
     if(!th&&Math.abs(sp)<0.12) sp=0;
-    sp=Math.max(-6.5,Math.min(23,sp));
+    /* Slice 3: shop performance mods — top speed and grip come
+       from LoopSystem per car; a stock car drives exactly as before. */
+    var perf=(typeof LoopSystem!=='undefined'&&veh)?LoopSystem.perfFor(veh.spec.id):null;
+    var topMul=perf?perf.top:1, gripMul=perf?perf.grip:1;
+    sp=Math.max(-6.5,Math.min(23*topMul,sp));
     this.speed=sp;
-    var steerA=st*0.52/(1+Math.abs(sp)*0.10);
+    var steerA=st*0.52/(1+Math.abs(sp)*0.10)*gripMul;
     if(Math.abs(sp)>0.02) this.heading+=(sp/2.7)*Math.tan(steerA)*dt;
     var h=this.heading;
     gp.x+=Math.sin(h)*sp*dt; gp.z+=Math.cos(h)*sp*dt;
@@ -6501,6 +6978,7 @@ var GTASystem=(function(){
     setWanted(0); drawHUD();
     if(bustedEl){ bustedEl.classList.add('show'); setTimeout(function(){ bustedEl.classList.remove('show'); },2100); }
     toast('BUSTED — $'+fine+' fine. They keep the cash, not the car.',3400);
+    if(typeof LoopSystem!=='undefined'&&LoopSystem.onBusted) LoopSystem.onBusted(fine); // Slice 3: a bust also costs the active job payout
     if(DriveSystem.driving){ DriveSystem.speed=0; DriveSystem.exit(); }
   }
   /* ---- damage smoke: one shared sprite pool, fed by any car
@@ -6543,6 +7021,13 @@ var GTASystem=(function(){
     mg.strokeStyle='#ffb03a'; mg.lineWidth=2; mg.strokeRect(mx(-13),mz(-10),26*scale,20*scale);
     mg.fillStyle='#ff5ca8'; mg.fillRect(mx(47)-4,mz(63)-4,8,8);
     mg.fillStyle='#ff7a5c'; mg.fillRect(mx(16)-4,mz(32)-4,8,8);
+    if(typeof LoopSystem!=='undefined'&&LoopSystem.mapBlips){ // Slice 3: the active job target + photo spots on the map
+      var bl=LoopSystem.mapBlips(), bi;
+      for(bi=0;bi<bl.length;bi++){
+        mg.fillStyle=bl[bi].color;
+        mg.beginPath(); mg.arc(mx(bl[bi].x),mz(bl[bi].z),bl[bi].big?6:4,0,Math.PI*2); mg.fill();
+      }
+    }
     var tv=TrafficSystem.vehicles(), i, gp;
     for(i=0;i<tv.length;i++){
       gp=tv[i].group.position;
@@ -6707,10 +7192,584 @@ var GTASystem=(function(){
   drawHUD();
   return {
     update:update, crime:crime, spend:spend, earn:earn,
+    money:function(){ return money; }, // Slice 3: the loop reads / restores cash through here
+    setMoney:function(n){ money=Math.max(0,Math.round(n)); drawHUD(); },
     state:function(){ return {money:money,wanted:wanted,cops:cops.length,bust:Math.round(bustMeter*100)/100}; }
   };
 })();
 window.__GTA__=GTASystem; // headless verification hook, same spirit as __DRIVE__
+
+/* ================= SLICE 3: THE PURPOSE LOOP (LoopSystem) =================
+   "Run the garage by night", on top of the world that is already
+   there. Earn cash + rep, spend it in the shop, unlock cars in
+   order Civic -> S15 -> Gallardo. The loop invites, never gates:
+   walking around, stealing cars, the diner, the club and the
+   sandbox all work exactly as before with no job running.
+   Cash lives in GTASystem (earn/spend/money); rep, mods, unlocks
+   and bought cars live here and persist in localStorage.
+   Economy: start $200, garage jobs $20-30, deliveries from $45
+   (heat pays more), races $60-130, photos $15. Gallardo is
+   expensive on purpose. BUSTED costs the active job payout
+   on top of the fine (GTASystem calls onBusted). */
+var LoopSystem=(function(){
+  var SAVE_KEY='garage-loop-v1';
+  var rep=0, jobsDone=0, racesWon=0;
+  var unlocked={s15:false,gallardo:false};
+  var mods={}; // carId -> {paint,wheels,stance,grip,top}
+  var ownedBlanks=[]; // {kind,color,x,z,heading,veh}
+  var photoLast={}; // spotId -> Date.now() of last snap
+  var active=null; // {type, ...} one job at a time
+  var beacon=null, beaconMat=null, beamMat=null;
+  var repEl=document.getElementById('loopRepNum');
+  var jobEl=document.getElementById('loopJob');
+  var panelEl=document.getElementById('loopPanel');
+  var bodyEl=document.getElementById('loopBody');
+  var titleEl=document.getElementById('loopPanelTitle');
+  var subEl=document.getElementById('loopPanelSub');
+  var tabJobs=document.getElementById('loopTabJobs');
+  var tabShop=document.getElementById('loopTabShop');
+  var curTab='jobs';
+  var lastRep=-1, lastJobTxt='', rescanT=0;
+
+  /* ---- destinations, checkpoints, photo spots (town coordinates) ---- */
+  /* Slice 3: delivery points sit ON the street beside each place,
+     never inside the building — a car cannot park through a wall.
+     Streets run at x = -30 / 0 / 30 and z = 22 / 52 / 82. */
+  var DESTS=[
+    {id:'diner',name:'Diner',x:30,z:32},
+    {id:'club',name:'Club',x:47,z:52},
+    {id:'north',name:'North shops',x:0,z:82},
+    {id:'west',name:'West shops',x:-30,z:50}
+  ];
+  var RACE_CP=[[28,24],[28,80],[-28,80],[-28,24]];
+  var RACE_PAR=80, RACE_LIMIT=150;
+  var SPOTS=[
+    {id:'club',name:'Club front',x:38,z:52},
+    {id:'diner',name:'Diner corner',x:30,z:26},
+    {id:'north',name:'North end',x:12,z:82}
+  ];
+  var GARAGE_JOBS=[
+    {id:'wheels',name:'Wheel swap',desc:'Swap a set of wheels on the lift',pay:30,x:-5},
+    {id:'oil',name:'Oil change',desc:'Oil + filter on the Civic',pay:25,x:0},
+    {id:'detail',name:'Detail the bay',desc:'Wash, wax, make it shine',pay:20,x:5}
+  ];
+  var PAINTS=[
+    {id:'midnight',name:'Midnight',hex:0x1c2733,css:'#1c2733'},
+    {id:'amber',name:'Amber',hex:0xd78a1e,css:'#d78a1e'},
+    {id:'forest',name:'Forest',hex:0x2e4a3a,css:'#2e4a3a'},
+    {id:'crimson',name:'Crimson',hex:0x8a1f1f,css:'#8a1f1f'}
+  ];
+  var RIMS=[
+    {id:'gunmetal',name:'Gunmetal',hex:0x3a3f45,css:'#3a3f45'},
+    {id:'gold',name:'Gold',hex:0xc9a227,css:'#c9a227'},
+    {id:'chrome',name:'Chrome',hex:0xd8dde2,css:'#d8dde2'}
+  ];
+  var BLANK_SHOP=[
+    {kind:'hatch',name:'City Hatch',price:350,color:0x8a2f2f},
+    {kind:'wagon',name:'Family Wagon',price:400,color:0x3d5a4a},
+    {kind:'coupe',name:'Street Coupe',price:450,color:0x2f3a5c},
+    {kind:'pickup',name:'Work Pickup',price:500,color:0x5c4a33},
+    {kind:'van',name:'Work Van',price:550,color:0x9aa0a8}
+  ];
+  var BLANK_SPOTS=[[18,14],[22,18],[26,14],[18,20],[26,20]];
+  var PRICE={paint:80,wheels:120,stance:100,grip:150,top:200};
+  var UNLOCKS={
+    s15:{price:600,rep:10,name:'S15'},
+    gallardo:{price:2500,rep:40,name:'Gallardo'}
+  };
+
+  function modFor(id){
+    if(!mods[id]) mods[id]={paint:null,wheels:null,stance:false,grip:0,top:0};
+    return mods[id];
+  }
+  function perfFor(id){
+    var m=mods[id]; if(!m) return {top:1,grip:1};
+    return {top:1+0.10*m.top, grip:1+0.08*m.grip};
+  }
+  function save(){
+    try{
+      var blanks=[];
+      for(var i=0;i<ownedBlanks.length;i++){
+        var b=ownedBlanks[i];
+        blanks.push({kind:b.kind,color:b.color,x:b.x,z:b.z,heading:b.heading});
+      }
+      localStorage.setItem(SAVE_KEY,JSON.stringify({
+        money:GTASystem.money(),rep:rep,unlocked:unlocked,mods:mods,
+        ownedBlanks:blanks,jobsDone:jobsDone,racesWon:racesWon,photoLast:photoLast
+      }));
+    }catch(e){ /* a full or blocked store never breaks the game */ }
+  }
+  function load(){
+    var raw=null;
+    try{ raw=localStorage.getItem(SAVE_KEY); }catch(e){ raw=null; }
+    if(!raw) return;
+    var d=null;
+    try{ d=JSON.parse(raw); }catch(e){ d=null; }
+    if(!d) return;
+    if(typeof d.money==='number') GTASystem.setMoney(d.money);
+    if(typeof d.rep==='number') rep=d.rep;
+    if(d.unlocked){ unlocked.s15=!!d.unlocked.s15; unlocked.gallardo=!!d.unlocked.gallardo; }
+    if(d.mods) mods=d.mods;
+    if(typeof d.jobsDone==='number') jobsDone=d.jobsDone;
+    if(typeof d.racesWon==='number') racesWon=d.racesWon;
+    if(d.photoLast) photoLast=d.photoLast;
+    if(d.ownedBlanks) for(var i=0;i<d.ownedBlanks.length;i++){
+      var b=d.ownedBlanks[i];
+      spawnBlank(b.kind,b.color,b.x,b.z,b.heading,true);
+    }
+  }
+
+  /* ---- the beacon: a gold ring + light beam on the active target ---- */
+  function makeBeacon(){
+    var g=new THREE.Group();
+    beaconMat=new THREE.MeshBasicMaterial({color:0xffb03a,transparent:true,opacity:0.9,side:THREE.DoubleSide,depthWrite:false});
+    var ring=new THREE.Mesh(new THREE.TorusGeometry(3,0.14,8,40),beaconMat);
+    ring.rotation.x=-Math.PI/2; ring.position.y=0.15; g.add(ring);
+    beamMat=new THREE.MeshBasicMaterial({color:0xffb03a,transparent:true,opacity:0.14,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+    var beam=new THREE.Mesh(new THREE.CylinderGeometry(0.9,0.9,9,14,1,true),beamMat);
+    beam.position.y=4.5; g.add(beam);
+    g.visible=false; scene.add(g);
+    beacon=g;
+  }
+  makeBeacon();
+  function showBeacon(x,z){ if(!beacon) return; beacon.position.set(x,0,z); beacon.visible=true; }
+  function hideBeacon(){ if(beacon) beacon.visible=false; }
+  function vehPos(){
+    if(DriveSystem.driving&&DriveSystem.veh) return DriveSystem.veh.group.position;
+    return null;
+  }
+  function distTo(x,z){
+    var vp=vehPos(); if(!vp) return 1e9;
+    return Math.sqrt(Math.pow(vp.x-x,2)+Math.pow(vp.z-z,2));
+  }
+
+  /* ---- HUD ---- */
+  function refreshHUD(){
+    if(repEl&&rep!==lastRep){ repEl.textContent=rep; lastRep=rep; }
+    var txt='';
+    if(active){
+      if(active.type==='garage') txt='Wrenching: '+active.job.name+' — '+Math.max(0,Math.ceil(active.dur-active.t))+'s';
+      else if(active.type==='delivery') txt='Delivery to '+active.dest.name+' — '+Math.max(0,Math.ceil(active.limit-active.t))+'s · $'+active.pay;
+      else if(active.type==='race') txt='Race — checkpoint '+(active.cp+1)+' of 4 · '+Math.floor(active.t)+'s';
+      else if(active.type==='photo') txt='Photo: hold still at '+active.spot.name+'…';
+    }
+    if(jobEl&&txt!==lastJobTxt){
+      jobEl.textContent=txt; jobEl.style.display=txt?'block':'none'; lastJobTxt=txt;
+    }
+  }
+
+  /* ---- garage jobs (walk-up prompts at the bays) ---- */
+  GARAGE_JOBS.forEach(function(job){
+    var it=addDecor('job',
+      function(){ return 'Quick job: '+job.name+' — $'+job.pay; },
+      new THREE.Vector3(job.x,1.0,1.2),
+      null,
+      function(it2){
+        if(it2.on) startGarageJob(job,it2);
+        else if(active&&active.type==='garage'&&active.it===it2) cancelActive('Job dropped.');
+      }, true);
+    it._job=job;
+  });
+  function startGarageJob(job,it){
+    if(active){ toast('Finish the job you are on first.',2000); it.on=false; it.target=0; return; }
+    active={type:'garage',job:job,it:it,t:0,dur:5};
+    toast('Wrenching — stay at the bay.',1800);
+    refreshHUD();
+  }
+  function finishGarage(){
+    var job=active.job, it=active.it;
+    GTASystem.earn(job.pay); rep+=1; jobsDone++;
+    toast(job.name+' done. +$'+job.pay+' · +1 rep',2600);
+    it.on=false; it.target=0;
+    active=null; save(); refreshHUD();
+  }
+  function cancelActive(msg){
+    if(!active) return;
+    if(active.type==='garage'&&active.it){ active.it.on=false; active.it.target=0; }
+    active=null; hideBeacon();
+    if(msg) toast(msg,2000);
+    refreshHUD();
+  }
+
+  /* ---- deliveries / races / photo spots (from the Jobs panel) ---- */
+  function needCar(){
+    if(!DriveSystem.driving){ toast('Get in a car first.',2200); return false; }
+    return true;
+  }
+  function startDelivery(destId){
+    if(active){ toast('Finish the job you are on first.',2000); return false; }
+    if(!needCar()) return false;
+    var dest=null;
+    for(var i=0;i<DESTS.length;i++) if(DESTS[i].id===destId) dest=DESTS[i];
+    if(!dest) return false;
+    var heat=GTASystem.state().wanted;
+    var pay=45+15*heat;
+    active={type:'delivery',dest:dest,pay:pay,t:0,limit:100};
+    showBeacon(dest.x,dest.z);
+    toast('Delivery to '+dest.name+' — '+active.limit+'s. Worth $'+pay+(heat>0?' with the heat on.':'.'),3000);
+    closePanel(); refreshHUD();
+    return true;
+  }
+  function startRace(){
+    if(active){ toast('Finish the job you are on first.',2000); return false; }
+    if(!needCar()) return false;
+    active={type:'race',cp:0,t:0,limit:RACE_LIMIT,par:RACE_PAR};
+    showBeacon(RACE_CP[0][0],RACE_CP[0][1]);
+    toast('Race — 4 checkpoints around the borough. Beat '+RACE_PAR+'s for the big payout.',3200);
+    closePanel(); refreshHUD();
+    return true;
+  }
+  function startPhoto(spotId){
+    if(active){ toast('Finish the job you are on first.',2000); return false; }
+    if(!needCar()) return false;
+    var spot=null;
+    for(var i=0;i<SPOTS.length;i++) if(SPOTS[i].id===spotId) spot=SPOTS[i];
+    if(!spot) return false;
+    if(photoLast[spotId]&&Date.now()-photoLast[spotId]<60000){ toast('That spot needs a breather first.',2000); return false; }
+    active={type:'photo',spot:spot,hold:0};
+    showBeacon(spot.x,spot.z);
+    toast('Photo spot — park at '+spot.name+' and hold still.',2600);
+    closePanel(); refreshHUD();
+    return true;
+  }
+  function onBusted(){
+    if(!active) return;
+    toast('BUSTED — the job is gone with the fine.',3200);
+    cancelActive();
+    save();
+  }
+
+  /* ---- shop: mods + unlocks + blank cars ---- */
+  function carVeh(id){
+    for(var i=0;i<cars.length;i++) if(cars[i].spec.id===id) return cars[i];
+    for(var j=0;j<ownedBlanks.length;j++) if(ownedBlanks[j].veh&&(ownedBlanks[j].veh._loopId===id)) return ownedBlanks[j].veh;
+    return null;
+  }
+  function colDist(a,b){
+    var dr=a.r-b.r, dg=a.g-b.g, db=a.b-b.b;
+    return Math.sqrt(dr*dr+dg*dg+db*db);
+  }
+  function tintPaint(veh,hex){
+    var base=new THREE.Color(veh._loopBasePaint!==undefined?veh._loopBasePaint:(veh.spec.color||0x707880));
+    var want=new THREE.Color(hex);
+    if(!veh._loopPaintMats) veh._loopPaintMats=[];
+    veh.group.traverse(function(o){
+      if(!o.isMesh) return;
+      var list=Array.isArray(o.material)?o.material:[o.material];
+      list.forEach(function(m){
+        if(!m||!m.color||m.transparent&&m.opacity<0.8) return;
+        if(m.emissiveIntensity!==undefined&&m.emissiveIntensity>1.5) return;
+        var d=colDist(m.color,base);
+        var d2=veh._loopPaintHex!==undefined?colDist(m.color,new THREE.Color(veh._loopPaintHex)):9;
+        if(d<0.35||d2<0.06){
+          if(veh._loopPaintMats.indexOf(m)<0) veh._loopPaintMats.push(m);
+          m.color.copy(want);
+        }
+      });
+    });
+    veh._loopPaintMats.forEach(function(m){ m.color.copy(want); });
+    veh._loopPaintHex=hex;
+  }
+  function tintWheels(veh,hex){
+    var base=new THREE.Color(veh.spec.rimColor!==undefined?veh.spec.rimColor:0x9aa0a8);
+    var want=new THREE.Color(hex);
+    if(!veh._loopRimMats) veh._loopRimMats=[];
+    veh.group.traverse(function(o){
+      if(!o.isMesh) return;
+      var list=Array.isArray(o.material)?o.material:[o.material];
+      list.forEach(function(m){
+        if(!m||!m.color||m.metalness===undefined) return;
+        if(m.metalness<0.8||m.roughness>0.45) return;
+        var d=colDist(m.color,base);
+        var d2=veh._loopRimHex!==undefined?colDist(m.color,new THREE.Color(veh._loopRimHex)):9;
+        if(d<0.45||d2<0.06){
+          if(veh._loopRimMats.indexOf(m)<0) veh._loopRimMats.push(m);
+          m.color.copy(want);
+        }
+      });
+    });
+    veh._loopRimMats.forEach(function(m){ m.color.copy(want); });
+    veh._loopRimHex=hex;
+  }
+  function applyMods(veh){
+    if(!veh) return;
+    var m=modFor(veh.spec.id);
+    if(m.paint!==null&&m.paint!==undefined) tintPaint(veh,m.paint);
+    if(m.wheels!==null&&m.wheels!==undefined) tintWheels(veh,m.wheels);
+  }
+  function applyAllMods(){
+    for(var i=0;i<cars.length;i++) applyMods(cars[i]);
+    for(var j=0;j<ownedBlanks.length;j++) if(ownedBlanks[j].veh) applyMods(ownedBlanks[j].veh);
+  }
+  function buyMod(carId,kind,value){
+    var m=modFor(carId);
+    var price=PRICE[kind];
+    if(kind==='grip'&&m.grip>=3){ toast('Grip is maxed out.',2000); return; }
+    if(kind==='top'&&m.top>=3){ toast('Top speed is maxed out.',2000); return; }
+    if(kind==='stance'&&m.stance){ toast('Already sitting low.',2000); return; }
+    if(kind==='paint'&&m.paint===value){ toast('Already wearing that paint.',2000); return; }
+    if(kind==='wheels'&&m.wheels===value){ toast('Already on those wheels.',2000); return; }
+    if(!GTASystem.spend(price)){ toast('Not enough cash.',2200); return; }
+    if(kind==='paint') m.paint=value;
+    else if(kind==='wheels') m.wheels=value;
+    else if(kind==='stance') m.stance=true;
+    else if(kind==='grip') m.grip++;
+    else if(kind==='top') m.top++;
+    var veh=carVeh(carId);
+    if(veh) applyMods(veh);
+    save(); renderPanel();
+    toast(kind==='grip'?'Grip up.':kind==='top'?'Top speed up.':kind==='stance'?'Sitting low now.':'Looking sharp. -$'+price,2200);
+  }
+  function buyUnlock(id){
+    var u=UNLOCKS[id]; if(!u||unlocked[id]) return;
+    if(rep<u.rep){ toast('Need '+u.rep+' rep to unlock the '+u.name+'.',2400); return; }
+    if(!GTASystem.spend(u.price)){ toast('Not enough cash — the '+u.name+' is $'+u.price+'.',2400); return; }
+    unlocked[id]=true;
+    save(); renderPanel();
+    toast('The '+u.name+' is yours to build. -$'+u.price,2800);
+  }
+  function spawnBlank(kind,color,x,z,heading,fromLoad){
+    if(!TrafficSystem.addParked) return null;
+    var p=TrafficSystem.addParked(kind,color,x,z,heading);
+    if(!p) return null;
+    var n=ownedBlanks.length+1;
+    /* a bought car gets its own id so its mods never leak onto
+       traffic cars (or a stolen one) sharing the body type */
+    p.spec={id:'blank'+n,name:p.spec.name,short:p.spec.short,W:p.spec.W,L:p.spec.L,idleHz:p.spec.idleHz,crankHz:p.spec.crankHz};
+    p._loopId=p.spec.id;
+    p._loopBasePaint=color;
+    ownedBlanks.push({kind:kind,color:color,x:x,z:z,heading:heading,veh:p});
+    if(!fromLoad) applyMods(p);
+    return p;
+  }
+  function buyBlank(kind){
+    var def=null;
+    for(var i=0;i<BLANK_SHOP.length;i++) if(BLANK_SHOP[i].kind===kind) def=BLANK_SHOP[i];
+    if(!def) return;
+    if(!GTASystem.spend(def.price)){ toast('Not enough cash — the '+def.name+' is $'+def.price+'.',2400); return; }
+    var spot=BLANK_SPOTS[ownedBlanks.length%BLANK_SPOTS.length];
+    var p=spawnBlank(kind,def.color,spot[0],spot[1],0.05,false);
+    if(!p){ GTASystem.earn(def.price); toast('Could not park that one — cash back.',2200); return; }
+    save(); renderPanel();
+    toast(def.name+' parked by the garage — yours now. -$'+def.price,3000);
+  }
+
+  /* ---- panel ---- */
+  function esc(s){ return String(s); }
+  function rowHTML(name,desc,pay,btn){
+    return '<div class="lpRow"><div class="lpInfo"><div class="lpName">'+esc(name)+'</div><div class="lpDesc">'+esc(desc)+'</div></div>'
+      +(pay?'<div class="lpPay">'+esc(pay)+'</div>':'')+btn+'</div>';
+  }
+  function renderJobs(){
+    var h='';
+    h+='<div class="lpRow"><div class="lpInfo"><div class="lpName">Garage jobs</div><div class="lpDesc">Walk up to a bay and press E — wheel swap $30, oil change $25, detail $20. About 5 seconds each.</div></div></div>';
+    DESTS.forEach(function(d){
+      h+=rowHTML('Delivery — '+d.name,'Drive a part across town in 100s. Heat pays more: $45 + $15 per wanted star.','from $45',
+        '<button type="button" data-act="delivery" data-id="'+d.id+'">START</button>');
+    });
+    h+=rowHTML('Street race','4 checkpoints around the borough. Beat '+RACE_PAR+'s for the big payout.','$60–$130',
+      '<button type="button" data-act="race">START</button>');
+    SPOTS.forEach(function(s){
+      var cool=photoLast[s.id]&&Date.now()-photoLast[s.id]<60000;
+      h+=rowHTML('Photo spot — '+s.name,'Park there in your car and hold still for 3s.','$15 + rep',
+        cool?'<button type="button" disabled>COOLING</button>':'<button type="button" data-act="photo" data-id="'+s.id+'">START</button>');
+    });
+    if(active) h+='<div class="lpRow"><div class="lpInfo"><div class="lpDesc">A job is already running — finish it or get busted first.</div></div></div>';
+    return h;
+  }
+  function carShopHTML(carId,label,locked){
+    var m=modFor(carId);
+    var h='<div class="lpRow"><div class="lpInfo"><div class="lpName">'+esc(label)+'</div><div class="lpDesc">'
+      +'Grip '+(m.grip)+'/3 · Top speed '+(m.top)+'/3'+(m.stance?' · Sitting low':'')+'</div></div></div>';
+    if(locked){
+      h+='<div class="lpRow"><div class="lpInfo"><div class="lpDesc">'+esc(locked)+'</div></div></div>';
+      return h;
+    }
+    h+='<div class="lpRow"><div class="lpInfo"><div class="lpName">Paint — $'+PRICE.paint+'</div><div class="lpDesc">A fresh coat, any of these.</div></div>';
+    PAINTS.forEach(function(p){
+      h+='<button type="button" data-act="mod" data-car="'+carId+'" data-kind="paint" data-val="'+p.hex+'"'
+        +(m.paint===p.hex?' disabled':'')+' style="background:'+p.css+';color:#fff;min-width:0;padding:8px 10px;">'+p.name+'</button>';
+    });
+    h+='</div>';
+    h+='<div class="lpRow"><div class="lpInfo"><div class="lpName">Wheels — $'+PRICE.wheels+'</div><div class="lpDesc">Rim colour.</div></div>';
+    RIMS.forEach(function(r){
+      h+='<button type="button" data-act="mod" data-car="'+carId+'" data-kind="wheels" data-val="'+r.hex+'"'
+        +(m.wheels===r.hex?' disabled':'')+' style="background:'+r.css+';color:'+(r.id==='chrome'?'#141414':'#fff')+';min-width:0;padding:8px 10px;">'+r.name+'</button>';
+    });
+    h+='</div>';
+    h+=rowHTML('Stance — $'+PRICE.stance,'Lowered look, sits on the wheels.',m.stance?'FITTED':'$'+PRICE.stance,
+      m.stance?'<button type="button" disabled>FITTED</button>':'<button type="button" data-act="mod" data-car="'+carId+'" data-kind="stance">FIT</button>');
+    h+=rowHTML('Grip — $'+PRICE.grip+' / level','Better cornering, level '+(m.grip+1)+' of 3.',m.grip>=3?'MAX':'$'+PRICE.grip,
+      m.grip>=3?'<button type="button" disabled>MAX</button>':'<button type="button" data-act="mod" data-car="'+carId+'" data-kind="grip">BUY</button>');
+    h+=rowHTML('Top speed — $'+PRICE.top+' / level','Higher top end, level '+(m.top+1)+' of 3.',m.top>=3?'MAX':'$'+PRICE.top,
+      m.top>=3?'<button type="button" disabled>MAX</button>':'<button type="button" data-act="mod" data-car="'+carId+'" data-kind="top">BUY</button>');
+    return h;
+  }
+  function renderShop(){
+    var h='';
+    if(!unlocked.s15) h+=rowHTML('Unlock the S15','Opens the S15 for building. Needs 10 rep.','$600',
+      '<button type="button" data-act="unlock" data-id="s15">UNLOCK</button>');
+    if(!unlocked.gallardo) h+=rowHTML('Unlock the Gallardo','Opens the Gallardo for building. Needs 40 rep.','$2,500',
+      '<button type="button" data-act="unlock" data-id="gallardo">UNLOCK</button>');
+    h+=carShopHTML('civic','Civic — yours from the start',null);
+    h+=carShopHTML('s15','S15',unlocked.s15?null:'Unlock the S15 first — $600 · 10 rep.');
+    h+=carShopHTML('lambo','Gallardo',unlocked.gallardo?null:'Unlock the Gallardo first — $2,500 · 40 rep.'); // Slice 3: the car's spec id is 'lambo' — 'gallardo' is only the unlock flag
+    ownedBlanks.forEach(function(b){
+      if(b.veh) h+=carShopHTML(b.veh.spec.id,b.veh.spec.name+' (yours)',null);
+    });
+    h+='<div class="lpRow"><div class="lpInfo"><div class="lpName">Buy a blank car</div><div class="lpDesc">Plain, unbranded — parked by the garage, yours to drive and build.</div></div></div>';
+    BLANK_SHOP.forEach(function(b){
+      h+=rowHTML(b.name,'Blank '+b.kind+', ready to build.','$'+b.price,
+        '<button type="button" data-act="buyblank" data-id="'+b.kind+'">BUY</button>');
+    });
+    return h;
+  }
+  function renderPanel(){
+    if(curTab==='jobs'){
+      titleEl.innerHTML='NIGHT <span>WORK</span>';
+      subEl.textContent='Cash + rep. Jobs pay out on completion — get busted and the payout is gone.';
+      tabJobs.classList.add('sel'); tabShop.classList.remove('sel');
+      bodyEl.innerHTML=renderJobs();
+    } else {
+      titleEl.innerHTML='GARAGE <span>SHOP</span>';
+      subEl.textContent='Visual mods and performance mods per car. Cash: $'+GTASystem.money()+' · Rep: '+rep+'.';
+      tabShop.classList.add('sel'); tabJobs.classList.remove('sel');
+      bodyEl.innerHTML=renderShop();
+    }
+  }
+  function openPanel(tab){
+    curTab=tab||'jobs';
+    renderPanel();
+    panelEl.classList.add('open');
+  }
+  function closePanel(){ panelEl.classList.remove('open'); }
+  function togglePanel(){
+    if(panelEl.classList.contains('open')) closePanel();
+    else openPanel('jobs');
+  }
+  document.getElementById('loopJobsBtn').addEventListener('click',function(){ openPanel('jobs'); });
+  document.getElementById('loopShopBtn').addEventListener('click',function(){ openPanel('shop'); });
+  document.getElementById('loopClose').addEventListener('click',closePanel);
+  tabJobs.addEventListener('click',function(){ curTab='jobs'; renderPanel(); });
+  tabShop.addEventListener('click',function(){ curTab='shop'; renderPanel(); });
+  bodyEl.addEventListener('click',function(e){
+    var b=e.target;
+    while(b&&b!==bodyEl&&!b.getAttribute('data-act')) b=b.parentNode;
+    if(!b||b===bodyEl) return;
+    var act=b.getAttribute('data-act'), id=b.getAttribute('data-id');
+    if(act==='delivery') startDelivery(id);
+    else if(act==='race') startRace();
+    else if(act==='photo') startPhoto(id);
+    else if(act==='unlock') buyUnlock(id);
+    else if(act==='buyblank') buyBlank(id);
+    else if(act==='mod'){
+      var v=b.getAttribute('data-val');
+      buyMod(b.getAttribute('data-car'),b.getAttribute('data-kind'),v===null?null:parseInt(v,10));
+    }
+  });
+
+  /* ---- per-frame ---- */
+  function update(dt,t){
+    if(typeof started!=='undefined'&&!started) return;
+    refreshHUD();
+    if(beacon&&beacon.visible){
+      var s=1+0.07*Math.sin((t||0)*3);
+      beacon.scale.set(s,1,s);
+      if(beaconMat) beaconMat.opacity=0.65+0.25*Math.sin((t||0)*3);
+    }
+    /* stance: DriveSystem resets the car's height every frame
+       while driving, so a lowered car is re-lowered here. */
+    if(DriveSystem.driving&&DriveSystem.veh){
+      var vm=mods[DriveSystem.veh.spec.id];
+      if(vm&&vm.stance) DriveSystem.veh.group.position.y=-0.05;
+    }
+    /* GLB bodies land after the save loads — re-scan every few
+       seconds so a bought paint or rim colour still finds the
+       real model when it arrives. */
+    rescanT-=dt;
+    if(rescanT<=0){ rescanT=5; applyAllMods(); }
+    if(!active) return;
+    if(active.type==='garage'){
+      active.t+=dt;
+      var gp=active.it.point;
+      var d=Math.sqrt(Math.pow(player.x-gp.x,2)+Math.pow(player.z-gp.z,2));
+      if(d>4.5){ cancelActive('Walked off the job.'); return; }
+      if(active.t>=active.dur) finishGarage();
+      return;
+    }
+    if(active.type==='delivery'){
+      active.t+=dt;
+      if(distTo(active.dest.x,active.dest.z)<6){
+        GTASystem.earn(active.pay); rep+=3; jobsDone++;
+        toast('Delivered. +$'+active.pay+' · +3 rep',2800);
+        active=null; hideBeacon(); save(); refreshHUD();
+        return;
+      }
+      if(active.t>=active.limit){ toast('Delivery missed the clock — no payout.',2600); active=null; hideBeacon(); refreshHUD(); }
+      return;
+    }
+    if(active.type==='race'){
+      active.t+=dt;
+      var cp=RACE_CP[active.cp];
+      if(distTo(cp[0],cp[1])<7){
+        active.cp++;
+        if(active.cp>=RACE_CP.length){
+          var under=active.t<=active.par;
+          var pay=under?130:60, rp=under?6:3;
+          GTASystem.earn(pay); rep+=rp; if(under) racesWon++;
+          toast(under?('Race won in '+Math.floor(active.t)+'s. +$'+pay+' · +'+rp+' rep'):('Finished in '+Math.floor(active.t)+'s. +$'+pay+' · +'+rp+' rep'),3000);
+          active=null; hideBeacon(); save(); refreshHUD();
+          return;
+        }
+        showBeacon(RACE_CP[active.cp][0],RACE_CP[active.cp][1]);
+        toast('Checkpoint '+(active.cp)+' of 4.',1400);
+      }
+      if(active.t>=active.limit){ toast('Race over — out of time.',2600); active=null; hideBeacon(); refreshHUD(); }
+      return;
+    }
+    if(active.type==='photo'){
+      var vp=vehPos();
+      var spd=DriveSystem.driving?Math.abs(DriveSystem.speed):99;
+      if(vp&&distTo(active.spot.x,active.spot.z)<5&&spd<1){
+        active.hold+=dt;
+        if(active.hold>=3){
+          photoLast[active.spot.id]=Date.now();
+          GTASystem.earn(15); rep+=2; jobsDone++;
+          toast('Shot. +$15 · +2 rep',2400);
+          active=null; hideBeacon(); save(); refreshHUD();
+        }
+      } else active.hold=0;
+      return;
+    }
+  }
+  function mapBlips(){
+    var out=[];
+    if(active){
+      if(active.type==='delivery') out.push({x:active.dest.x,z:active.dest.z,color:'#ffb03a',big:true});
+      else if(active.type==='race'){ var cp=RACE_CP[active.cp]; out.push({x:cp[0],z:cp[1],color:'#ffb03a',big:true}); }
+      else if(active.type==='photo') out.push({x:active.spot.x,z:active.spot.z,color:'#ffb03a',big:true});
+      else if(active.type==='garage') out.push({x:active.it.point.x,z:active.it.point.z,color:'#ffb03a',big:true});
+    } else {
+      SPOTS.forEach(function(s){ out.push({x:s.x,z:s.z,color:'#8ec9ff',big:false}); });
+    }
+    return out;
+  }
+
+  load();
+  applyAllMods();
+  refreshHUD();
+  return {
+    update:update, perfFor:perfFor, onBusted:onBusted, mapBlips:mapBlips,
+    openPanel:openPanel, closePanel:closePanel, togglePanel:togglePanel,
+    startDelivery:startDelivery, startRace:startRace, startPhoto:startPhoto,
+    buyMod:buyMod, buyUnlock:buyUnlock, buyBlank:buyBlank, save:save,
+    state:function(){ return {rep:rep,money:GTASystem.money(),active:active?{type:active.type}:null,
+      unlocked:{s15:unlocked.s15,gallardo:unlocked.gallardo},mods:mods,
+      ownedBlanks:ownedBlanks.length,jobsDone:jobsDone,racesWon:racesWon}; }
+  };
+})();
+window.__LOOP__=LoopSystem; // headless verification hook, same spirit as __GTA__
+
 
 /* ================= PLAYER ================= */
 var player={x:0.4,z:7.6,yaw:0.12,pitch:-0.04};
@@ -6765,6 +7824,8 @@ function doInteract(){ if(BongSystem.active) return;
 /* ---- input: keyboard ---- */
 window.addEventListener('keydown',function(e){
   if(e.code==='KeyE'&&started){ doInteract(); }
+  if(e.code==='KeyJ'&&started&&typeof LoopSystem!=='undefined'){ LoopSystem.togglePanel(); } // Slice 3: J opens the jobs / shop panel
+  if(e.code==='Escape'&&typeof LoopSystem!=='undefined'){ LoopSystem.closePanel(); }
   keys[e.code]=true;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].indexOf(e.code)>=0) e.preventDefault();
 });
@@ -6895,14 +7956,15 @@ function hold(id,set){
 hold('btnTurnL',function(v){turnL=v;}); hold('btnTurnR',function(v){turnR=v;}); hold('btnRun',function(v){runBtn=v;});
 document.getElementById('btnInteract').addEventListener('pointerdown',function(e){ e.preventDefault(); e.stopPropagation(); doInteract(); });
 
-/* ---- start: the console front door (v46) ----
-   Boot splash → title (PRESS START) → menu (CONTINUE greyed
-   with NO SAVE DATA, NEW GAME, OPTIONS, CONTROLS, CREDITS),
-   driven like a console: arrows/W-S move, Enter/click/tap
-   selects (✕), Esc goes back (○). OPTIONS is live: SOUND
-   drives the same mute the HUD button does, QUALITY drives
-   QualitySystem's tiers. NEW GAME is the old START, exactly:
-   audio up, started=true, into the garage. If any of this
+/* ---- start: the console front door ----
+   Boot splash → title (PRESS START) → real loading screen
+   (honest asset progress, shader warm-up, frame-rate probe) →
+   menu (CONTINUE greyed with NO SAVE DATA, NEW GAME, OPTIONS,
+   CONTROLS, CREDITS), driven like a console: arrows/W-S move,
+   Enter/click/tap selects (✕), Esc goes back (○). OPTIONS is
+   live: SOUND drives the same mute the HUD button does, QUALITY
+   drives QualitySystem's tiers. NEW GAME stays locked until
+   the boot probe says the game can run smoothly. If any of this
    throws on a weak device, the fallback is a plain button
    that starts the game the same way — never a dead screen. */
 function startGame(){
@@ -6955,7 +8017,11 @@ try{ ConsoleUI=(function(){
     else if(act==='controls') panelEl.innerHTML=CONTROLS;
     else if(act==='credits') panelEl.innerHTML=CREDITS;
     else if(act==='continue') panelEl.innerHTML='<h3>CONTINUE</h3><p class="tagline">No save data on this console. Start a <b>NEW GAME</b> — the shop is exactly how you left it: unlocked, lit, and full of other people\'s cars.</p>';
-    else panelEl.innerHTML=LINEUP+(startReady?'':'<p class="tagline" style="margin-top:10px"><b>LOADING…</b> the shop is still rolling in.</p>');
+    else panelEl.innerHTML=LINEUP+(BootReady.gameReady
+      ?(BootReady.probeFps>0
+        ?'<p class="tagline" style="margin-top:10px">Measured on this device: <b>'+BootReady.probeFps+' FPS · '+QualitySystem.tier.toUpperCase()+'</b> — the game picked the quality it can hold.</p>'
+        :'<p class="tagline" style="margin-top:10px">Running on the <b>'+QualitySystem.tier.toUpperCase()+'</b> path for this device.</p>')
+      :'<p class="tagline" style="margin-top:10px"><b>WARMING UP…</b> the shop is still checking it can run smooth — NEW GAME unlocks in a moment.</p>');
     if(act==='options'){
       var rows=panelEl.querySelectorAll('.optRow');
       for(var i=0;i<rows.length;i++)(function(r){
@@ -6967,25 +8033,62 @@ try{ ConsoleUI=(function(){
     for(var i=0;i<items.length;i++) items[i].classList.toggle('sel',i===sel);
     renderPanel();
   }
-  var loadTimer=null, loadFadeTimer=null, loadSafetyTimer=null;
-  function showTitle(){ stage='title'; level='menu'; bootScr.classList.add('hidden'); menuScr.classList.add('hidden'); if(loadScr){ loadScr.classList.add('hidden'); loadScr.classList.remove('fading'); } titleScr.classList.remove('hidden'); }
-  function showMenu(){ stage='menu'; titleScr.classList.add('hidden'); if(loadScr){ loadScr.classList.add('hidden'); loadScr.classList.remove('fading'); } menuScr.classList.remove('hidden'); paintSel(); }
+  function paintStatus(){
+    var ms=document.getElementById('menuStatus');
+    if(ms) ms.textContent=BootReady.gameReady
+      ?('READY · '+QualitySystem.tier.toUpperCase()+(BootReady.probeFps?' · '+BootReady.probeFps+' FPS':''))
+      :'WARMING UP…';
+  }
+  var loadTimer=null, loadFadeTimer=null, loadSafetyTimer=null, loadPoll=null;
+  function showTitle(){ stage='title'; level='menu'; bootScr.classList.add('hidden'); menuScr.classList.add('hidden'); if(loadScr){ loadScr.classList.add('hidden'); loadScr.classList.remove('fading'); } titleScr.classList.remove('hidden'); paintStatus(); }
+  function showMenu(){ stage='menu'; titleScr.classList.add('hidden'); if(loadScr){ loadScr.classList.add('hidden'); loadScr.classList.remove('fading'); } menuScr.classList.remove('hidden'); paintSel(); paintStatus(); }
+  /* The loading screen is real now: it shows the actual phase
+     (assets → warm-up → speed check), the file loading, and
+     honest counts — and it only moves on to the menu once the
+     game is actually ready, or after a 9 s safety net so a
+     stalled probe can never lock anyone out. */
+  function paintLoading(){
+    if(stage!=='loading'||!loadScr) return;
+    var st=BootReady.status(), pct, phaseTxt;
+    if(st.phase==='assets'){ pct=Math.round(st.frac*100); phaseTxt='ROLLING IN THE CARS'; }
+    else if(st.phase==='warmup'){ pct=94; phaseTxt='WARMING UP THE LIGHTS'; }
+    else if(st.phase==='probe'){ pct=94+Math.min(5,Math.floor(st.probeSamples/10*5)); phaseTxt='CHECKING THE FRAME RATE'; }
+    else { pct=100; phaseTxt='READY'; }
+    var pctEl=document.getElementById('loadPct'), phEl=document.getElementById('loadPhase'),
+        itEl=document.getElementById('loadItem'), ctEl=document.getElementById('loadCounts');
+    if(pctEl) pctEl.textContent=pct+'%';
+    if(loadBar) loadBar.style.width=pct+'%';
+    if(phEl) phEl.textContent=phaseTxt;
+    if(itEl) itEl.textContent=st.phase==='assets'
+      ?(st.lastItem?('LOADING · '+st.lastItem):'STARTING THE LOAD…')
+      :(st.phase==='warmup'?'COMPILING SHADERS…':st.phase==='probe'?('MEASURING FRAMES · '+st.probeSamples+' SAMPLES'):'READY TO ROLL');
+    if(ctEl) ctEl.textContent=st.total>0
+      ?('FILES '+st.loaded+' / '+st.total+' · '+st.assets.completed+' DONE · '+st.assets.failed+' FAILED')
+      :('FILES '+st.assets.completed+' DONE · '+st.assets.queued+' QUEUED');
+    paintStatus();
+  }
   function showLoadingThenMenu(){
     if(stage!=='title') return;
     stage='loading';
     titleScr.classList.add('hidden');
     if(loadScr){
       loadScr.classList.remove('hidden'); loadScr.classList.remove('fading');
-      if(loadBar){ loadBar.classList.remove('filling'); void loadBar.offsetWidth; loadBar.classList.add('filling'); }
     }
-    if(loadTimer) clearTimeout(loadTimer);
-    if(loadFadeTimer) clearTimeout(loadFadeTimer);
+    paintLoading();
+    if(loadPoll) clearInterval(loadPoll);
+    loadPoll=setInterval(function(){
+      paintLoading();
+      if(BootReady.gameReady){
+        clearInterval(loadPoll); loadPoll=null;
+        if(loadScr) loadScr.classList.add('fading');
+        if(loadFadeTimer) clearTimeout(loadFadeTimer);
+        loadFadeTimer=setTimeout(function(){ if(stage==='loading') showMenu(); },180);
+      }
+    },120);
     if(loadSafetyTimer) clearTimeout(loadSafetyTimer);
-    loadTimer=setTimeout(function(){
-      if(loadScr) loadScr.classList.add('fading');
-      loadFadeTimer=setTimeout(function(){ if(stage==='loading') showMenu(); },180);
-    },700);
-    loadSafetyTimer=setTimeout(function(){ if(stage==='loading') showMenu(); },1500);
+    loadSafetyTimer=setTimeout(function(){
+      if(stage==='loading'){ BootReady.forceReady(); if(loadPoll){ clearInterval(loadPoll); loadPoll=null; } showMenu(); }
+    },9000);
   }
   function cycleOpt(){
     if(optSel===0){ setMuted(!MUTED); }
@@ -7001,7 +8104,11 @@ try{ ConsoleUI=(function(){
   function select(){
     var act=items[sel].getAttribute('data-act');
     if(act==='continue') return; // greyed: no save data
-    if(act==='newgame'){ if(startReady) startGame(); return; }
+    if(act==='newgame'){
+      if(BootReady.gameReady) startGame();
+      else { paintSel(); paintStatus(); }
+      return;
+    }
     if(act==='options'){ level='options'; renderPanel(); return; }
     paintSel();
   }
@@ -7016,7 +8123,7 @@ try{ ConsoleUI=(function(){
       var el=performance.now()-t0;
       var frac=startReady?1:Math.max(loadFrac,Math.min(0.92,el/15000));
       bootBar.style.width=Math.round(frac*100)+'%';
-      bootMsg.textContent=startReady?'READY':('LOADING '+Math.round(frac*100)+'%');
+      bootMsg.textContent=startReady?'READY':(lastItem?('LOADING · '+lastItem+' · '+Math.round(frac*100)+'%'):('LOADING '+Math.round(frac*100)+'%'));
       if(startReady&&el>1350) showTitle();
     }
   },120);
@@ -7148,14 +8255,19 @@ function step(dt,t){
     if(player.z<-20){ if(Math.abs(player.x)<0.62&&player.z>-25.72) toggleInter(doorToGarage); }
     else if(Math.abs(player.x-10.6)<0.95&&player.z<-8.95) toggleInter(doorToApartment);
   }
-  // idle sway before entering
+  // idle sway before entering — plus a slow cinematic drift
+  // across the garage while the menu is up (menu-only: the
+  // player's own position never moves, so spawn is untouched;
+  // reduced-motion users get the still camera instead).
   var yaw=camYaw, pitch=camPitch;
   if(!started){ yaw+=Math.sin(t*0.16)*0.22; pitch+=-0.02+Math.sin(t*0.11)*0.02; }
   var bob=0;
   if(started&&(f||s)&&!reduceMotion) bob=Math.sin(t*9*run)*0.022;
   if(drivingNow){ DriveSystem.chaseCam(dt); } // v38: the chase camera owns the view while driving
   else{
-    camera.position.set(player.x,1.62+bob,player.z);
+    var mdx=0, mdz=0;
+    if(!started&&!reduceMotion){ mdx=Math.sin(t*0.045)*1.9; mdz=Math.cos(t*0.033)*1.5; }
+    camera.position.set(player.x+mdx,1.62+bob,player.z+mdz);
     camera.rotation.order='YXZ';
     camera.rotation.y=yaw; camera.rotation.x=pitch; camera.rotation.z=0;
   }
@@ -7238,6 +8350,7 @@ function step(dt,t){
   SimulationSystem.guard('club',function(){ ClubSystem.update(dt); }); // v41: the club dancer + the room's moving light, guarded like every actor
   SimulationSystem.guard('city',function(){ CitySystem.update(dt); }); // v45: traffic lights cycle
   SimulationSystem.guard('gta',function(){ GTASystem.update(dt,t); }); // v45: wanted level, police, damage, minimap, money
+  SimulationSystem.guard('loop',function(){ LoopSystem.update(dt,t); }); // Slice 3: jobs, races, photo spots, shop HUD + persistence
 }
 
 buildAtmosphere();
