@@ -1805,7 +1805,44 @@ var DECOR_COLLIDERS=[ // [centreX, centreZ, halfW, halfD] per prop
 /* The old lounge corner (two stools, towels, a cooler) is gone,
    and so is the Japanese chill corner that replaced it in v13 —
    benches, tatami, the dance stage, lanterns and neon all deleted
-   in v26. The front corner by the doors is open floor now. */
+   in v26. The statue below stands in that front corner now. */
+
+/* ---- statue: a 3D scan of a guy (head, shoulders and upper
+   chest in a hoodie — the scan had no legs) cast as a stone
+   bust on a dark plinth in the front-left corner, facing the
+   player spawn. The bust file is 49 KB / ~10k triangles and
+   streams through AssetSystem like every other GLB; if it
+   fails to load the plinth simply stands empty. ---- */
+(function(){
+  var grp=new THREE.Group();
+  grp.position.set(-11.3,0,8.6);
+  grp.rotation.y=Math.atan2(0.4-(-11.3),7.6-8.6); // local +Z (the face) toward spawn (0.4,7.6)
+  scene.add(grp);
+  var plinthMat=new THREE.MeshStandardMaterial({color:0x38393f,roughness:0.9,metalness:0.0,envMapIntensity:0.5});
+  box(0.8,0.08,0.8,plinthMat,0,0.04,0,grp);       // foot slab
+  box(0.72,1.0,0.72,plinthMat,0,0.5,0,grp);       // plinth
+  box(0.8,0.08,0.8,plinthMat,0,1.04,0,grp);       // cap slab (top at y 1.08)
+  addCollider(-11.3,8.6,0.45,0.45);
+  renderer.shadowMap.needsUpdate=true;
+  try{
+    var loader=new THREE.GLTFLoader();
+    if(window.MeshoptDecoder) loader.setMeshoptDecoder(window.MeshoptDecoder);
+    var start=function(){ loader.load('assets/guy-statue.glb',function(gltf){
+      var stone=new THREE.MeshStandardMaterial({color:0xcfccc4,roughness:0.9,metalness:0.0,envMapIntensity:0.6});
+      gltf.scene.traverse(function(o){ if(o.isMesh){
+        // the scan ships without normals — derive them or the
+        // lit stone material shades black
+        if(o.geometry&&!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+        o.material=stone; o.castShadow=true; o.receiveShadow=true;
+      } });
+      gltf.scene.position.y=1.03; // base sunk 0.05 into the cap, hiding the cut edge
+      grp.add(gltf.scene);
+      renderer.shadowMap.needsUpdate=true;
+    },undefined,function(){ /* plinth stands empty */ }); };
+    if(window.MeshoptDecoder&&window.MeshoptDecoder.ready) window.MeshoptDecoder.ready.then(start,start);
+    else start();
+  }catch(e){ /* plinth stands empty */ }
+})();
 
 /* ================= CAR BUILDER ================= */
 function extrudeProfile(shape,depth,mat){
