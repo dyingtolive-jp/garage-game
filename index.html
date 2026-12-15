@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:," />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&display=swap" rel="stylesheet" />
 <title>Garage Game</title>
 <style>
   :root{
@@ -1517,9 +1520,8 @@ var darkMetal=new THREE.MeshStandardMaterial({color:0x2b2e33,roughness:0.5,metal
    reused by the garage, apartment, town, borough, club and
    diner, so the whole game reads as one indie game instead of
    separate scenes. No new photo textures, no new downloads:
-   every tile is drawn here at boot. atlasTile() clones the one
-   texture (same image, one GPU upload) with its own offset /
-   repeat, so each surface can tile it independently. */
+   every tile is drawn here at boot. atlasTile() crops one tile
+   out of the sheet so each surface can tile it independently. */
 var PALETTE={amber:0xffb03a,amberDeep:0xff7a3a,amberSoft:0xffc37a,duskBlue:0x5a8fd6,duskFog:0x39424e,neonPink:0xff5ca8};
 var atlasTex=makeTex(1024,512,function(g,w,h){
   function tile(tx,ty,draw){ g.save(); g.translate(tx*256,ty*256); g.beginPath(); g.rect(0,0,256,256); g.clip(); draw(g); g.restore(); }
@@ -1580,10 +1582,26 @@ var atlasTex=makeTex(1024,512,function(g,w,h){
   });
 });
 atlasTex.wrapS=atlasTex.wrapT=THREE.RepeatWrapping;
+/* Crop the tile into its own little canvas first: offset/repeat
+   on the shared atlas cannot tile INSIDE one tile — repeat
+   wrapping runs over the whole 1024x512 sheet, so a repeat of
+   2 (or the sidewalks' 8) cycled through brick, diamond plate
+   and the neon gradients, which is the orange/blue patchwork
+   that used to show through the driveway and sidewalks. The
+   crop is cached per tile; each caller still gets its own
+   texture so repeats stay independent. */
+var atlasTileCache={};
 function atlasTile(col,row,rx,ry){
-  var t=atlasTex.clone();
+  var k=col+','+row;
+  if(!atlasTileCache[k]){
+    var c=document.createElement('canvas'); c.width=c.height=256;
+    c.getContext('2d').drawImage(atlasTex.image,col*256,row*256,256,256,0,0,256,256);
+    atlasTileCache[k]=c;
+  }
+  var t=new THREE.CanvasTexture(atlasTileCache[k]);
+  t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4;
   t.wrapS=t.wrapT=THREE.RepeatWrapping;
-  t.repeat.set(rx||1,ry||1); t.offset.set(col/4,row/2); t.needsUpdate=true;
+  t.repeat.set(rx||1,ry||1);
   return t;
 }
 /* shared atlas materials — one texture object each, same image */
@@ -2644,31 +2662,29 @@ function buildPolish(){
    Cheap cinematic depth that costs almost nothing on a phone:
    additive glow pools on the polished concrete under the neon
    sign, the DTL cross and each bay's ceiling tubes —
-   they read as faint reflections in the floor — plus a small
-   cloud of dust motes drifting in the light for depth. No extra
-   post-processing anywhere; the motes are skipped entirely on
-   software renderers and for reduced-motion users. Called once
-   just before the render loop starts (below), when every flag it
-   reads exists. */
-var dustPts=null, dustBase=null;
+   they read as faint reflections in the floor — and a dense
+   field of solid white stars over the town, each twinkling on
+   its own phase (one Points draw, no post pass). The old dust
+   motes drifting in the light are gone for good — Collin didn't
+   like the bits floating in the glow. Called once just before
+   the render loop starts (below), when every flag it reads
+   exists. */
+var starMat=null;
 function buildAtmosphere(){
   /* ---- procedural dusk sky: one gradient canvas (deep indigo
-     overhead, amber horizon band, canvas stars) on a big sphere,
-     plus a low moon sprite. No HDR swap — the existing garage
-     HDRI stays the environment. The dome is centred on the town
-     (z 55) so it wraps garage + streets; depthWrite off and
-     renderOrder -10 so the skyline ring and towers draw over it,
-     fog off so the haze never washes it out. ---- */
+     overhead, amber horizon band) on a big sphere, plus a low
+     moon sprite and the star field below. No HDR swap — the
+     existing garage HDRI stays the environment. The dome is
+     centred on the town (z 55) so it wraps garage + streets;
+     depthWrite off and renderOrder -10 so the skyline ring and
+     towers draw over it, fog off so the haze never washes it
+     out. ---- */
   var skyTex=makeTex(1024,512,function(g,w,h){
     var gr=g.createLinearGradient(0,0,0,h);
     gr.addColorStop(0,'#10152a'); gr.addColorStop(0.42,'#232c46');
     gr.addColorStop(0.58,'#4a3a4a'); gr.addColorStop(0.66,'#b06a2e');
     gr.addColorStop(0.72,'#7a4a26'); gr.addColorStop(1,'#1a2027');
     g.fillStyle=gr; g.fillRect(0,0,w,h);
-    for(var i=0;i<260;i++){ // canvas stars, only in the dark upper sky
-      var sx=Math.random()*w, sy=Math.random()*h*0.42, r=Math.random()*1.4+0.4;
-      g.fillStyle='rgba(255,255,255,'+(0.25+Math.random()*0.6)+')';
-      g.beginPath(); g.arc(sx,sy,r,0,7); g.fill(); }
     var hg=g.createLinearGradient(0,h*0.55,0,h*0.72);
     hg.addColorStop(0,'rgba(255,154,77,0)'); hg.addColorStop(0.5,'rgba(255,154,77,0.20)'); hg.addColorStop(1,'rgba(255,154,77,0)');
     g.fillStyle=hg; g.fillRect(0,h*0.55,w,h*0.17);
@@ -2681,18 +2697,42 @@ function buildAtmosphere(){
   floorGlow(0,-8.3,7.5,3.2,0xff7a3a,0.10);       // main neon sign spill
   floorGlow(11.5,-5.6,3.6,3.6,0xff2e63,0.08);    // DTL cross spill
   [-10,-5,0,5,10].forEach(function(x){ floorGlow(x,-2,4.8,3.6,0xffd9a0,0.045); }); // bay light pools
-  if(softwareGL||reduceMotion) return;
-  var N=140, pos=new Float32Array(N*3); dustBase=new Float32Array(N*3);
-  for(var i=0;i<N;i++){
-    var bx=(Math.random()*22-11), by=0.3+Math.random()*4.2, bz=-7+Math.random()*13;
-    dustBase[i*3]=bx; dustBase[i*3+1]=by; dustBase[i*3+2]=bz;
-    pos[i*3]=bx; pos[i*3+1]=by; pos[i*3+2]=bz;
+  /* ---- the stars: ~1,700 solid white dots spread over the
+     whole dome (down to just above the rooftops), each with
+     its own twinkle phase and rate in the shader — the old
+     260 faint canvas specks baked into the sky texture are
+     gone. Fixed pixel size, so they stay crisp dots at any
+     distance; depth-tested, so towers and roofs still cut
+     them off. One draw call, no per-frame CPU work beyond
+     the time uniform (step() advances it). ---- */
+  var SN=1700, spos=new Float32Array(SN*3), sphase=new Float32Array(SN), ssize=new Float32Array(SN);
+  for(var si=0;si<SN;si++){
+    var sy2=0.03+0.97*Math.random(), sr=Math.sqrt(1-sy2*sy2), sth=Math.random()*Math.PI*2;
+    spos[si*3]=Math.cos(sth)*sr*70;
+    spos[si*3+1]=sy2*70;
+    spos[si*3+2]=55+Math.sin(sth)*sr*70;
+    sphase[si]=Math.random()*Math.PI*2;
+    ssize[si]=1.5+Math.pow(Math.random(),3)*2.1; // mostly small, a few bright ones
   }
-  var geo=new THREE.BufferGeometry();
-  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
-  dustPts=new THREE.Points(geo,new THREE.PointsMaterial({color:0xffe2b0,size:0.045,transparent:true,opacity:0.3,
-    depthWrite:false,blending:THREE.AdditiveBlending,sizeAttenuation:true}));
-  scene.add(dustPts);
+  var sgeo=new THREE.BufferGeometry();
+  sgeo.setAttribute('position',new THREE.BufferAttribute(spos,3));
+  sgeo.setAttribute('aPhase',new THREE.BufferAttribute(sphase,1));
+  sgeo.setAttribute('aSize',new THREE.BufferAttribute(ssize,1));
+  starMat=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,fog:false,
+    uniforms:{uTime:{value:0},uTwinkle:{value:reduceMotion?0:1},uPixelRatio:{value:renderer.getPixelRatio()}},
+    vertexShader:'attribute float aPhase; attribute float aSize;'+
+      'uniform float uTime; uniform float uTwinkle; uniform float uPixelRatio; varying float vA;'+
+      'void main(){ float tw=0.76+0.24*sin(uTime*(1.4+fract(aPhase*0.731)*2.6)+aPhase*7.0);'+
+      ' vA=mix(1.0,tw,uTwinkle);'+
+      ' gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);'+
+      ' gl_PointSize=aSize*uPixelRatio; }',
+    fragmentShader:'varying float vA;'+
+      'void main(){ vec2 d=gl_PointCoord-0.5; if(dot(d,d)>0.25) discard;'+
+      ' gl_FragColor=vec4(1.0,1.0,1.0,vA); }'
+  });
+  var stars=new THREE.Points(sgeo,starMat);
+  stars.renderOrder=-9; stars.frustumCulled=false; scene.add(stars);
 }
 /* ================= THE APARTMENT (v23) =================
    v23 — the mansion is GONE (Collin's call: "the mansion
@@ -4978,7 +5018,14 @@ var TownSystem=(function(){
       m.rotation.x=-Math.PI/2; m.position.set(x,y,z); g.add(m); return m;
     }
     var grassMat=new THREE.MeshStandardMaterial({color:0x18251b,roughness:1});
-    var walkMat=new THREE.MeshStandardMaterial({map:atlasTile(0,0,1,8),color:0x8a8d92,roughness:0.95});
+    /* sidewalk concrete, tiled per orientation so the slab
+       joints land at a believable size on both the long
+       horizontal bands and the vertical ones (one shared
+       repeat stretched the tile into stripes on one of them) */
+    var walkMatH=new THREE.MeshStandardMaterial({map:atlasTile(0,0,16,2),color:0x8a8d92,roughness:0.95});
+    var walkMatV=new THREE.MeshStandardMaterial({map:atlasTile(0,0,2,16),color:0x8a8d92,roughness:0.95});
+    var apronMat=new THREE.MeshStandardMaterial({map:atlasTile(0,0,3,2),color:0x8a8d92,roughness:0.95});
+    var pathMat=new THREE.MeshStandardMaterial({map:atlasTile(0,0,1,3),color:0x8a8d92,roughness:0.95});
     var asphaltMat=atlasAsphaltMat;
     function roadTex(vertical){
       var t=makeTex(256,256,function(g2,w,h){
@@ -4998,12 +5045,12 @@ var TownSystem=(function(){
     // horizontals at z 22/52/82, all 8 m wide; the x=0 street runs
     // straight out of the middle bay door.
     tplane(150,96,grassMat,0,-0.02,56);
-    [[-30,55],[0,55],[30,55]].forEach(function(s){ tplane(10.6,96,walkMat,s[0],0.004,s[1]); });
-    [[22],[52],[82]].forEach(function(s){ tplane(146,10.6,walkMat,0,0.006,s[0]); });
+    [[-30,55],[0,55],[30,55]].forEach(function(s){ tplane(10.6,96,walkMatV,s[0],0.004,s[1]); });
+    [[22],[52],[82]].forEach(function(s){ tplane(146,10.6,walkMatH,0,0.006,s[0]); });
     [[-30,55],[0,55],[30,55]].forEach(function(s){ tplane(8,94,roadMatV,s[0],0.016,s[1]); });
     [[22],[52],[82]].forEach(function(s){ tplane(142,8,roadMatH,0,0.012,s[0]); });
     // the driveway apron out of the bay doors to Main Street
-    tplane(19,9.2,walkMat,0,0.008,14.7);
+    tplane(19,9.2,apronMat,0,0.008,14.7);
     tplane(13.5,9.2,asphaltMat,0,0.02,14.7);
     /* ---- the garage, seen from outside: a plain shell a touch
        proud of the interior walls (which face inward only), with
@@ -5020,7 +5067,48 @@ var TownSystem=(function(){
     /* amber strip over the bay doors, seen from the street —
        the garage glows warm against the dusk-blue town */
     tbox(26.6,0.09,0.07,neonMat(PALETTE.amber,2.2),0,4.95,10.42);
-    var extGlow=glowSprite(PALETTE.amber,7,0.18); extGlow.position.set(0,4.9,11.0); g.add(extGlow);
+    var extGlow=glowSprite(PALETTE.amber,7,0.16); extGlow.position.set(0,4.7,10.25); g.add(extGlow);
+    /* ---- the shop sign on the fascia over the bay doors:
+       DTL GARAGE big, dyingtolive smaller under it, both in
+       Old English blackletter (UnifrakturMaguntia, loaded in
+       the head; the canvas redraws itself once the font lands
+       so the first paint never sticks in a fallback serif).
+       The dark panel sits proud of the amber strip, which
+       runs on either side of it. ---- */
+    var dtlCanvas=document.createElement('canvas'); dtlCanvas.width=1024; dtlCanvas.height=144;
+    function drawDtlSign(){
+      var g2=dtlCanvas.getContext('2d'), w=1024, h=144;
+      g2.fillStyle='#0b0c0e'; g2.fillRect(0,0,w,h);
+      g2.strokeStyle='rgba(255,176,58,0.5)'; g2.lineWidth=2; g2.strokeRect(7,7,w-14,h-14);
+      g2.textAlign='center'; g2.textBaseline='alphabetic';
+      // flanking rules with a diamond, either side of the name
+      g2.strokeStyle='rgba(255,176,58,0.65)'; g2.lineWidth=2;
+      [[48,190],[834,976]].forEach(function(r){
+        g2.beginPath(); g2.moveTo(r[0],54); g2.lineTo(r[1],54); g2.stroke();
+        var dx=(r[0]+r[1])/2;
+        g2.fillStyle='#ffb03a'; g2.beginPath();
+        g2.moveTo(dx,45); g2.lineTo(dx+7,54); g2.lineTo(dx,63); g2.lineTo(dx-7,54); g2.closePath(); g2.fill();
+      });
+      g2.shadowColor='rgba(255,176,58,0.55)'; g2.shadowBlur=12;
+      g2.fillStyle='#f3e7cf';
+      g2.font='80px "UnifrakturMaguntia","Old English Text MT",serif';
+      g2.fillText('DTL GARAGE',w/2,74);
+      g2.shadowBlur=7; g2.fillStyle='#ffb03a';
+      g2.font='46px "UnifrakturMaguntia","Old English Text MT",serif';
+      g2.fillText('dyingtolive',w/2,124);
+    }
+    drawDtlSign();
+    var dtlTex=new THREE.CanvasTexture(dtlCanvas);
+    dtlTex.colorSpace=THREE.SRGBColorSpace; dtlTex.anisotropy=8;
+    if(document.fonts&&document.fonts.load){
+      document.fonts.load('80px "UnifrakturMaguntia"').then(function(){
+        drawDtlSign(); dtlTex.needsUpdate=true;
+      }).catch(function(){});
+    }
+    tbox(9.4,1.34,0.1,new THREE.MeshStandardMaterial({color:0x101114,roughness:0.7}),0,4.56,10.43);
+    var dtlSign=new THREE.Mesh(new THREE.PlaneGeometry(9.2,1.29),
+      new THREE.MeshBasicMaterial({map:dtlTex}));
+    dtlSign.position.set(0,4.56,10.49); g.add(dtlSign);
     /* ---- houses: one box + one prism roof each, three shared
        canvas fronts (siding + a grid of windows, some lit) ---- */
     function houseTexFn(base,trim){
@@ -5102,7 +5190,7 @@ var TownSystem=(function(){
       if(face<0) doorH.rotation.y=Math.PI;
       g.add(doorH);
       var pathLen=Math.abs(lot[4]-faceZ)+0.15;
-      var pathH=new THREE.Mesh(pathGeoH,walkMat);
+      var pathH=new THREE.Mesh(pathGeoH,pathMat);
       pathH.rotation.x=-Math.PI/2;
       pathH.scale.set(1.3,pathLen,1);
       pathH.position.set(doorX,0.011,faceZ+face*(pathLen/2-0.05));
@@ -5191,7 +5279,7 @@ var TownSystem=(function(){
       });
       // carpet, stage + pole, booths
       tplane(W-0.6,D-0.6,new THREE.MeshStandardMaterial({color:0x1d1220,roughness:1}),cx,0.012,cz);
-      tplane(2.6,1.7,walkMat,cx,0.013,front-0.95); // the path from the sidewalk to the door
+      tplane(2.6,1.7,pathMat,cx,0.013,front-0.95); // the path from the sidewalk to the door
       var stageMat=new THREE.MeshStandardMaterial({color:0x241428,roughness:0.6});
       tbox(4.6,0.45,1.9,stageMat,cx,0.225,back-1.15);
       addCollider(cx,back-1.15,2.3,0.95);
@@ -5558,20 +5646,34 @@ var CitySystem=(function(){
       lightHeads.push({mats:mats,phase:(L[0]+L[1])%2});
     });
   })();
-  /* ---- crosswalks: striped planes on the four approaches of
-     the same intersections ---- */
+  /* ---- crosswalks: zebra paint on the four approaches of
+     the same intersections. They used to glitch three ways at
+     once: centred 6.6 m out they sat on the sidewalk/driveway
+     instead of the road edge, their opaque dark backing
+     fought the patchwork ground under them, and at y 0.02 the
+     one in front of the garage z-fought the driveway pad at
+     exactly the same height. Now: centred 5.4 m out (spans
+     the road edge, 4.0–6.8 m), stripes only on a transparent
+     canvas so the asphalt shows between the paint, lifted
+     clear of every ground plane with polygon offset. ---- */
   (function(){
-    var cwTex=makeTex(128,128,function(g2,w,h){
-      g2.fillStyle='#232529'; g2.fillRect(0,0,w,h);
-      g2.fillStyle='rgba(232,230,223,0.75)';
-      for(var i=0;i<4;i++) g2.fillRect(8+i*31,6,17,h-12);
+    var cwTex=makeTex(256,96,function(g2,w,h){
+      g2.clearRect(0,0,w,h);
+      g2.fillStyle='rgba(236,233,224,0.88)';
+      for(var i=0;i<6;i++) g2.fillRect(10+i*41,5,24,h-10);
+      // worn paint: knock a little of it back off
+      g2.globalCompositeOperation='destination-out';
+      for(var s=0;s<500;s++){ g2.fillStyle='rgba(0,0,0,'+(Math.random()*0.35)+')';
+        g2.fillRect(Math.random()*w,Math.random()*h,2.5,2.5); }
+      g2.globalCompositeOperation='source-over';
     });
-    var cwMat=new THREE.MeshStandardMaterial({map:cwTex,roughness:0.97});
+    var cwMat=new THREE.MeshStandardMaterial({map:cwTex,transparent:true,roughness:0.97,
+      depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
     [[0,22],[-30,52],[30,52],[0,82]].forEach(function(X){
-      [[0,-6.6,0],[0,6.6,0],[-6.6,0,1],[6.6,0,1]].forEach(function(o){
-        var p=new THREE.Mesh(new THREE.PlaneGeometry(7.6,2.6),cwMat);
+      [[0,-5.4,0],[0,5.4,0],[-5.4,0,1],[5.4,0,1]].forEach(function(o){
+        var p=new THREE.Mesh(new THREE.PlaneGeometry(7.6,2.8),cwMat);
         p.rotation.x=-Math.PI/2; if(o[2]) p.rotation.z=Math.PI/2;
-        p.position.set(X[0]+o[0],0.02,X[1]+o[1]); scene.add(p);
+        p.position.set(X[0]+o[0],0.035,X[1]+o[1]); p.renderOrder=2; scene.add(p);
       });
     });
   })();
@@ -8711,16 +8813,8 @@ function step(dt,t){
   neon.material.emissiveIntensity=1.15+Math.sin(t*29)*0.03+Math.sin(t*7.7)*0.04;
   if(neonGlowMat) neonGlowMat.opacity=0.30+Math.sin(t*29)*0.012+Math.sin(t*7.7)*0.016;
   WorldSystem.update(scene,player,performance.now()); // zone culling: only the player's zone renders
-  // dust motes: a slow drift on two axes, phased per mote —
-  // v22: updated at 1/3 rate (positions are a pure function of t,
-  // so skipped steps are invisible) and never in the lean/minimal
-  // tiers or the other zone
-  if(dustPts&&QualitySystem.tier!=='lean'&&QualitySystem.tier!=='minimal'&&WorldSystem.zone()==='garage'&&SimulationSystem.every(3)){ var dp=dustPts.geometry.attributes.position;
-    for(var dmi=0;dmi<dp.count;dmi++){
-      dp.array[dmi*3]=dustBase[dmi*3]+Math.sin(t*0.12+dmi*1.7)*0.22;
-      dp.array[dmi*3+1]=dustBase[dmi*3+1]+Math.sin(t*0.22+dmi*1.3)*0.16;
-    }
-    dp.needsUpdate=true; }
+  // stars twinkle in their shader — one uniform per step
+  if(starMat) starMat.uniforms.uTime.value=t;
   updateProxAudio(t);
   // the DTL neon cross breathes on its own phase, with the odd dip
   if(neonCrossMat){
@@ -8763,6 +8857,7 @@ function resize(){
      whole window at every ratio, desktop and phone, on load, on
      resize and on orientation change. */
   renderer.setSize(w,h,false);
+  if(starMat) starMat.uniforms.uPixelRatio.value=renderer.getPixelRatio();
   canvas.style.width=w+'px'; canvas.style.height=h+'px';
   camera.aspect=w/h; camera.updateProjectionMatrix();
   /* pmndrs EffectComposer has no setPixelRatio — its setSize() sizes the
@@ -8793,8 +8888,8 @@ function restoreTransmission(){
    live, so QualitySystem itself stays content-free.
    full:     native-ish pixel ratio, 2048 shadows, post chain +
              transmissive glass (earned, never the boot state)
-   balanced: the boot tier — plain renderer, 1024 shadows, dust
-   lean:     0.8 pixel ratio on touch, dust off, glass off
+   balanced: the boot tier — plain renderer, 1024 shadows
+   lean:     0.8 pixel ratio on touch, glass off
    minimal:  0.65 pixel ratio, shadows off, shorter camera far —
              the tier that exists so a weak phone keeps playing
              instead of getting its tab killed */
@@ -8819,7 +8914,6 @@ QualitySystem.setApply(function(tier){
   if(tier==='full') restoreTransmission(); else stripTransmission();
   if(tier==='full'){ buildComposer(); }
   else if(composer){ var oldC=composer; composer=null; try{ if(oldC.dispose) oldC.dispose(); }catch(e){} }
-  if(dustPts) dustPts.visible=(tier==='full'||tier==='balanced');
   camera.far=tier==='minimal'?120:190; camera.updateProjectionMatrix(); // v38: far enough to see across town
   resize();
 });
