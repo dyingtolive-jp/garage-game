@@ -1218,7 +1218,11 @@ if(softwareGL){ renderer.setPixelRatio(0.5); renderer.shadowMap.enabled=false; }
 
 var scene=new THREE.Scene();
 scene.background=new THREE.Color(0x39424e); // v45: GTA IV dusk — a grey-blue slate over the borough instead of void black; the garage interior is enclosed, so only the town feels it
-scene.fog=new THREE.Fog(0x39424e,26,148); // v38: pushed way out — the town beyond the bay doors needs the depth (the garage interior spans ~35 m corner to corner, so it barely feels this). v45: dusk haze colour, so distance in town reads as city smog, not darkness
+/* No scene fog anywhere (Collin: "remove this fog and
+   participles from the shop. any anywhere else"). The old
+   dusk haze (Fog 26→148) washed the shop interior and the
+   town alike; distance now reads from the sky dome, the
+   skyline tints and the background slate alone. */
 
 var camera=new THREE.PerspectiveCamera(72,1,0.05,80);
 
@@ -1495,16 +1499,27 @@ var glowTex=makeTex(128,128,function(g,w,h){
   gr.addColorStop(0,'rgba(255,255,255,0.9)'); gr.addColorStop(0.4,'rgba(255,255,255,0.26)'); gr.addColorStop(1,'rgba(255,255,255,0)');
   g.fillStyle=gr; g.fillRect(0,0,w,h);
 });
+/* Ambient glow halos are OFF everywhere (Collin: no fog, no
+   particles, in the shop or anywhere else). These additive
+   sprites were the soft haze hanging around every tube,
+   pendant, neon strip and streetlight — one 22.5 m blue halo
+   sat over the bay doors alone. glowSprite stays as the one
+   choke point every caller already flows through, but it now
+   hands back an invisible sprite, so all ~100 call sites go
+   dark in one place and the draw calls go with them. Real
+   lights, emissive fixtures and bloom still do the lighting;
+   the moon builds its own sprite in buildAtmosphere. */
 function glowSprite(color,scale,opacity){
-  var m=new THREE.SpriteMaterial({map:glowTex,color:color,transparent:true,opacity:opacity,depthWrite:false,blending:THREE.AdditiveBlending});
-  var s=new THREE.Sprite(m); s.scale.set(scale,scale,1); return s;
+  var m=new THREE.SpriteMaterial({map:glowTex,color:color,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
+  var s=new THREE.Sprite(m); s.scale.set(scale,scale,1); s.visible=false; return s;
 }
 /* a soft pool of coloured light lying on the concrete — reads as
    the sign's reflection in the polished floor */
 function floorGlow(x,z,sx,sz,color,opacity){
+  /* off with the rest of the ambient glow (see glowSprite) */
   var m=new THREE.Mesh(new THREE.PlaneGeometry(sx,sz),
-    new THREE.MeshBasicMaterial({map:glowTex,color:color,transparent:true,opacity:opacity,depthWrite:false,blending:THREE.AdditiveBlending}));
-  m.rotation.x=-Math.PI/2; m.position.set(x,0.018,z); m.renderOrder=3; scene.add(m); return m;
+    new THREE.MeshBasicMaterial({map:glowTex,color:color,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+  m.rotation.x=-Math.PI/2; m.position.set(x,0.018,z); m.renderOrder=3; m.visible=false; scene.add(m); return m;
 }
 var photoLoader=new THREE.TextureLoader();
 var photoCache={};
@@ -1853,7 +1868,7 @@ var neonLight=new THREE.PointLight(0xff7a3a,26,11,1.8); neonLight.position.set(0
 // halo plane behind the sign's tubes — flickers with the sign in the loop
 var neonGlowMat=new THREE.MeshBasicMaterial({map:glowTex,color:0xff7a3a,transparent:true,opacity:0.3,depthWrite:false,blending:THREE.AdditiveBlending});
 var neonGlow=new THREE.Mesh(new THREE.PlaneGeometry(8.4,2.7),neonGlowMat);
-neonGlow.position.set(0,3.6,-GAR.D/2+0.14); scene.add(neonGlow);
+neonGlow.position.set(0,3.6,-GAR.D/2+0.14); neonGlow.visible=false; scene.add(neonGlow); // halo off with the rest of the ambient glow
 // posters — full photo prints in black frames + two canvas prints
 function photoPoster(path,w,h){
   var grp=new THREE.Group();
@@ -1943,7 +1958,7 @@ var neonCrossMat=null, neonCrossGlowMat=null, neonCrossLight=null;
       var gtex=new THREE.CanvasTexture(gc);
       neonCrossGlowMat=new THREE.MeshBasicMaterial({map:gtex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0.85});
       var glow=new THREE.Mesh(new THREE.PlaneGeometry(4.6,4.6),neonCrossGlowMat);
-      glow.position.z=0.02; grp.add(glow);
+      glow.position.z=0.02; glow.visible=false; grp.add(glow); // halo off with the rest of the ambient glow
       neonCrossLight=new THREE.PointLight(0xff2e63,20,10,1.8);
       neonCrossLight.position.set(0,0,1.1); grp.add(neonCrossLight);
     }catch(e){ /* the framed emblem is gone either way; the wall just stays dark */ }
@@ -2989,8 +3004,13 @@ function buildAtmosphere(){
   var skyDome=new THREE.Mesh(new THREE.SphereGeometry(75,24,16),
     new THREE.MeshBasicMaterial({map:skyTex,side:THREE.BackSide,fog:false,depthWrite:false}));
   skyDome.position.set(0,0,55); skyDome.renderOrder=-10; scene.add(skyDome);
-  var moon=glowSprite(0xf5ecd7,9,0.95); moon.material.fog=false; moon.position.set(-48,52,118); scene.add(moon);
-  var moonCore=glowSprite(0xffffff,3.2,0.95); moonCore.material.fog=false; moonCore.position.set(-48,52,118); scene.add(moonCore);
+  /* the moon is a real object in the sky, not ambient haze, so
+     it builds its sprites directly instead of via glowSprite */
+  function moonSprite(color,scale){
+    var s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:color,transparent:true,opacity:0.95,depthWrite:false,blending:THREE.AdditiveBlending}));
+    s.scale.set(scale,scale,1); s.position.set(-48,52,118); scene.add(s); return s;
+  }
+  moonSprite(0xf5ecd7,9); moonSprite(0xffffff,3.2);
   floorGlow(0,-8.3,7.5,3.2,0xff7a3a,0.10);       // main neon sign spill
   floorGlow(11.5,-5.6,3.6,3.6,0xff2e63,0.08);    // DTL cross spill
   [-10,-5,0,5,10].forEach(function(x){ floorGlow(x,-2,4.8,3.6,0xffd9a0,0.045); }); // bay light pools
@@ -3391,7 +3411,7 @@ function buildApartment(){
   // it off with the rest of the apartment.
   var spill=new THREE.Mesh(new THREE.PlaneGeometry(3.4,2.4),
     new THREE.MeshBasicMaterial({map:glowTex,color:0x7d9fc9,transparent:true,opacity:0.10,depthWrite:false,blending:THREE.AdditiveBlending}));
-  spill.rotation.x=-Math.PI/2; spill.position.set(1.6,0.02,-31.4); spill.renderOrder=3; scene.add(spill);
+  spill.rotation.x=-Math.PI/2; spill.position.set(1.6,0.02,-31.4); spill.renderOrder=3; spill.visible=false; scene.add(spill); // glow pool off with the rest
   var winLight=new THREE.PointLight(0x9db8e8,3,6.5,1.8); winLight.position.set(1.6,1.8,-31.8); scene.add(winLight);
   // living area: rug, couch facing the TV on the east wall.
   // The whole set used to sit in the south-east, right in front
@@ -5652,7 +5672,7 @@ var TownSystem=(function(){
       [[-1.7,0xff5ca8],[1.7,0x59d8ff]].forEach(function(sc){
         var cone=new THREE.Mesh(new THREE.ConeGeometry(1.35,3.1,20,1,true),
           new THREE.MeshBasicMaterial({color:sc[1],transparent:true,opacity:0.055,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
-        cone.position.set(cx+sc[0],2.0,back-2.6); cone.rotation.x=-0.15; g.add(cone);
+        cone.position.set(cx+sc[0],2.0,back-2.6); cone.rotation.x=-0.15; cone.visible=false; g.add(cone); // light cones off with the rest of the haze
       });
       var stageLight=new THREE.PointLight(0xff4fa0,30,10,1.9);
       stageLight.position.set(cx,2.7,back-1.6); g.add(stageLight); CLUB_FX.stageLight=stageLight;
