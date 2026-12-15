@@ -43,36 +43,49 @@
   body:not(.playing) #foundChip, body:not(.playing) #muteBtn{display:none;}
   @keyframes pulse{40%{transform:scale(1.07);}}
 
-  /* car info plate */
-  #carPlate{position:absolute;left:12px;top:calc(10px + env(safe-area-inset-top));max-width:min(320px,72vw);
+  /* car info plate — sits below the REP / JOBS / SHOP stack
+     (top:118px) and clear of the transient error banner, so it
+     can never cover the HUD or have its heading covered */
+  #carPlate{position:absolute;left:12px;top:calc(196px + env(safe-area-inset-top));width:min(320px,72vw);
+    max-height:calc(100dvh - 216px - env(safe-area-inset-top));overflow-y:auto;pointer-events:auto;touch-action:pan-y;
     background:var(--plate);border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:6px;
-    padding:10px 14px 11px;opacity:0;transform:translateY(-4px);transition:opacity .25s,transform .25s;
+    padding:10px 38px 11px 14px;opacity:0;transform:translateY(-4px);transition:opacity .25s,transform .25s;
     backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
   #carPlate.show{opacity:1;transform:none;}
+  body.panelOpen #carPlate,body.panelOpen #prompt{visibility:hidden;}
+  #plateClose{position:absolute;top:4px;right:4px;width:34px;height:34px;background:none;border:0;
+    color:var(--dim);font-size:22px;line-height:1;padding:4px;}
+  #plateClose:active{color:var(--ink);}
   #carPlate .bay{font-size:11px;letter-spacing:.22em;color:var(--amber);font-weight:600;}
   #carPlate h2{margin:2px 0 3px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:26px;line-height:1.02;font-weight:700;letter-spacing:.02em;}
-  #carPlate .spec{font-size:13px;color:var(--dim);line-height:1.45;}
-  #carPlate .note{font-size:13px;margin-top:5px;line-height:1.4;}
+  #carPlate .spec{font-size:13px;color:var(--dim);line-height:1.45;overflow-wrap:break-word;}
+  #carPlate .note{font-size:13px;margin-top:5px;line-height:1.4;overflow-wrap:break-word;}
   #carPlate .states{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;letter-spacing:.06em;color:var(--dim);}
   #carPlate .states span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;
     background:#3c3f45;margin-right:5px;vertical-align:1px;}
   #carPlate .states span.on{color:var(--ink);}
   #carPlate .states span.on::before{background:var(--amber);}
 
-  /* interact prompt */
-  #prompt{position:absolute;left:50%;bottom:calc(118px + env(safe-area-inset-bottom));transform:translate(-50%,8px);
+  /* interact prompt — above the touch turn/interact buttons
+     (their tops reach 146px) so it never slides under them */
+  #prompt{position:absolute;left:50%;bottom:calc(166px + env(safe-area-inset-bottom));transform:translate(-50%,8px);
     background:var(--plate);border:1px solid var(--line);border-radius:6px;padding:9px 16px;display:flex;align-items:center;gap:10px;
-    opacity:0;transition:opacity .18s,transform .18s;white-space:nowrap;max-width:92vw;
+    opacity:0;transition:opacity .18s,transform .18s;max-width:min(520px,calc(100vw - 24px));pointer-events:none;
     backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
   #prompt.show{opacity:1;transform:translate(-50%,0);}
   #prompt .key{background:var(--amber);color:#141414;font-weight:700;font-family:"Barlow Condensed","Arial Narrow",sans-serif;
-    font-size:16px;padding:2px 9px;letter-spacing:.05em;}
-  #prompt .txt{font-size:15.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;}
+    font-size:16px;padding:2px 9px;letter-spacing:.05em;flex:0 0 auto;}
+  body.touch #prompt .key{display:none;} /* no E key on touch — the button names the action */
+  #prompt .txt{font-size:15.5px;font-weight:500;line-height:1.3;text-align:center;overflow-wrap:break-word;}
+  @media (max-height:520px){ #prompt{left:calc(50% + 90px);max-width:min(520px,58vw);} }
 
-  /* toast */
-  #toast{position:absolute;left:50%;top:16%;transform:translate(-50%,-6px);background:var(--plate);border-radius:6px;
+  /* toast — above the prompt, below nothing it can cover: clear
+     of JOBS/SHOP, the job timer, the plate and the touch buttons.
+     z-index 20 inside #hud puts it over the JOBS/SHOP panel (8). */
+  #toast{position:absolute;left:50%;bottom:calc(224px + env(safe-area-inset-bottom));transform:translate(-50%,6px);background:var(--plate);border-radius:6px;
     border:1px solid var(--amber);color:var(--ink);padding:10px 18px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;
-    font-size:19px;letter-spacing:.06em;font-weight:600;opacity:0;transition:opacity .3s,transform .3s;text-align:center;max-width:88vw;
+    font-size:19px;letter-spacing:.06em;font-weight:600;opacity:0;transition:opacity .3s,transform .3s;text-align:center;
+    max-width:min(560px,calc(100vw - 24px));z-index:20;pointer-events:none;
     backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
   #toast.show{opacity:1;transform:translate(-50%,0);}
 
@@ -107,13 +120,24 @@
     letter-spacing:.05em;color:var(--amber);text-shadow:0 1px 3px rgba(0,0,0,.8);display:none;max-width:46vw;}
   #loopBtns{margin-top:7px;display:flex;gap:6px;pointer-events:auto;}
   #loopBtns button{background:var(--plate);border:1px solid var(--line);border-radius:6px;color:var(--ink);
-    padding:6px 12px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:14px;font-weight:700;
+    padding:6px 12px;min-height:40px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:14px;font-weight:700;
     letter-spacing:.12em;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
   #loopBtns button:active{border-color:var(--amber);color:var(--amber);}
-  #loopPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(430px,92vw);max-height:78vh;
-    overflow-y:auto;background:rgba(10,11,13,.96);border:1px solid var(--line);border-left:3px solid var(--amber);
+  #loopPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(430px,94vw);
+    max-height:min(82dvh,calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+    scrollbar-width:thin;scrollbar-color:var(--amber) rgba(255,255,255,.08);
+    background:rgba(10,11,13,.96);border:1px solid var(--line);border-left:3px solid var(--amber);
     border-radius:8px;padding:16px 18px 18px;display:none;pointer-events:auto;z-index:8;
     backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
+  #loopPanel::-webkit-scrollbar{width:8px;}
+  #loopPanel::-webkit-scrollbar-thumb{background:var(--amber);border-radius:4px;}
+  #loopPanel::-webkit-scrollbar-track{background:rgba(255,255,255,.08);}
+  #loopScrollCue{position:sticky;bottom:-18px;display:none;margin:10px -18px -18px;padding:8px;
+    text-align:center;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:13px;font-weight:700;
+    letter-spacing:.24em;color:var(--amber);background:linear-gradient(rgba(10,11,13,0),rgba(10,11,13,.97) 45%);}
+  #loopScrollCue.show{display:block;}
+  body.panelOpen #touchUI{display:none!important;} /* joystick never overlaps the panel */
   #loopPanel.open{display:block;}
   #loopPanel h2{margin:0 0 2px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:26px;letter-spacing:.04em;}
   #loopPanel h2 span{color:var(--amber);}
@@ -122,13 +146,18 @@
   #loopTabs button{flex:1;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:6px;color:var(--dim);
     padding:7px 4px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:15px;font-weight:700;letter-spacing:.1em;}
   #loopTabs button.sel{color:var(--ink);border-color:var(--amber);background:rgba(255,176,58,.16);}
-  .lpRow{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid rgba(255,255,255,.08);}
-  .lpRow .lpInfo{flex:1;min-width:0;}
-  .lpRow .lpName{font-size:16px;font-weight:600;}
-  .lpRow .lpDesc{font-size:12.5px;color:var(--dim);line-height:1.4;margin-top:1px;}
-  .lpRow .lpPay{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:16px;font-weight:700;color:#7dd87d;white-space:nowrap;}
-  .lpRow button{background:var(--amber);color:#141414;border:0;border-radius:6px;padding:8px 13px;
+  .lpRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 4px;border-top:1px solid rgba(255,255,255,.08);}
+  .lpRow .lpInfo{flex:1 1 170px;min-width:0;}
+  .lpRow .lpName{font-size:16px;font-weight:600;overflow-wrap:break-word;}
+  .lpRow .lpDesc{font-size:12.5px;color:var(--dim);line-height:1.4;margin-top:1px;overflow-wrap:break-word;}
+  .lpRow .lpPay{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:16px;font-weight:700;color:#7dd87d;white-space:nowrap;margin-left:auto;}
+  .lpRow button{background:var(--amber);color:#141414;border:0;border-radius:6px;padding:8px 13px;min-height:44px;flex:0 0 auto;
     font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:15px;font-weight:700;letter-spacing:.06em;white-space:nowrap;}
+  /* paint / wheels: the label gets its own full-width line and
+     the colour buttons share the next line — at phone portrait
+     widths they used to squeeze the label into a 1-letter column */
+  .lpRow.lpChoices .lpInfo{flex:1 1 100%;}
+  .lpRow.lpChoices button{flex:1 1 28%;min-width:0;padding:8px 6px;}
   .lpRow button:disabled{background:#3c3f45;color:#8a877e;}
   .lpRow button.ghost{background:rgba(255,255,255,.08);color:var(--ink);border:1px solid var(--line);}
   #loopClose{position:absolute;top:10px;right:12px;background:none;border:0;color:var(--dim);font-size:22px;line-height:1;padding:4px;}
@@ -153,15 +182,19 @@
   .tbtn{position:absolute;pointer-events:auto;touch-action:none;border:1px solid var(--line);background:var(--plate);
     color:var(--ink);font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:600;letter-spacing:.06em;}
   .tbtn:active{background:rgba(255,176,58,.35);}
-  #btnInteract{right:18px;bottom:calc(24px + env(safe-area-inset-bottom));width:96px;height:96px;border-radius:50%;
-    border-color:var(--amber);font-size:16px;line-height:1.15;padding:8px;}
-  #btnInteract small{display:block;font-size:11px;color:var(--amber);letter-spacing:.12em;}
+  .tbtn.held,.tbtn.on{background:var(--amber);color:#141414;border-color:var(--amber);
+    box-shadow:0 0 0 3px rgba(255,176,58,.35);}
+  .tbtn.held small,.tbtn.on small{color:#141414;}
+  #btnInteract{right:18px;bottom:calc(24px + env(safe-area-inset-bottom));width:104px;height:104px;border-radius:50%;
+    border-color:var(--amber);font-size:15px;line-height:1.15;padding:10px;overflow-wrap:break-word;}
+  #btnInteract small{display:block;font-size:10.5px;color:var(--amber);letter-spacing:.12em;margin-bottom:2px;}
+  #btnInteract.idle{opacity:.5;border-color:var(--line);}
   #btnTurnL{right:132px;bottom:calc(30px + env(safe-area-inset-bottom));width:52px;height:52px;border-radius:50%;font-size:22px;}
   #btnTurnR{right:132px;bottom:calc(94px + env(safe-area-inset-bottom));width:52px;height:52px;border-radius:50%;font-size:22px;}
   #btnRun{left:158px;bottom:calc(30px + env(safe-area-inset-bottom));width:52px;height:52px;border-radius:50%;font-size:12px;}
 
   /* desktop hints */
-  #keysHint{position:fixed;left:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;pointer-events:none;
+  #keysHint{position:fixed;left:172px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;pointer-events:none;
     font-size:12.5px;color:var(--dim);letter-spacing:.04em;display:none;}
   body.playing:not(.touch) #keysHint{display:block;}
   #keysHint b{color:var(--ink);font-weight:600;}
@@ -273,8 +306,16 @@
     .ttlFoot #ttlVer{display:none;}
   }
 
-  #errBox{position:fixed;z-index:50;left:12px;right:12px;top:12px;background:#3d0f0a;border:1px solid var(--red);
-    color:#ffd9d2;padding:10px 14px;font-size:13px;display:none;white-space:pre-wrap;}
+  /* recovered-error banner: transient, dismissible, and parked
+     above the toast line — never over the HUD, cards or panels */
+  #errBox{position:fixed;z-index:70;left:50%;transform:translateX(-50%);
+    bottom:calc(282px + env(safe-area-inset-bottom));width:min(460px,calc(100vw - 24px));
+    background:#3d0f0a;border:1px solid var(--red);border-radius:6px;
+    color:#ffd9d2;padding:10px 42px 10px 14px;font-size:13px;line-height:1.4;display:none;white-space:pre-wrap;}
+  body.touch #errBox{left:12px;transform:none;width:min(400px,calc(100vw - 150px));}
+  @media (max-height:520px){ body.touch #errBox{left:50%;transform:translateX(-50%);width:min(460px,calc(100vw - 24px));} }
+  #errClose{position:absolute;top:2px;right:2px;width:36px;height:36px;background:none;border:0;
+    color:#ffd9d2;font-size:22px;line-height:1;padding:4px;}
 </style>
 </head>
 <body class="noselect">
@@ -292,6 +333,7 @@
   <div id="highFx"><div class="hfWarm"></div><div class="hfVig"></div></div>
   <div id="crosshair"></div>
   <div id="carPlate">
+    <button id="plateClose" type="button" aria-label="Close car info">&times;</button>
     <div class="bay" id="plateBay">BAY 3</div>
     <h2 id="plateName">Honda Civic</h2>
     <div class="spec" id="plateSpec"></div>
@@ -317,15 +359,16 @@
     <div class="lpSub" id="loopPanelSub"></div>
     <div id="loopTabs"><button id="loopTabJobs" type="button" class="sel">JOBS</button><button id="loopTabShop" type="button">SHOP</button></div>
     <div id="loopBody"></div>
+    <div id="loopScrollCue">&#9662; SCROLL</div>
   </div>
 </div>
 
 <div id="touchUI">
   <div id="stick"><div id="stickKnob"></div></div>
-  <button class="tbtn" id="btnRun">RUN</button>
+  <button class="tbtn" id="btnRun" aria-pressed="false">RUN</button>
   <button class="tbtn" id="btnTurnL" aria-label="Turn left">&#9664;</button>
   <button class="tbtn" id="btnTurnR" aria-label="Turn right">&#9654;</button>
-  <button class="tbtn" id="btnInteract"><small>INTERACT</small><span id="btnInteractTxt">Open</span></button>
+  <button class="tbtn idle" id="btnInteract"><small id="btnInteractSmall">INTERACT</small><span id="btnInteractTxt">&mdash;</span></button>
 </div>
 
 <div id="keysHint"><b>WASD</b> walk / drive &nbsp;<b>Mouse</b> look &nbsp;<b>E</b> interact / get in &amp; out &nbsp;<b>Shift</b> run &nbsp;<b>Click scene</b> lock mouse</div>
@@ -370,7 +413,7 @@
   </div>
 </div>
 
-<div id="errBox"></div>
+<div id="errBox"><span id="errMsg"></span><button id="errClose" type="button" aria-label="Dismiss">&times;</button></div>
 
 <script src="assets/three.min.js"></script>
 <script src="assets/meshopt_decoder.js"></script>
@@ -393,7 +436,11 @@ var errBox=document.getElementById('errBox');
    never kill the page. Errors are counted per context, shown at
    most once per context per 8 s, and the caller always continues. */
 var ErrorGuard=(function(){
-  var counts={}, lastShown={}, suppressed=0;
+  var counts={}, lastShown={}, suppressed=0, hideTimer=null;
+  var errMsg=document.getElementById('errMsg');
+  function hide(){ errBox.style.display='none'; if(hideTimer){ clearTimeout(hideTimer); hideTimer=null; } }
+  var errClose=document.getElementById('errClose');
+  if(errClose) errClose.addEventListener('click',function(e){ e.stopPropagation(); hide(); });
   return {
     report:function(err,context,fatal){
       context=context||'runtime';
@@ -402,10 +449,15 @@ var ErrorGuard=(function(){
       if(fatal||!lastShown[context]||now-lastShown[context]>8000){
         lastShown[context]=now;
         errBox.style.display='block';
-        errBox.textContent=(fatal?'Start error: ':'Recovered from a '+context+' error: ')+((err&&err.message)||err||'unknown')+' — the game keeps running.';
+        (errMsg||errBox).textContent=(fatal?'Start error: ':'Recovered from a '+context+' error: ')+((err&&err.message)||err||'unknown')+' — the game keeps running.';
+        /* transient by design: auto-hide, and the × dismisses
+           sooner — a recovered error must never park on the HUD */
+        if(hideTimer) clearTimeout(hideTimer);
+        hideTimer=setTimeout(hide,fatal?10000:5000);
       } else suppressed++;
       return counts[context];
     },
+    hide:hide,
     fatal:function(err){ this.report(err,'boot',true); },
     counts:function(){ return counts; },
     suppressed:function(){ return suppressed; }
@@ -699,7 +751,18 @@ window.__GARAGE_PERF__={ snapshot:function(){ return MemorySystem.snapshot(null)
 
 /* ================= AUDIO (all synthesized) ================= */
 var AC=null, MUTED=false;
-function audio(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(AC&&AC.state==='suspended'&&!MUTED)AC.resume(); return AC; }
+function audio(){
+  if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ AC=null; } }
+  /* resume() returns a promise: on a device whose audio output
+     cannot start it REJECTS ("Failed to start the audio
+     device"), and an uncaught rejection is what put the red
+     promise-error banner over the game. Swallow it — silent
+     audio beats a banner, and the next gesture retries. */
+  if(AC&&AC.state==='suspended'&&!MUTED){
+    try{ var p=AC.resume(); if(p&&p.catch) p.catch(function(){}); }catch(e){}
+  }
+  return AC;
+}
 function noiseBuffer(ac,dur){ var b=ac.createBuffer(1,ac.sampleRate*dur,ac.sampleRate),d=b.getChannelData(0); for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1; return b; }
 function clunk(vol,freq){
   var ac=audio(); if(!ac)return; var t=ac.currentTime;
@@ -4965,11 +5028,14 @@ var TownSystem=(function(){
         g2.fillStyle=base; g2.fillRect(0,0,w,h);
         g2.fillStyle='rgba(0,0,0,0.09)';
         for(var y=14;y<h;y+=16) g2.fillRect(0,y,w,2);
-        for(var r=0;r<2;r++) for(var c=0;c<3;c++){
+        /* 5 narrow, tall windows per row: the old 3-wide grid
+           stretched over a ~9 m wall made every window a wide
+           horizontal slab (and read as a sideways door). */
+        for(var r=0;r<2;r++) for(var c=0;c<5;c++){
           var lit=Math.random()<0.45;
-          g2.fillStyle=trim; g2.fillRect(28+c*76,36+r*104,44,58);
-          g2.fillStyle=lit?'#ffd489':'#131a21'; g2.fillRect(32+c*76,40+r*104,36,50);
-          g2.fillStyle='rgba(0,0,0,0.28)'; g2.fillRect(48+c*76,40+r*104,3,50);
+          g2.fillStyle=trim; g2.fillRect(14+c*51,26+r*112,26,68);
+          g2.fillStyle=lit?'#ffd489':'#131a21'; g2.fillRect(17+c*51,29+r*112,20,62);
+          g2.fillStyle='rgba(0,0,0,0.28)'; g2.fillRect(26+c*51,29+r*112,3,62);
         }
       });
     }
@@ -4981,29 +5047,70 @@ var TownSystem=(function(){
     triShape.moveTo(-0.5,0); triShape.lineTo(0.5,0); triShape.lineTo(0,1); triShape.closePath();
     var roofGeo=new THREE.ExtrudeGeometry(triShape,{depth:1,bevelEnabled:false});
     roofGeo.translate(0,0,-0.5);
-    var houseLots=[ // [x, z, ridgeAlongX]
-      [-15,44.5,1],[16,44.5,1],
-      [-20,63,1],[-9,63,1],[-15,73.5,1],
-      [10,63,1],[21,63,1],[16,73.5,1],
-      [-40,44.5,1],[56,44.5,1],[-52,63,0],[56,73.5,0],[-40,73.5,1],
-      [-15,92,1],[16,92,1],[-52,92,0],[52,92,0]
+    /* [x, z, ridgeAlongX, doorFace, sidewalkZ] — every lot is
+       pulled back so the walls clear the sidewalk band entirely
+       (the 44.5 row stood ON the z=52 sidewalk and three houses
+       poked into the road itself; the 73.5 row blocked the
+       z=82 sidewalk; two 63-row houses clipped the vertical
+       sidewalks). doorFace aims the front door at its street,
+       sidewalkZ is that street's near sidewalk edge, so the
+       front path lands exactly on the pavement. */
+    var houseLots=[
+      [-15,42.5,1,1,46.7],[16,42.5,1,1,46.7],
+      [-20,63,1,-1,57.3],[-9.8,63,1,-1,57.3],[-15,72.6,1,1,76.7],
+      [10,63,1,-1,57.3],[20.2,63,1,-1,57.3],[16,72.6,1,1,76.7],
+      [-40,42.5,1,1,46.7],[56,42.5,1,1,46.7],[-52,63,0,-1,57.3],[56,72.6,0,1,76.7],[-40,72.6,1,1,76.7],
+      [-15,92,1,-1,87.3],[16,92,1,-1,87.3],[-52,92,0,-1,87.3],[52,92,0,-1,87.3]
     ];
+    /* the front door: one shared slab + canvas (frame, panels,
+       knob) for every house, hung VERTICAL and flush on the
+       street face — houses shipped with no door at all, which
+       is part of why a stray bench slab read as one. */
+    var doorTexH=makeTex(128,256,function(g2,w,h){
+      g2.fillStyle='#2e2119'; g2.fillRect(0,0,w,h);
+      g2.fillStyle='#4a3220'; g2.fillRect(10,8,w-20,h-8);
+      g2.fillStyle='#3a2818'; g2.fillRect(26,30,w-52,82); g2.fillRect(26,132,w-52,88);
+      g2.strokeStyle='rgba(255,214,150,0.35)'; g2.lineWidth=3;
+      g2.strokeRect(26,30,w-52,82); g2.strokeRect(26,132,w-52,88);
+      g2.fillStyle='#c9a24d'; g2.beginPath(); g2.arc(w-26,h/2,7,0,Math.PI*2); g2.fill();
+    });
+    var doorGeoH=new THREE.BoxGeometry(0.98,2.08,0.09);
+    var doorMatH=new THREE.MeshStandardMaterial({map:doorTexH,roughness:0.7});
+    var pathGeoH=new THREE.PlaneGeometry(1,1);
     houseLots.forEach(function(lot,i){
       var hw=8.2+((i*37)%10)/10*1.6, hd=6.8+((i*53)%10)/10*1.2, hh=2.9+((i*29)%10)/10*0.5;
       var walls=new THREE.Mesh(new THREE.BoxGeometry(hw,hh,hd),houseMats[i%3]);
       walls.position.set(lot[0],hh/2,lot[1]); g.add(walls);
       var roof=new THREE.Mesh(roofGeo,roofMatH);
-      roof.scale.set(hw+0.6,1.5+((i*41)%10)/10*0.5,hd+0.7);
+      /* ridgeAlongX turns the prism 90°, which swaps which
+         scale axis lands on world X/Z — the old single scale
+         gave every such roof the house's width as its depth
+         and vice versa, so roofs overhung the front wall by
+         over a metre and fell short at the gable ends. */
+      if(lot[2]){ roof.scale.set(hd+0.6,1.5+((i*41)%10)/10*0.5,hw+0.7); roof.rotation.y=Math.PI/2; }
+      else roof.scale.set(hw+0.6,1.5+((i*41)%10)/10*0.5,hd+0.7);
       roof.position.set(lot[0],hh,lot[1]);
-      if(lot[2]) roof.rotation.y=Math.PI/2;
       g.add(roof);
       addCollider(lot[0],lot[1],hw/2+0.06,hd/2+0.06); // v41: hugs the walls (was +0.2 — an invisible kerb around every house)
-      // warm window glow on every other house front — the lit
-      // windows in the canvas fronts now spill light, so the
-      // street reads lived-in at dusk instead of dark boxes
-      if(i%2===0){ var hg=glowSprite(0xffc37a,3.4,0.26); hg.position.set(lot[0],1.5,lot[1]+hd/2+0.4); g.add(hg); }
-      // a driveway strip and a tree for most lots
-      if(i%3!==2) tplane(3,7,asphaltMat,lot[0]+hw/2+1.6,0.014,lot[1]);
+      /* front door on the street face, offset between window
+         columns, with a concrete path from the step to the
+         sidewalk edge (replaces the old side driveway strips,
+         two of which ran straight into the vertical streets). */
+      var face=lot[3], doorX=lot[0]-hw*0.295, faceZ=lot[1]+face*(hd/2);
+      var doorH=new THREE.Mesh(doorGeoH,doorMatH);
+      doorH.position.set(doorX,1.04,faceZ+face*0.05);
+      if(face<0) doorH.rotation.y=Math.PI;
+      g.add(doorH);
+      var pathLen=Math.abs(lot[4]-faceZ)+0.15;
+      var pathH=new THREE.Mesh(pathGeoH,walkMat);
+      pathH.rotation.x=-Math.PI/2;
+      pathH.scale.set(1.3,pathLen,1);
+      pathH.position.set(doorX,0.011,faceZ+face*(pathLen/2-0.05));
+      g.add(pathH);
+      // warm porch glow on every other house, at its door —
+      // it used to sit on the +z face regardless of street,
+      // floating over the road for the 44.5 row
+      if(i%2===0){ var hg=glowSprite(0xffc37a,3.4,0.26); hg.position.set(doorX,1.5,faceZ+face*0.45); g.add(hg); }
     });
     /* ---- shops on Main Street, lit signs and all ---- */
     function shop(x,z,w,h,d,signText,signColor,bodyColor){
@@ -5035,14 +5142,19 @@ var TownSystem=(function(){
     shop(47,34.5,7,3.2,6,'GAS','#7fd4ff',0x3a3f45);
     // gas station canopy + pumps, out front of the kiosk
     var canMat=new THREE.MeshStandardMaterial({color:0x9aa0a6,roughness:0.5,metalness:0.5});
-    [[43,27],[51,27],[43,31.5],[51,31.5]].forEach(function(p){
+    /* canopy, posts and pumps shifted 1 m north: the canopy
+       edge hung over the Main Street asphalt and the pumps
+       stood on grass. A forecourt pad now runs under them,
+       meeting the sidewalk like a real driveway cut. */
+    tplane(12,8,asphaltMat,47,0.014,30.2);
+    [[43,28],[51,28],[43,32.5],[51,32.5]].forEach(function(p){
       var post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,3.6,8),canMat);
       post.position.set(p[0],1.8,p[1]); g.add(post);
       addCollider(p[0],p[1],0.12,0.12); // v41: the post is r=0.09 — the box barely clears it now
     });
-    tbox(11.5,0.32,7.5,canMat,47,3.7,29.2);
+    tbox(11.5,0.32,7.5,canMat,47,3.7,30.2);
     var pumpMat=new THREE.MeshStandardMaterial({color:0xa3242c,roughness:0.45});
-    [[44.8,29.2],[49.2,29.2]].forEach(function(p){
+    [[44.8,30.2],[49.2,30.2]].forEach(function(p){
       tbox(0.62,1.15,0.42,pumpMat,p[0],0.58,p[1]);
       addCollider(p[0],p[1],0.34,0.24); // v41: the pump body is 0.62×0.42 (was 0.45/0.35 — a phantom box around it)
     });
@@ -5198,14 +5310,23 @@ var TownSystem=(function(){
        four real point lights at the main intersections ---- */
     var poleMat=new THREE.MeshStandardMaterial({color:0x24262a,roughness:0.7,metalness:0.6});
     var lampHeadMat=new THREE.MeshStandardMaterial({color:0x554a33,emissive:0xffc37a,emissiveIntensity:2.6});
-    [[-56,26.8,-1],[-34.6,17.2,1],[-8,26.8,-1],[16,17.2,1],[40,26.8,-1],[64,17.2,1],
-     [-44,56.8,-1],[28,56.8,-1],[-20,86.8,-1],[16,86.8,-1],[4.8,40,-1],[-34.8,68,1]].forEach(function(L){
+    /* [x, z, armDx, armDz] — the arm reaches toward the road
+       the lamp serves. The old list offset every head in Z
+       only (the two vertical-street lamps had heads displaced
+       along the sidewalk), had no arm at all so every head
+       floated disconnected beside its pole, and put one pole
+       (28,56.8) standing in the x=30 street. */
+    [[-56,26.8,0,-1],[-34.6,17.2,0,1],[-8,26.8,0,-1],[16,17.2,0,1],[40,26.8,0,-1],[64,17.0,0,1],
+     [-44,57.05,0,-1],[35.8,56.8,0,-1],[-20,86.8,0,-1],[16,86.8,0,-1],[4.95,40,-1,0],[-35.05,68,1,0]].forEach(function(L){
       var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.09,4.6,8),poleMat);
       pole.position.set(L[0],2.3,L[1]); g.add(pole);
       addCollider(L[0],L[1],0.10,0.10); // v41: the pole is r=0.09 (was 0.15)
-      var head=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.1,0.85),lampHeadMat);
-      head.position.set(L[0],4.62,L[1]+L[2]*0.75); g.add(head);
-      var glow=glowSprite(0xffc37a,2.8,0.32); glow.position.set(L[0],4.55,L[1]+L[2]*0.8); g.add(glow);
+      var arm=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.07,0.95),poleMat);
+      arm.position.set(L[0]+L[2]*0.4,4.62,L[1]+L[3]*0.4);
+      arm.rotation.y=Math.atan2(L[2],L[3]); g.add(arm);
+      var head=new THREE.Mesh(L[2]?new THREE.BoxGeometry(0.85,0.1,0.3):new THREE.BoxGeometry(0.3,0.1,0.85),lampHeadMat);
+      head.position.set(L[0]+L[2]*0.8,4.6,L[1]+L[3]*0.8); g.add(head);
+      var glow=glowSprite(0xffc37a,2.8,0.32); glow.position.set(L[0]+L[2]*0.85,4.52,L[1]+L[3]*0.85); g.add(glow);
     });
     [[0,22],[-30,52],[30,52],[0,82]].forEach(function(P){
       var pl=new THREE.PointLight(0xffbe78,55,30,1.9); pl.position.set(P[0],4.6,P[1]); g.add(pl);
@@ -5213,13 +5334,15 @@ var TownSystem=(function(){
     /* ---- pine trees: one dark cone each, silhouette trees.
        Every spot is on grass inside a block — the first planting
        had five cones standing in the asphalt of the horizontal
-       streets and three more on their edge line. The cones sit
+       streets and three more on their edge line; a later pass
+       still had trunks inside two houses and a tower, and one
+       growing through a parked SUV's spot. The cones sit
        with their bases ON the ground (they shipped floating
        0.4 m up, bare cones with no trunk), and each has a small
        collider so nobody walks or drives through the foliage. ---- */
     var pineMat=new THREE.MeshStandardMaterial({color:0x152419,roughness:1});
     var trunkMat=new THREE.MeshStandardMaterial({color:0x2c2119,roughness:1});
-    [[-24,28],[-6,44],[24,28],[8,44],[-24,58],[24,74],[-6,92],[60,44],[-60,74],[36,58],[-36,92],[60,92],[-60,28],[12,92],[-64,58],[64,40]].forEach(function(T,i){
+    [[-24,28],[-6,44],[24,28],[8,44],[-23,57.45],[24,74],[-6,92],[63,44],[-56.6,74],[36,58],[-36,92],[58,92],[-60,28],[24,92],[-64,58],[62,39]].forEach(function(T,i){
       var cone=new THREE.Mesh(new THREE.ConeGeometry(1.5+((i*31)%10)/10*0.5,4.6,7),pineMat);
       cone.position.set(T[0],2.3,T[1]); g.add(cone);
       /* layered silhouette: a second smaller cone + a real trunk
@@ -5304,10 +5427,10 @@ var CitySystem=(function(){
     var roof=new THREE.MeshStandardMaterial({color:0x17181c,roughness:1});
     return [side,side,roof,roof,side,side];
   }
-  var matsBrick=facadeMats('#4a3428',true,26,20,5,12,0.34);   // red-brick tenement
-  var matsBrown=facadeMats('#3d3230',true,24,18,5,11,0.28);   // brownstone
-  var matsStone=facadeMats('#43454c',false,30,22,6,13,0.38);  // grey stone offices
-  var matsGlass=facadeMats('#232a33',false,34,26,6,14,0.44);  // dark glass tower
+  var matsBrick=facadeMats('#4a3428',true,18,28,5,12,0.34);   // red-brick tenement (windows taller than wide once mapped)
+  var matsBrown=facadeMats('#3d3230',true,17,26,5,11,0.28);   // brownstone
+  var matsStone=facadeMats('#43454c',false,20,28,6,13,0.38);  // grey stone offices
+  var matsGlass=facadeMats('#232a33',false,22,26,6,14,0.44);  // dark glass tower
   var allMats=[matsBrick,matsBrown,matsStone,matsGlass];
   function tower(x,z,w,d,h,mi){
     var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),allMats[mi%4]);
@@ -5328,20 +5451,20 @@ var CitySystem=(function(){
      against the houses, shops, club, gas station and street
      grid TownSystem already placed */
   tower(-60,37,11,10,17,0);   // NW block, west of the market
-  tower(44,13.8,16,6,12,1);   // south strip, east of the garage
-  tower(64,13.8,10,6,15,2);
-  tower(-44,13.8,16,6,13,2);  // south strip, west of the garage
-  tower(-64,13.8,10,6,18,3);
+  tower(44,13.55,16,6,12,1);  // south strip, east of the garage (13.55: front wall clears the Main St sidewalk)
+  tower(64,13.55,10,6,15,2);
+  tower(-44,13.55,16,6,13,2); // south strip, west of the garage
+  tower(-64,13.55,10,6,18,3);
   tower(-63,70,9,11,19,0);    // W block
   tower(-65,92,8,9,14,1);     // SW corner
   tower(65,92,9,9,21,3);      // NE corner glass
   tower(39,92,7,9,11,2);      // N edge
   tower(64,63,9,10,16,1);     // E block, east of the club
-  tower(39,73,7,9,12,0);      // E block, behind the club
+  tower(39,72.1,7,9,12,0);    // E block, behind the club (72.1: clears both the club's back wall and the z=82 sidewalk)
   /* rooftop glow: warm halos over the two south-strip towers
      and a cool one on the glass corner tower — the borough's
      roofline glows amber/blue against the dusk sky */
-  [[44,12.5,13.8,0xffb03a,5],[ -44,13.5,13.8,0xffb03a,5],[65,21.5,92,0x5a8fd6,6]].forEach(function(R){
+  [[44,12.5,13.55,0xffb03a,5],[ -44,13.5,13.55,0xffb03a,5],[65,21.5,92,0x5a8fd6,6]].forEach(function(R){
     var rg=glowSprite(R[3],R[4],0.30); rg.position.set(R[0],R[1],R[2]); scene.add(rg);
   });
   /* ---- the skyline ring: hazier, taller silhouettes beyond
@@ -5380,14 +5503,19 @@ var CitySystem=(function(){
     back.rotation.y=ry;
     return m;
   }
-  billboard(-60,19.6,31.8,10,4.6,0,function(g2,w,h){
+  billboard(-60,19.6,32.4,10,4.6,0,function(g2,w,h){
     g2.fillStyle='#0e2a1e'; g2.fillRect(0,0,w,h);
     g2.fillStyle='#39d353'; g2.font='700 92px "Barlow Condensed","Arial Narrow",sans-serif';
     g2.textAlign='center'; g2.fillText('NOVA COLA',w/2,108);
     g2.fillStyle='#cfe8d4'; g2.font='600 40px "Barlow Condensed","Arial Narrow",sans-serif';
     g2.fillText('TASTE THE CITY',w/2,178);
   });
-  billboard(64,23.6,87.2,11,5,Math.PI,function(g2,w,h){
+  /* rooftop boards sit over their roofs (not floating off the
+     face) on two posts each, down to the parapet */
+  [[-63.5,18.4,32.4],[-56.5,18.4,32.4],[61.5,22.3,88.1],[66.5,22.3,88.1]].forEach(function(P){
+    cbox(0.16,2.6,0.16,new THREE.MeshStandardMaterial({color:0x24262a,roughness:0.8,metalness:0.5}),P[0],P[1],P[2]);
+  });
+  billboard(64,23.6,88.1,11,5,Math.PI,function(g2,w,h){
     g2.fillStyle='#1c1410'; g2.fillRect(0,0,w,h);
     g2.fillStyle='#ffb03a'; g2.font='700 84px "Barlow Condensed","Arial Narrow",sans-serif';
     g2.textAlign='center'; g2.fillText('HOTEL SEVILLE',w/2,104);
@@ -5396,10 +5524,13 @@ var CitySystem=(function(){
   });
   (function(){
     var poleMat=new THREE.MeshStandardMaterial({color:0x24262a,roughness:0.7,metalness:0.6});
+    /* in the gap between the two west south-strip towers —
+       at (-38,16.5) the pole stood inside the -44 tower and
+       the board's left half was clipped inside its front wall */
     var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.14,7.6,8),poleMat);
-    pole.position.set(-38,3.8,16.5); scene.add(pole);
-    addCollider(-38,16.5,0.16,0.16);
-    billboard(-38,8.6,16.5,9,4.2,0,function(g2,w,h){
+    pole.position.set(-54,3.8,15.8); scene.add(pole);
+    addCollider(-54,15.8,0.16,0.16);
+    billboard(-54,8.6,15.8,9,4.2,0,function(g2,w,h){
       g2.fillStyle='#101318'; g2.fillRect(0,0,w,h);
       g2.fillStyle='#e8e6df'; g2.font='700 80px "Barlow Condensed","Arial Narrow",sans-serif';
       g2.textAlign='center'; g2.fillText('SPRAY KING',w/2,102);
@@ -5410,7 +5541,7 @@ var CitySystem=(function(){
   /* ---- traffic lights at the four main intersections ---- */
   (function(){
     var poleMat=new THREE.MeshStandardMaterial({color:0x1d1f23,roughness:0.6,metalness:0.6});
-    [[6,16.8,1],[ -36,46.8,1],[36,46.8,-1],[-6,76.8,-1]].forEach(function(L){
+    [[7.8,16.8,1],[-36,46.8,1],[36,46.8,1],[-6,76.8,1]].forEach(function(L){ // every pole on a corner clear of buildings/driveway, every arm reaching north over its horizontal street (two arms used to point away from the intersection, one pole stood in the garage driveway, one inside a house)
       var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,5.2,8),poleMat);
       pole.position.set(L[0],2.6,L[1]); scene.add(pole);
       addCollider(L[0],L[1],0.11,0.11);
@@ -5421,7 +5552,7 @@ var CitySystem=(function(){
         var lm=new THREE.MeshStandardMaterial({color:0x0c0c0e,emissive:col,emissiveIntensity:0.06,roughness:0.3});
         var lamp=new THREE.Mesh(new THREE.CircleGeometry(0.105,12),lm);
         lamp.position.set(L[0],4.87-ci*0.32,L[1]+L[2]*2.35-L[2]*0.16);
-        if(L[2]<0) lamp.rotation.y=Math.PI;
+        if(L[2]>0) lamp.rotation.y=Math.PI; // lamps face back toward approaching traffic (they were backface-culled: mounted on the south face, normal pointing north into the head)
         scene.add(lamp); mats.push(lm);
       });
       lightHeads.push({mats:mats,phase:(L[0]+L[1])%2});
@@ -5446,38 +5577,43 @@ var CitySystem=(function(){
   })();
   /* ---- street props: hydrants, bins, mailboxes, news boxes,
      a bus stop — the sidewalk furniture of a real borough.
-     Every spot is on a sidewalk or grass verge, clear of the
-     driveway, the club path and every doorway. ---- */
+     Every spot is on a sidewalk band or grass verge, clear of
+     the roads, buildings, driveway, club path and doorways.
+     (They were not: five of six hydrants stood in a street,
+     a mailbox stood in the x=30 road, four bins and a mailbox
+     were inside houses, and the bus bench was half-buried in
+     a house wall — a horizontal slab hanging out of it.) ---- */
   (function(){
     var hydMat=new THREE.MeshStandardMaterial({color:0x9c2b23,roughness:0.55,metalness:0.3});
     var binMat=new THREE.MeshStandardMaterial({color:0x27332a,roughness:0.8,metalness:0.3});
     var mailMat=new THREE.MeshStandardMaterial({color:0x27354e,roughness:0.5,metalness:0.5});
-    [[-36,20],[24,58],[-24,80],[44,24],[8,86],[-52,50]].forEach(function(P){
+    [[-24.2,17.6],[23.5,56.9],[-24.2,76.9],[44,17.7],[8,87.0],[-52,46.9]].forEach(function(P){
       var hyd=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.15,0.52,10),hydMat);
       hyd.position.set(P[0],0.26,P[1]); scene.add(hyd);
       var cap=new THREE.Mesh(new THREE.SphereGeometry(0.11,10,8),hydMat);
       cap.position.set(P[0],0.56,P[1]); scene.add(cap);
       addCollider(P[0],P[1],0.17,0.17);
     });
-    [[12,26],[-14,48],[36,58],[-38,76],[18,90],[-8,30],[52,46],[-56,86]].forEach(function(P){
+    [[12,27.0],[-14,46.9],[38,57.0],[-38,76.85],[18,87.0],[-8,30],[52,46.9],[-56,87.0]].forEach(function(P){
       var bin=new THREE.Mesh(new THREE.CylinderGeometry(0.26,0.23,0.62,10),binMat);
       bin.position.set(P[0],0.31,P[1]); scene.add(bin);
       addCollider(P[0],P[1],0.28,0.28);
     });
-    [[-44,27],[28,45],[56,77]].forEach(function(P){
+    [[-44,26.9],[23.8,46.9],[56,76.9]].forEach(function(P){
       cbox(0.55,0.5,0.42,mailMat,P[0],0.42,P[1]);
       cbox(0.5,0.2,0.38,mailMat,P[0],0.75,P[1]);
+      cbox(0.4,0.18,0.3,mailMat,P[0],0.09,P[1]); // legs — the box floated 17 cm up
       addCollider(P[0],P[1],0.3,0.24);
     });
-    [[20,20.5],[-20,57]].forEach(function(P){
+    [[20,17.6],[-20,56.9]].forEach(function(P){
       cbox(0.5,0.62,0.35,new THREE.MeshStandardMaterial({color:0x6e2434,roughness:0.6}),P[0],0.31,P[1]);
       addCollider(P[0],P[1],0.27,0.2);
     });
     // bus stop: a pole, a sign, a bench
     var poleMat2=new THREE.MeshStandardMaterial({color:0x24262a,roughness:0.7,metalness:0.6});
     var bp=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,2.6,8),poleMat2);
-    bp.position.set(-36.5,1.3,44); scene.add(bp);
-    addCollider(-36.5,44,0.09,0.09);
+    bp.position.set(-23.6,1.3,46.85); scene.add(bp);
+    addCollider(-23.6,46.85,0.09,0.09);
     var signTex=makeTex(128,128,function(g2,w,h){
       g2.fillStyle='#173a5e'; g2.fillRect(0,0,w,h);
       g2.fillStyle='#fff'; g2.font='700 44px "Barlow Condensed","Arial Narrow",sans-serif';
@@ -5485,9 +5621,12 @@ var CitySystem=(function(){
       g2.font='600 30px "Barlow Condensed","Arial Narrow",sans-serif'; g2.fillText('M42',w/2,98);
     });
     var bsign=new THREE.Mesh(new THREE.PlaneGeometry(0.55,0.55),new THREE.MeshBasicMaterial({map:signTex,side:THREE.DoubleSide}));
-    bsign.position.set(-36.5,2.25,44); scene.add(bsign);
-    cbox(1.9,0.07,0.45,new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.7,metalness:0.4}),-35.2,0.5,44);
-    addCollider(-35.2,44,0.97,0.25);
+    bsign.position.set(-23.6,2.25,46.85); scene.add(bsign);
+    var benchMat=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.7,metalness:0.4});
+    cbox(1.9,0.07,0.45,benchMat,-22.1,0.5,46.85);
+    cbox(0.08,0.47,0.4,benchMat,-22.85,0.235,46.85); // legs — the seat floated
+    cbox(0.08,0.47,0.4,benchMat,-21.35,0.235,46.85);
+    addCollider(-22.1,46.85,0.97,0.25);
   })();
   /* ---- THE DINER, enterable: the Main Street shop rebuilt
      with a door gap in the front wall (facing the z=22 street),
@@ -5561,6 +5700,8 @@ var CitySystem=(function(){
       tleg.position.set(tp[0],0.37,tp[1]); scene.add(tleg);
       addCollider(tp[0],tp[1],0.44,0.44);
     });
+    var dpath=new THREE.Mesh(new THREE.PlaneGeometry(1.7,0.95),new THREE.MeshStandardMaterial({color:0x8a8d92,roughness:0.95}));
+    dpath.rotation.x=-Math.PI/2; dpath.position.set(cx,0.011,front-0.42); scene.add(dpath); // path: sidewalk edge to the door gap
     var dl=new THREE.PointLight(0xffc37a,34,12,1.9); dl.position.set(cx,3.1,cz); scene.add(dl);
     var dinGlow=glowSprite(0xffc37a,4.5,0.22); dinGlow.position.set(cx,2.2,cz); scene.add(dinGlow);
     addDecor('diner',function(){ return 'Order a burger — $12'; },
@@ -6303,11 +6444,15 @@ var TrafficSystem=(function(){
     priuses.push(p);
     return p;
   }
-  makeParked('sedan',0x707880,-24,39.5,0.06);
-  makeParked('suv',0x37414a,36,59,-0.12);
-  makeParked('taxi',0,-58,50.5,1.62);
+  /* every parked car sits fully on its pad on grass/lot —
+     the taxi used to park in the z=52 street, the pickup's
+     nose was inside a house, the sedan/SUV pads lay across
+     sidewalks and a pine grew through the SUV */
+  makeParked('sedan',0x707880,-22.5,39.5,0.06);
+  makeParked('suv',0x37414a,38.5,62,-0.12);
+  makeParked('taxi',0,-58,44,1.62);
   makeParked('hatch',0x8a2f2f,44,39.5,-1.57); // Slice 3: two more blank parked cars, same steal machinery
-  makeParked('pickup',0x5c4a33,-44,68.5,0.05);
+  makeParked('pickup',0x5c4a33,-44,65.6,0.05);
   /* v45: ambient pedestrians — borough foot traffic. Cheap
      two-leg walkers in muted clothes, each on a rectangular
      sidewalk loop routed around the houses, shops and towers
@@ -6315,11 +6460,15 @@ var TrafficSystem=(function(){
      GTASystem can knock one down (ped.down); he stays down a
      few seconds, then gets up back at his loop's start. */
   var ambPeds=[];
+  /* rectangles paced on the sidewalk bands around each block,
+     offset from the props that share those bands — the old
+     loops walked the z=49.5 and z=79.5 lines straight down
+     the middle of two streets */
   var PED_LOOPS=[
-    [[-35.4,16.6],[5.4,16.6],[5.4,49.5],[-35.4,49.5]],
-    [[-4.2,57.4],[35.4,57.4],[35.4,87.4],[-4.2,87.4]],
-    [[-57.7,49.5],[-35.4,49.5],[-35.4,79.5],[-57.7,79.5]],
-    [[35.4,17.6],[65,17.6],[65,49.5],[35.4,49.5]]
+    [[-25.35,26.4],[-4.65,26.4],[-4.65,47.4],[-25.35,47.4]],
+    [[4.65,56.5],[25.0,56.5],[25.0,77.4],[4.65,77.4]],
+    [[-57.6,56.5],[-34.55,56.5],[-34.55,77.4],[-57.6,77.4]],
+    [[34.65,26.35],[66,26.35],[66,47.4],[34.65,47.4]]
   ];
   /* v46: the parody parade — the eight walkers are now
      off-brand lookalikes of famous game heroes, each readable
@@ -6870,6 +7019,9 @@ var GTASystem=(function(){
   function drawHUD(){
     if(moneyEl) moneyEl.textContent='$'+money;
     for(var i=0;i<starSpans.length;i++) starSpans[i].className=i<wanted?'on':'';
+    /* no heat, no stars at all — five dim stars read as a
+       five-star wanted level at a glance */
+    if(starsEl) starsEl.style.visibility=wanted>0?'visible':'hidden';
   }
   function setWanted(n){
     n=Math.max(0,Math.min(5,n));
@@ -7308,7 +7460,7 @@ var LoopSystem=(function(){
     {kind:'pickup',name:'Work Pickup',price:500,color:0x5c4a33},
     {kind:'van',name:'Work Van',price:550,color:0x9aa0a8}
   ];
-  var BLANK_SPOTS=[[18,14],[22,18],[26,14],[18,20],[26,20]];
+  var BLANK_SPOTS=[[16,13.5],[19.2,13.5],[22.4,13.5],[-16,13.5],[-19.2,13.5]]; // bought cars park on the grass either side of the garage — three spots used to be in Main Street / the x=30 road
   var PRICE={paint:80,wheels:120,stance:100,grip:150,top:200};
   var UNLOCKS={
     s15:{price:600,rep:10,name:'S15'},
@@ -7354,6 +7506,12 @@ var LoopSystem=(function(){
       var b=d.ownedBlanks[i];
       spawnBlank(b.kind,b.color,b.x,b.z,b.heading,true);
     }
+  }
+  function hasSave(){
+    try{ return localStorage.getItem(SAVE_KEY)!==null; }catch(e){ return false; }
+  }
+  function saveSummary(){
+    return {money:GTASystem.money(),rep:rep,jobsDone:jobsDone,racesWon:racesWon};
   }
 
   /* ---- the beacon: a gold ring + light beam on the active target ---- */
@@ -7622,13 +7780,13 @@ var LoopSystem=(function(){
       h+='<div class="lpRow"><div class="lpInfo"><div class="lpDesc">'+esc(locked)+'</div></div></div>';
       return h;
     }
-    h+='<div class="lpRow"><div class="lpInfo"><div class="lpName">Paint — $'+PRICE.paint+'</div><div class="lpDesc">A fresh coat, any of these.</div></div>';
+    h+='<div class="lpRow lpChoices"><div class="lpInfo"><div class="lpName">Paint — $'+PRICE.paint+'</div><div class="lpDesc">A fresh coat, any of these.</div></div>';
     PAINTS.forEach(function(p){
       h+='<button type="button" data-act="mod" data-car="'+carId+'" data-kind="paint" data-val="'+p.hex+'"'
         +(m.paint===p.hex?' disabled':'')+' style="background:'+p.css+';color:#fff;min-width:0;padding:8px 10px;">'+p.name+'</button>';
     });
     h+='</div>';
-    h+='<div class="lpRow"><div class="lpInfo"><div class="lpName">Wheels — $'+PRICE.wheels+'</div><div class="lpDesc">Rim colour.</div></div>';
+    h+='<div class="lpRow lpChoices"><div class="lpInfo"><div class="lpName">Wheels — $'+PRICE.wheels+'</div><div class="lpDesc">Rim colour.</div></div>';
     RIMS.forEach(function(r){
       h+='<button type="button" data-act="mod" data-car="'+carId+'" data-kind="wheels" data-val="'+r.hex+'"'
         +(m.wheels===r.hex?' disabled':'')+' style="background:'+r.css+';color:'+(r.id==='chrome'?'#141414':'#fff')+';min-width:0;padding:8px 10px;">'+r.name+'</button>';
@@ -7673,13 +7831,28 @@ var LoopSystem=(function(){
       tabShop.classList.add('sel'); tabJobs.classList.remove('sel');
       bodyEl.innerHTML=renderShop();
     }
+    if(panelEl.classList.contains('open')) requestAnimationFrame(updateScrollCue);
   }
+  var cueEl=document.getElementById('loopScrollCue');
+  function updateScrollCue(){
+    if(!cueEl) return;
+    var more=panelEl.scrollHeight>panelEl.clientHeight+8
+      &&panelEl.scrollTop+panelEl.clientHeight<panelEl.scrollHeight-24;
+    cueEl.classList.toggle('show',!!more);
+  }
+  panelEl.addEventListener('scroll',updateScrollCue);
   function openPanel(tab){
     curTab=tab||'jobs';
     renderPanel();
     panelEl.classList.add('open');
+    document.body.classList.add('panelOpen'); /* hides touch controls + prompt/plate behind it */
+    panelEl.scrollTop=0;
+    requestAnimationFrame(updateScrollCue);
   }
-  function closePanel(){ panelEl.classList.remove('open'); }
+  function closePanel(){
+    panelEl.classList.remove('open');
+    document.body.classList.remove('panelOpen');
+  }
   function togglePanel(){
     if(panelEl.classList.contains('open')) closePanel();
     else openPanel('jobs');
@@ -7800,6 +7973,7 @@ var LoopSystem=(function(){
     openPanel:openPanel, closePanel:closePanel, togglePanel:togglePanel,
     startDelivery:startDelivery, startRace:startRace, startPhoto:startPhoto,
     buyMod:buyMod, buyUnlock:buyUnlock, buyBlank:buyBlank, save:save,
+    hasSave:hasSave, saveSummary:saveSummary,
     state:function(){ return {rep:rep,money:GTASystem.money(),active:active?{type:active.type}:null,
       unlocked:{s15:unlocked.s15,gallardo:unlocked.gallardo},mods:mods,
       ownedBlanks:ownedBlanks.length,jobsDone:jobsDone,racesWon:racesWon}; }
@@ -7816,12 +7990,15 @@ if(isTouch) document.body.classList.add('touch');
 var reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 var promptEl=document.getElementById('prompt'), promptTxt=document.getElementById('promptTxt');
+var btnInteractEl=document.getElementById('btnInteract');
 var btnInteractTxt=document.getElementById('btnInteractTxt');
+var btnInteractSmall=document.getElementById('btnInteractSmall');
 var plateEl=document.getElementById('carPlate');
 var plateBay=document.getElementById('plateBay'), plateName=document.getElementById('plateName'),
     plateSpec=document.getElementById('plateSpec'), plateNote=document.getElementById('plateNote'),
     plateStates=document.getElementById('plateStates');
-var currentInter=null, currentCar=null;
+var currentInter=null, currentCar=null, plateDismissedFor=null;
+var lastPromptTxt=null, lastBtnTxt=null, lastBtnSmall=null;
 
 function carStatesHTML(car){
   var out='';
@@ -7833,7 +8010,7 @@ function carStatesHTML(car){
   return out;
 }
 function refreshPlate(){
-  if(!currentCar){ plateEl.classList.remove('show'); return; }
+  if(!currentCar||plateDismissedFor===currentCar){ plateEl.classList.remove('show'); return; }
   var s=currentCar.spec;
   plateBay.textContent='BAY '+s.bay+' — '+s.tag;
   plateName.textContent=s.name;
@@ -7842,27 +8019,108 @@ function refreshPlate(){
   plateStates.innerHTML=carStatesHTML(currentCar);
   plateEl.classList.add('show');
 }
+function dismissPlate(){
+  if(currentCar) plateDismissedFor=currentCar;
+  plateEl.classList.remove('show');
+}
+document.getElementById('plateClose').addEventListener('click',function(e){
+  e.stopPropagation(); dismissPlate();
+});
+/* A garage car's prompts ride with the car: it.point is its
+   bay-home position, so the live point is that offset rotated
+   by the car's heading from wherever the car actually sits.
+   (Steal prompts already track their car in TrafficSystem.) */
+function interPoint(it){
+  if(!it.car||!it.car.group) return it.point;
+  var gp=it.car.group.position, h=it.car.group.rotation.y;
+  var ox=it.point.x-it.car.spec.x, oz=it.point.z-(-2);
+  var c=Math.cos(h), s=Math.sin(h);
+  return {x:gp.x+ox*c+oz*s, z:gp.z-ox*s+oz*c};
+}
 function nearest(){
   var best=null,bd=2.35, bc=null,bcd=3.6;
   interactables.forEach(function(it){
-    var dx=player.x-it.point.x, dz=player.z-it.point.z, d=Math.sqrt(dx*dx+dz*dz);
+    var p=interPoint(it);
+    var dx=player.x-p.x, dz=player.z-p.z, d=Math.sqrt(dx*dx+dz*dz);
     if(d<bd){ bd=d; best=it; }
   });
   cars.forEach(function(car){
-    var dx=player.x-car.spec.x, dz=player.z-(-2), d=Math.sqrt(dx*dx+dz*dz);
+    var gp=car.group.position;
+    var dx=player.x-gp.x, dz=player.z-gp.z, d=Math.sqrt(dx*dx+dz*dz);
     if(d<bcd){ bcd=d; bc=car; }
   });
   return {inter:best,car:bc};
 }
+/* The touch button names the action it will actually fire —
+   short verb on the button, context in the small line above it.
+   It must never read a generic Open/Close again. */
+function interactButtonLabel(it){
+  if(!it) return {main:'—',small:'INTERACT'};
+  var short=it.car?it.car.spec.short:'';
+  switch(it.kind){
+    case 'lights': return {main:it.on?'Lights off':'Lights on',small:short.toUpperCase()};
+    case 'engine': return {main:it.on?'Kill engine':'Start engine',small:short.toUpperCase()};
+    case 'drive': return {main:'Get in',small:short.toUpperCase()};
+    case 'job': return it._job?{main:it._job.name,small:'QUICK JOB · $'+it._job.pay}
+                               :{main:it.labelFn(it),small:'QUICK JOB'};
+    case 'door': return /^Enter/.test(it.labelFn(it))?{main:'Enter',small:'APARTMENT'}
+                                                     :{main:'Return',small:'GARAGE'};
+    case 'steal': return {main:it.labelFn(it),small:'CAR'};
+    case 'diner': return {main:'Order burger',small:'$12'};
+    default: return {main:it.labelFn(it),small:'INTERACT'};
+  }
+}
+function setPromptUI(txt,btnMain,btnSmall,show){
+  if(txt!==lastPromptTxt){ promptTxt.textContent=txt; lastPromptTxt=txt; }
+  if(btnMain!==lastBtnTxt){
+    btnInteractTxt.textContent=btnMain; lastBtnTxt=btnMain;
+    btnInteractEl.style.fontSize=btnMain.length>16?'12.5px':(btnMain.length>11?'13.5px':'15px');
+  }
+  if(btnSmall!==lastBtnSmall){ btnInteractSmall.textContent=btnSmall; lastBtnSmall=btnSmall; }
+  promptEl.classList.toggle('show',!!show);
+  btnInteractEl.classList.toggle('idle',!show);
+}
+function refreshPromptUI(){
+  /* Recomputed from the player's live position every step, so
+     the prompt can never go stale: it always names the nearest
+     interactable in range, and clears completely (text too,
+     not just the box) when none is. */
+  if(typeof DriveSystem!=='undefined'&&DriveSystem.driving&&started){
+    currentInter=null;
+    var veh=DriveSystem.veh;
+    setPromptUI('Get out of the car','Get out',veh?veh.spec.short.toUpperCase():'CAR',true);
+    if(currentCar){ currentCar=null; plateDismissedFor=null; refreshPlate(); }
+    return;
+  }
+  var n=nearest();
+  currentInter=n.inter;
+  if(n.car!==currentCar){
+    currentCar=n.car;
+    if(plateDismissedFor&&plateDismissedFor!==currentCar) plateDismissedFor=null;
+    refreshPlate();
+  }
+  if(currentInter){
+    var lbl=interactButtonLabel(currentInter);
+    setPromptUI(currentInter.labelFn(currentInter),lbl.main,lbl.small,true);
+  } else {
+    setPromptUI('','—','INTERACT',false);
+  }
+}
 function doInteract(){ if(BongSystem.active) return;
   if(typeof DriveSystem!=='undefined'&&DriveSystem.driving){ DriveSystem.exit(); return; } // v38: E is the way out of any car
-  if(currentInter){ audio(); toggleInter(currentInter); } }
+  /* Fire what is nearest NOW, not whatever a stale prompt last
+     showed — the button and E always do the shown action. */
+  var n=nearest();
+  currentInter=n.inter;
+  if(currentInter){ audio(); toggleInter(currentInter); }
+  refreshPromptUI();
+}
 
 /* ---- input: keyboard ---- */
 window.addEventListener('keydown',function(e){
   if(e.code==='KeyE'&&started){ doInteract(); }
   if(e.code==='KeyJ'&&started&&typeof LoopSystem!=='undefined'){ LoopSystem.togglePanel(); } // Slice 3: J opens the jobs / shop panel
-  if(e.code==='Escape'&&typeof LoopSystem!=='undefined'){ LoopSystem.closePanel(); }
+  if(e.code==='Escape'){ if(typeof LoopSystem!=='undefined') LoopSystem.closePanel(); dismissPlate(); }
   keys[e.code]=true;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].indexOf(e.code)>=0) e.preventDefault();
 });
@@ -7890,6 +8148,7 @@ window.addEventListener('keyup',function(e){ keys[e.code]=false; });
       and walking direction follows the rendered heading — so even a
       small surviving nudge can't throw your walk direction off. */
 var lookId=null,lookLastX=0,lookLastY=0,lookQueueX=0,lookQueueY=0,locked=false;
+var lookDownX=0,lookDownY=0,lookDownT=0;
 var camYaw=player.yaw,camPitch=player.pitch;
 function queueLook(dx,dy,scale){
   // discard re-base teleports outright; clamp everything else hard
@@ -7905,6 +8164,7 @@ canvas.addEventListener('pointerdown',function(e){
   if(joy.id!==null&&e.pointerId===joy.id) return;
   if(e.pointerType==='mouse'&&e.button!==0) return;
   lookId=e.pointerId; lookLastX=e.clientX; lookLastY=e.clientY;
+  lookDownX=e.clientX; lookDownY=e.clientY; lookDownT=performance.now();
   lookQueueX=0; lookQueueY=0;
   try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
   if(e.pointerType!=='mouse') e.preventDefault();
@@ -7929,7 +8189,13 @@ window.addEventListener('pointermove',function(e){
   if(e.pointerType!=='mouse') e.preventDefault();
 },{passive:false});
 function lookEnd(e){
-  if(e.pointerId===lookId){ lookId=null; lookQueueX=0; lookQueueY=0; }
+  if(e.pointerId===lookId){
+    lookId=null; lookQueueX=0; lookQueueY=0;
+    /* a tap/click on empty scene (not a look drag) dismisses
+       the car card, same as its × and Esc */
+    if(e.type==='pointerup'&&started&&performance.now()-lookDownT<400
+      &&Math.abs(e.clientX-lookDownX)<6&&Math.abs(e.clientY-lookDownY)<6) dismissPlate();
+  }
 }
 window.addEventListener('pointerup',lookEnd);
 window.addEventListener('pointercancel',lookEnd);
@@ -7937,6 +8203,10 @@ window.addEventListener('blur',function(){
   lookId=null; lookQueueX=0; lookQueueY=0;
   joy.active=false; joy.id=null; joy.x=0; joy.y=0; knob.style.transform='';
   turnL=false; turnR=false; runBtn=false;
+  ['btnTurnL','btnTurnR','btnRun'].forEach(function(id){
+    var el=document.getElementById(id);
+    if(el){ el.classList.remove('held'); if(id==='btnRun') el.setAttribute('aria-pressed','false'); }
+  });
 });
 document.addEventListener('pointerlockchange',function(){
   locked=document.pointerLockElement===canvas;
@@ -7984,10 +8254,15 @@ function hold(id,set){
     e.preventDefault(); e.stopPropagation();
     if(hid!==null) return;
     hid=e.pointerId; set(true);
+    el.classList.add('held'); /* visible active state — RUN especially */
+    if(id==='btnRun') el.setAttribute('aria-pressed','true');
     try{ el.setPointerCapture(e.pointerId); }catch(err){}
     audio();
   });
-  function end(e){ if(e.pointerId===hid){ hid=null; set(false); } }
+  function end(e){ if(e.pointerId===hid){
+    hid=null; set(false); el.classList.remove('held');
+    if(id==='btnRun') el.setAttribute('aria-pressed','false');
+  } }
   el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end);
 }
 hold('btnTurnL',function(v){turnL=v;}); hold('btnTurnR',function(v){turnR=v;}); hold('btnRun',function(v){runBtn=v;});
@@ -8021,6 +8296,19 @@ try{ ConsoleUI=(function(){
   var listEl=document.getElementById('menuList'), panelEl=document.getElementById('menuPanel');
   var items=[].slice.call(listEl.children);
   var stage='boot', sel=1, level='menu', optSel=0, t0=performance.now();
+  var menuShown=false;
+  function menuHasSave(){ return typeof LoopSystem!=='undefined'&&!!LoopSystem.hasSave&&LoopSystem.hasSave(); }
+  function refreshContinue(){
+    if(!menuHasSave()) return false;
+    for(var i=0;i<items.length;i++){
+      if(items[i].getAttribute('data-act')!=='continue') continue;
+      items[i].classList.remove('disabled');
+      var note=items[i].querySelector('.mNote'), sum=LoopSystem.saveSummary();
+      if(note) note.textContent='$'+sum.money+' · REP '+sum.rep;
+    }
+    return true;
+  }
+  if(refreshContinue()) sel=0;
   var QUALS=['AUTO','HIGH','BALANCED','LOW'], qualIdx=0;
   if(isTouch&&pressEl) pressEl.textContent='TAP TO START';
   if(isTouch&&pressHint) pressHint.textContent='TAP ANYWHERE TO CONTINUE';
@@ -8053,7 +8341,12 @@ try{ ConsoleUI=(function(){
     if(act==='options') panelEl.innerHTML=optHTML();
     else if(act==='controls') panelEl.innerHTML=CONTROLS;
     else if(act==='credits') panelEl.innerHTML=CREDITS;
-    else if(act==='continue') panelEl.innerHTML='<h3>CONTINUE</h3><p class="tagline">No save data on this console. Start a <b>NEW GAME</b> — the shop is exactly how you left it: unlocked, lit, and full of other people\'s cars.</p>';
+    else if(act==='continue'){
+      if(menuHasSave()){
+        var sum=LoopSystem.saveSummary();
+        panelEl.innerHTML='<h3>CONTINUE</h3><p class="tagline">Back to the shop — <b>$'+sum.money+' · REP '+sum.rep+'</b>, '+sum.jobsDone+' job'+(sum.jobsDone===1?'':'s')+' done'+(sum.racesWon?(', '+sum.racesWon+' race'+(sum.racesWon===1?'':'s')+' won'):'')+'... your cars, paint and unlocks are all still here.</p>';
+      } else panelEl.innerHTML='<h3>CONTINUE</h3><p class="tagline">No save data on this console. Start a <b>NEW GAME</b> — the shop is exactly how you left it: unlocked, lit, and full of other people\'s cars.</p>';
+    }
     else panelEl.innerHTML=LINEUP+(BootReady.gameReady
       ?(BootReady.probeFps>0
         ?'<p class="tagline" style="margin-top:10px">Measured on this device: <b>'+BootReady.probeFps+' FPS · '+QualitySystem.tier.toUpperCase()+'</b> — the game picked the quality it can hold.</p>'
@@ -8078,7 +8371,7 @@ try{ ConsoleUI=(function(){
   }
   var loadTimer=null, loadFadeTimer=null, loadSafetyTimer=null, loadPoll=null;
   function showTitle(){ stage='title'; level='menu'; bootScr.classList.add('hidden'); menuScr.classList.add('hidden'); if(loadScr){ loadScr.classList.add('hidden'); loadScr.classList.remove('fading'); } titleScr.classList.remove('hidden'); paintStatus(); }
-  function showMenu(){ stage='menu'; titleScr.classList.add('hidden'); if(loadScr){ loadScr.classList.add('hidden'); loadScr.classList.remove('fading'); } menuScr.classList.remove('hidden'); paintSel(); paintStatus(); }
+  function showMenu(){ stage='menu'; titleScr.classList.add('hidden'); if(loadScr){ loadScr.classList.add('hidden'); loadScr.classList.remove('fading'); } menuScr.classList.remove('hidden'); if(refreshContinue()&&!menuShown) sel=0; menuShown=true; paintSel(); paintStatus(); }
   /* The loading screen is real now: it shows the actual phase
      (assets → warm-up → speed check), the file loading, and
      honest counts — and it only moves on to the menu once the
@@ -8140,8 +8433,8 @@ try{ ConsoleUI=(function(){
   }
   function select(){
     var act=items[sel].getAttribute('data-act');
-    if(act==='continue') return; // greyed: no save data
-    if(act==='newgame'){
+    if(act==='continue'&&!menuHasSave()) return; // greyed: no save data
+    if(act==='continue'||act==='newgame'){
       if(BootReady.gameReady) startGame();
       else { paintSel(); paintStatus(); }
       return;
@@ -8199,7 +8492,7 @@ var muteBtn=document.getElementById('muteBtn');
 function setMuted(v){ // v46: one mute path — the HUD button and the console OPTIONS row both drive it
   MUTED=!!v;
   if(muteBtn){ muteBtn.textContent=MUTED?'SOUND OFF':'SOUND ON'; muteBtn.setAttribute('aria-label',MUTED?'Unmute sound':'Mute sound'); }
-  if(AC){ if(MUTED) AC.suspend(); else AC.resume(); }
+  if(AC){ try{ var p=MUTED?AC.suspend():AC.resume(); if(p&&p.catch) p.catch(function(){}); }catch(e){} }
 }
 muteBtn.addEventListener('click',function(e){
   e.stopPropagation();
@@ -8208,7 +8501,8 @@ muteBtn.addEventListener('click',function(e){
 muteBtn.addEventListener('pointerdown',function(e){ e.stopPropagation(); });
 
 /* ================= MOVEMENT + COLLISION ================= */
-function collide(){
+var PLAYER_R=0.34;
+function clampZone(){
   /* two zones: the garage (z -10..10) and the apartment
      (x -5.5..5.5, z -33..-25). The doors teleport between them;
      whichever zone the player is in supplies the bounds, and
@@ -8225,16 +8519,88 @@ function collide(){
     player.x=Math.max(-71,Math.min(71,player.x));
     player.z=Math.max(-9.45,Math.min(99,player.z));
   }
-  var r=0.34;
-  for(var i=0;i<colliders.length;i++){
-    var b=colliders[i];
-    if(player.x>b.minX-r&&player.x<b.maxX+r&&player.z>b.minZ-r&&player.z<b.maxZ+r){
-      var pl=player.x-(b.minX-r), pr=(b.maxX+r)-player.x, pb=player.z-(b.minZ-r), pf=(b.maxZ+r)-player.z;
-      var m=Math.min(pl,pr,pb,pf);
-      if(m===pl)player.x=b.minX-r; else if(m===pr)player.x=b.maxX+r;
-      else if(m===pb)player.z=b.minZ-r; else player.z=b.maxZ+r;
+}
+function collide(){
+  clampZone();
+  /* Circle-vs-box push-out along the true closest-point normal,
+     relaxed over 3 passes. The old single-pass min-axis snap
+     could shove the player out of one box straight into the
+     next (the slot between the Civic's collider and the gear
+     beside Bay 3), where the next frame shoved him back —
+     wedged in place with every input dead. Sliding along the
+     normal plus relaxation settles corners instead. */
+  var r=PLAYER_R;
+  for(var pass=0;pass<3;pass++){
+    for(var i=0;i<colliders.length;i++){
+      var b=colliders[i];
+      if(player.x<b.minX-r||player.x>b.maxX+r||player.z<b.minZ-r||player.z>b.maxZ+r) continue;
+      var nx=Math.max(b.minX,Math.min(player.x,b.maxX));
+      var nz=Math.max(b.minZ,Math.min(player.z,b.maxZ));
+      var dx=player.x-nx, dz=player.z-nz, d2=dx*dx+dz*dz;
+      if(d2>=r*r) continue;
+      if(d2>1e-9){
+        var d=Math.sqrt(d2);
+        player.x=nx+dx/d*r; player.z=nz+dz/d*r;
+      } else {
+        /* centre inside the box: leave by the shallowest face */
+        var pl=player.x-(b.minX-r), pr=(b.maxX+r)-player.x,
+            pb=player.z-(b.minZ-r), pf=(b.maxZ+r)-player.z;
+        var m=Math.min(pl,pr,pb,pf);
+        if(m===pl)player.x=b.minX-r; else if(m===pr)player.x=b.maxX+r;
+        else if(m===pb)player.z=b.minZ-r; else player.z=b.maxZ+r;
+      }
     }
   }
+  clampZone();
+}
+/* Stuck safety: input held, wedged against 2+ colliders (or
+   inside one), and no real movement for ~2.2 s — probe 16
+   directions for a genuinely free spot and nudge there.
+   Holding into a single wall in the open never triggers it. */
+var stuckT=0;
+function pointFree(x,z){
+  if(player.z<-20){ if(x<-5.08||x>5.08||z<-32.42||z>-25.38) return false; }
+  else if(x<-71||x>71||z<-9.45||z>99) return false;
+  var r=PLAYER_R*0.92;
+  for(var i=0;i<colliders.length;i++){
+    var b=colliders[i];
+    var nx=Math.max(b.minX,Math.min(x,b.maxX));
+    var nz=Math.max(b.minZ,Math.min(z,b.maxZ));
+    var dx=x-nx, dz=z-nz;
+    if(dx*dx+dz*dz<r*r) return false;
+  }
+  return true;
+}
+function unstickPlayer(){
+  var contacts=0, inside=false, i, b;
+  for(i=0;i<colliders.length;i++){
+    b=colliders[i];
+    var nx=Math.max(b.minX,Math.min(player.x,b.maxX));
+    var nz=Math.max(b.minZ,Math.min(player.z,b.maxZ));
+    var dx=player.x-nx, dz=player.z-nz;
+    if(dx*dx+dz*dz<(PLAYER_R+0.06)*(PLAYER_R+0.06)) contacts++;
+    if(player.x>b.minX&&player.x<b.maxX&&player.z>b.minZ&&player.z<b.maxZ) inside=true;
+  }
+  if(contacts<2&&!inside) return false;
+  var best=null, bestClear=-1;
+  for(var a=0;a<16;a++){
+    var ang=a/16*Math.PI*2, ux=Math.sin(ang), uz=Math.cos(ang);
+    var px=player.x+ux*0.62, pz=player.z+uz*0.62;
+    if(!pointFree(px,pz)||!pointFree(player.x+ux*0.31,player.z+uz*0.31)) continue;
+    var clear=9;
+    for(i=0;i<colliders.length;i++){
+      b=colliders[i];
+      var cx=Math.max(b.minX,Math.min(px,b.maxX));
+      var cz=Math.max(b.minZ,Math.min(pz,b.maxZ));
+      var dd=Math.sqrt((px-cx)*(px-cx)+(pz-cz)*(pz-cz));
+      if(dd<clear) clear=dd;
+    }
+    if(clear>bestClear){ bestClear=clear; best={x:px,z:pz}; }
+  }
+  if(!best) return false;
+  player.x=best.x; player.z=best.z;
+  collide();
+  return true;
 }
 function step(dt,t){
   // drain the look queue: hard cap per frame, excess is dropped — this
@@ -8278,10 +8644,18 @@ function step(dt,t){
   // look and movement can never disagree mid-gesture
   var sin=Math.sin(camYaw), cos=Math.cos(camYaw);
   if(!drivingNow){
+    var preX=player.x, preZ=player.z;
     player.x+=(-sin*f+cos*s)*sp*dt;
     player.z+=(-cos*f-sin*s)*sp*dt;
     collide();
-  }
+    /* wedged detection for the unstick safety above */
+    var wantMove=Math.sqrt(f*f+s*s);
+    var moved=Math.sqrt((player.x-preX)*(player.x-preX)+(player.z-preZ)*(player.z-preZ));
+    if(started&&wantMove>0.35&&moved<sp*dt*wantMove*0.08){
+      stuckT+=dt;
+      if(stuckT>2.2){ stuckT=0; unstickPlayer(); }
+    } else stuckT=0;
+  } else stuckT=0;
   /* v28: doorways work by walking into them, not only by prompt.
      Stepping up to a door (within the last ~0.35 m the zone clamp
      allows, centred on the doorway) fires the same toggleInter the
@@ -8355,30 +8729,13 @@ function step(dt,t){
     if(neonCrossLight) neonCrossLight.intensity=20*nf;
     if(neonCrossGlowMat) neonCrossGlowMat.opacity=0.85*nf;
   }
-  // prompts / plate (throttle: every frame is fine, DOM writes only on change)
-  if(drivingNow){
-    // v38: while driving, the only prompt is the way out, and
-    // the bay plate (which reads off the nearest parked car)
-    // stays down
-    if(currentInter) currentInter=null;
-    promptTxt.textContent='Get out of the car';
-    btnInteractTxt.textContent='Exit';
-    promptEl.classList.add('show');
-    if(currentCar){ currentCar=null; refreshPlate(); }
-  } else {
-    var n=nearest();
-    if(n.inter!==currentInter){
-      currentInter=n.inter;
-      if(currentInter){
-        promptTxt.textContent=currentInter.labelFn(currentInter);
-        btnInteractTxt.textContent=currentInter.on?'Close':'Open';
-        promptEl.classList.add('show');
-      } else promptEl.classList.remove('show');
-    } else if(currentInter){
-      promptTxt.textContent=currentInter.labelFn(currentInter);
-    }
-    if(n.car!==currentCar){ currentCar=n.car; refreshPlate(); }
-  }
+  // prompts / plate: recomputed from live position every step
+  // (DOM writes only on change, inside refreshPromptUI) — the
+  // prompt always names the nearest interactable, the touch
+  // button names the same action, and both clear completely
+  // when nothing is in range. While driving the only prompt is
+  // the way out and the bay plate stays down.
+  refreshPromptUI();
   BongSystem.update(dt,t); // v25: POV hit camera + smoke (no-op unless a hit is playing)
   HighSystem.update(dt,t); // v25: high timer, screen wash + camera sway (no-op at zero)
   SimulationSystem.guard('traffic',function(){ TrafficSystem.update(dt); }); // v38: NPC Priuses + their drivers, guarded like every actor
