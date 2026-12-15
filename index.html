@@ -126,7 +126,7 @@
     padding:6px 12px;min-height:40px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:14px;font-weight:700;
     letter-spacing:.12em;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
   #loopBtns button:active{border-color:var(--amber);color:var(--amber);}
-  #loopPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(430px,94vw);
+  #loopPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,96vw);
     max-height:min(82dvh,calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
     overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
     scrollbar-width:thin;scrollbar-color:var(--amber) rgba(255,255,255,.08);
@@ -163,6 +163,37 @@
   .lpRow.lpChoices button{flex:1 1 28%;min-width:0;padding:8px 6px;}
   .lpRow button:disabled{background:#3c3f45;color:#8a877e;}
   .lpRow button.ghost{background:rgba(255,255,255,.08);color:var(--ink);border:1px solid var(--line);}
+  /* ---- modification shop (pass 1a): car selector, category
+     tabs, stat bars and option grids. Everything wraps inside
+     the panel — no sideways scroll at phone width, every tap
+     target at least 44px tall. ---- */
+  .modCars,.modCats{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;}
+  .modCars button,.modCats button{flex:1 1 30%;min-width:0;min-height:44px;background:rgba(255,255,255,.06);
+    border:1px solid var(--line);border-radius:6px;color:var(--dim);padding:7px 4px;
+    font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:15px;font-weight:700;letter-spacing:.08em;}
+  .modCats button{flex:1 1 30%;font-size:14px;}
+  .modCars button.sel,.modCats button.sel{color:#141414;border-color:var(--amber);background:var(--amber);}
+  .modCars button.locked{opacity:.62;}
+  .modStats{display:grid;grid-template-columns:1fr 1fr;gap:7px 16px;padding:10px 4px 12px;
+    border-top:1px solid rgba(255,255,255,.08);}
+  .modStat{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:13px;font-weight:700;
+    letter-spacing:.12em;color:var(--dim);}
+  .modStat b{float:right;color:var(--ink);}
+  .modBar{clear:both;height:6px;margin-top:3px;background:rgba(255,255,255,.10);border-radius:3px;overflow:hidden;}
+  .modBar i{display:block;height:100%;background:var(--amber);border-radius:3px;}
+  .lpSection{padding:12px 4px 2px;border-top:1px solid rgba(255,255,255,.08);
+    font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:17px;font-weight:700;letter-spacing:.1em;}
+  .lpSection small{display:block;font-family:inherit;font-size:12.5px;font-weight:500;letter-spacing:0;
+    color:var(--dim);margin-top:1px;line-height:1.4;}
+  .optGrid{display:flex;flex-wrap:wrap;gap:6px;padding:8px 4px 12px;}
+  .optGrid button{flex:1 1 30%;min-width:0;min-height:48px;background:rgba(255,255,255,.07);color:var(--ink);
+    border:1px solid var(--line);border-radius:6px;padding:7px 6px;
+    font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:15px;font-weight:700;letter-spacing:.05em;line-height:1.15;}
+  .optGrid button small{display:block;font-size:12px;font-weight:600;letter-spacing:.08em;opacity:.78;margin-top:2px;}
+  .optGrid button.sel{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber);background:rgba(255,176,58,.16);}
+  .optGrid button:disabled{opacity:.45;}
+  .optGrid button .sw{display:block;height:10px;border-radius:3px;margin:0 auto 5px;border:1px solid rgba(255,255,255,.28);}
+  .lvlPips{letter-spacing:.18em;color:var(--amber);font-size:13px;white-space:nowrap;}
   #loopClose{position:absolute;top:10px;right:12px;background:none;border:0;color:var(--dim);font-size:22px;line-height:1;padding:4px;}
   #loopClose:active{color:var(--ink);}
 
@@ -6963,15 +6994,18 @@ var DriveSystem={
     th+=-joy.y; st+=-joy.x;
     if(th>1)th=1; else if(th<-1)th=-1;
     if(st>1)st=1; else if(st<-1)st=-1;
-    var sp=this.speed;
-    if(th>0) sp+=(sp<0?17:8.5)*th*dt;
-    else if(th<0) sp-=(sp>0.6?17:6.5)*(-th)*dt;
-    sp-=sp*0.5*dt;
-    if(!th&&Math.abs(sp)<0.12) sp=0;
-    /* Slice 3: shop performance mods — top speed and grip come
-       from LoopSystem per car; a stock car drives exactly as before. */
+    /* Modification shop (1a): the car's build scales top speed,
+       grip, acceleration and braking. A stock car (every
+       multiplier 1) drives exactly as before; the drift
+       mechanics themselves are a later pass. */
     var perf=(typeof LoopSystem!=='undefined'&&veh)?LoopSystem.perfFor(veh.spec.id):null;
     var topMul=perf?perf.top:1, gripMul=perf?perf.grip:1;
+    var accelMul=perf&&perf.accel?perf.accel:1, brakeMul=perf&&perf.brake?perf.brake:1;
+    var sp=this.speed;
+    if(th>0) sp+=(sp<0?17*brakeMul:8.5*accelMul)*th*dt;
+    else if(th<0) sp-=(sp>0.6?17*brakeMul:6.5*accelMul)*(-th)*dt;
+    sp-=sp*0.5*dt;
+    if(!th&&Math.abs(sp)<0.12) sp=0;
     sp=Math.max(-6.5,Math.min(23*topMul,sp));
     this.speed=sp;
     var steerA=st*0.52/(1+Math.abs(sp)*0.10)*gripMul;
@@ -7501,7 +7535,15 @@ window.__GTA__=GTASystem; // headless verification hook, same spirit as __DRIVE_
    Economy: start $200, garage jobs $20-30, deliveries from $45
    (heat pays more), races $60-130, photos $15. Gallardo is
    expensive on purpose. BUSTED costs the active job payout
-   on top of the fine (GTASystem calls onBusted). */
+   on top of the fine (GTASystem calls onBusted).
+   Pass 1a (modification system): the SHOP tab is a per-car
+   build menu — paint/finish/underglow, wheel style + colour,
+   ride height, camber, bolt-on aero, and six three-stage
+   tuning parts (engine, boost, suspension, tires, brakes,
+   weight) that feed DriveSystem through perfFor(). Visual
+   parts are buy-once / equip-anytime per car. Drift driving
+   mechanics (1b) and the drift map layout (1c) are later
+   passes and deliberately not touched here. */
 var LoopSystem=(function(){
   var SAVE_KEY='garage-loop-v1';
   var rep=0, jobsDone=0, racesWon=0;
@@ -7544,16 +7586,89 @@ var LoopSystem=(function(){
     {id:'oil',name:'Oil change',desc:'Oil + filter on the Civic',pay:25,x:0},
     {id:'detail',name:'Detail the bay',desc:'Wash, wax, make it shine',pay:20,x:5}
   ];
+  /* ---- modification catalog (pass 1a) ----
+     One data table drives the whole shop: every visual slot is
+     buy-once / equip-anytime (owned lists live in the car's mod
+     record), every tuning part is three sequential stages with
+     a cash price and a rep gate. New parts are new rows here —
+     the shop UI, save format and apply path do not change. */
   var PAINTS=[
+    {id:'white',name:'Champ White',hex:0xf0f1f3,css:'#f0f1f3'},
     {id:'midnight',name:'Midnight',hex:0x1c2733,css:'#1c2733'},
+    {id:'bayside',name:'Bayside Blue',hex:0x2456a6,css:'#2456a6'},
+    {id:'crimson',name:'Crimson',hex:0x8a1f1f,css:'#8a1f1f'},
     {id:'amber',name:'Amber',hex:0xd78a1e,css:'#d78a1e'},
     {id:'forest',name:'Forest',hex:0x2e4a3a,css:'#2e4a3a'},
-    {id:'crimson',name:'Crimson',hex:0x8a1f1f,css:'#8a1f1f'}
+    {id:'purple',name:'Midnight Purple',hex:0x3d2a5c,css:'#3d2a5c'},
+    {id:'pink',name:'Sakura Pink',hex:0xd66a9e,css:'#d66a9e'},
+    {id:'teal',name:'Teal',hex:0x1f6f6a,css:'#1f6f6a'},
+    {id:'silver',name:'Silver',hex:0xb9bec6,css:'#b9bec6'},
+    {id:'gold',name:'Gold',hex:0xc9a227,css:'#c9a227'},
+    {id:'black',name:'Stealth Black',hex:0x141518,css:'#141518'}
+  ];
+  var FINISHES=[
+    {id:'gloss',name:'Gloss',price:0,desc:'Factory clearcoat shine.'},
+    {id:'metallic',name:'Metallic',price:60,desc:'Metal flake, deeper reflections.'},
+    {id:'matte',name:'Matte',price:60,desc:'Flat wrap look, no shine.'},
+    {id:'pearl',name:'Pearl',price:90,desc:'Thick clearcoat, show-car glow.'}
+  ];
+  var UNDERGLOW=[
+    {id:'off',name:'Off',price:0,hex:null,css:'#2a2c30'},
+    {id:'cyan',name:'Cyan',price:90,hex:0x22d3ee,css:'#22d3ee'},
+    {id:'pink',name:'Pink',price:90,hex:0xff5ca8,css:'#ff5ca8'},
+    {id:'amber',name:'Amber',price:90,hex:0xffb03a,css:'#ffb03a'},
+    {id:'green',name:'Green',price:90,hex:0x51ff7a,css:'#51ff7a'},
+    {id:'purple',name:'Purple',price:90,hex:0x9a6bff,css:'#9a6bff'}
   ];
   var RIMS=[
     {id:'gunmetal',name:'Gunmetal',hex:0x3a3f45,css:'#3a3f45'},
     {id:'gold',name:'Gold',hex:0xc9a227,css:'#c9a227'},
-    {id:'chrome',name:'Chrome',hex:0xd8dde2,css:'#d8dde2'}
+    {id:'chrome',name:'Chrome',hex:0xd8dde2,css:'#d8dde2'},
+    {id:'black',name:'Black',hex:0x17181b,css:'#17181b'},
+    {id:'white',name:'White',hex:0xf0f1f3,css:'#f0f1f3'},
+    {id:'bronze',name:'Bronze',hex:0x9a6a3a,css:'#9a6a3a'},
+    {id:'red',name:'Red',hex:0xb01a12,css:'#b01a12'},
+    {id:'blue',name:'Blue',hex:0x2456a6,css:'#2456a6'}
+  ];
+  var WHEEL_STYLES=[
+    {id:'stock',name:'Stock',price:0,desc:'Factory wheels.'},
+    {id:'street',name:'Street Lip',price:120,desc:'Polished outer lip ring.'},
+    {id:'drift',name:'Drift Deep-Dish',price:220,desc:'Deep lip + five-spoke face.'},
+    {id:'track',name:'Track',price:320,desc:'Lightweight spokes, red pinstripe.'}
+  ];
+  var RIDE_HEIGHTS=[
+    {id:0,name:'Stock',price:0,drop:0,desc:'Factory ride height.'},
+    {id:1,name:'Sport',price:100,drop:0.028,desc:'Lowering springs, small drop.'},
+    {id:2,name:'Slammed',price:180,drop:0.055,desc:'Coilovers wound right down.'}
+  ];
+  var CAMBERS=[
+    {id:0,name:'0°',price:0,deg:0,desc:'Straight up and down.'},
+    {id:1,name:'-2°',price:80,deg:2,desc:'Mild street camber.'},
+    {id:2,name:'-4°',price:140,deg:4,desc:'Drift alignment.'},
+    {id:3,name:'-6°',price:200,deg:6,desc:'Full stance. Tires hate it.'}
+  ];
+  var AERO_PARTS=[
+    {id:'lip',name:'Front Lip / Splitter',price:90,desc:'Carbon lip under the nose.'},
+    {id:'skirts',name:'Side Skirts',price:110,desc:'Carbon blades along the sills.'},
+    {id:'wing',name:'Rear Wing',price:180,desc:'GT wing on uprights.'},
+    {id:'diffuser',name:'Rear Diffuser',price:150,desc:'Finned carbon diffuser.'},
+    {id:'canards',name:'Canards',price:70,desc:'Dive planes on the front corners.'}
+  ];
+  /* tuning: three stages each, bought in order. rep gates the
+     higher stages so the build grows with the night work. */
+  var TUNING=[
+    {id:'engine',name:'Engine',desc:'Intake, exhaust and internals — power and top end.',
+     stages:[{name:'Intake + Exhaust',price:180,rep:0},{name:'Cams + ECU Tune',price:320,rep:5},{name:'Forged Internals',price:520,rep:15}]},
+    {id:'turbo',name:'Boost',desc:'Turbo / supercharger kit — the big power jump.',
+     stages:[{name:'Boost Kit',price:260,rep:3},{name:'Intercooler + More Boost',price:430,rep:10},{name:'Big Turbo',price:700,rep:20}]},
+    {id:'suspension',name:'Suspension',desc:'Springs and coilovers — cornering grip.',
+     stages:[{name:'Sport Springs',price:160,rep:0},{name:'Coilovers',price:300,rep:5},{name:'Drift-Spec Coilovers',price:480,rep:15}]},
+    {id:'tires',name:'Tires',desc:'Compound is everything at the limit.',
+     stages:[{name:'Sport Tires',price:140,rep:0},{name:'Semi-Slicks',price:260,rep:8},{name:'Drift Compound',price:420,rep:18}]},
+    {id:'brakes',name:'Brakes',desc:'Stop shorter, brake later.',
+     stages:[{name:'Sport Pads',price:120,rep:0},{name:'Big Brake Kit',price:280,rep:8},{name:'Carbon Brakes',price:460,rep:18}]},
+    {id:'weight',name:'Weight Reduction',desc:'Lighter car: quicker everywhere.',
+     stages:[{name:'Strip Interior',price:200,rep:3},{name:'Carbon Panels',price:380,rep:12},{name:'Race Shell',price:600,rep:22}]}
   ];
   var BLANK_SHOP=[
     {kind:'hatch',name:'City Hatch',price:350,color:0x8a2f2f},
@@ -7563,19 +7678,64 @@ var LoopSystem=(function(){
     {kind:'van',name:'Work Van',price:550,color:0x9aa0a8}
   ];
   var BLANK_SPOTS=[[16,13.5],[19.2,13.5],[22.4,13.5],[-16,13.5],[-19.2,13.5]]; // bought cars park on the grass either side of the garage — three spots used to be in Main Street / the x=30 road
-  var PRICE={paint:80,wheels:120,stance:100,grip:150,top:200};
+  var PRICE={paint:80,wheels:90};
   var UNLOCKS={
     s15:{price:600,rep:10,name:'S15'},
     gallardo:{price:2500,rep:40,name:'Gallardo'}
   };
+  var shopCarId='civic', shopCat='style';
 
-  function modFor(id){
-    if(!mods[id]) mods[id]={paint:null,wheels:null,stance:false,grip:0,top:0};
-    return mods[id];
+  /* One mod record per car, saved with the loop. normalizeMod
+     fills every slot with its stock value and migrates the old
+     {paint,wheels,stance,grip,top} records in place, so a save
+     from before the modification system keeps its build. */
+  function blankMod(){
+    return {paint:null,paintOwned:[],finish:'gloss',finishOwned:['gloss'],
+      underglow:'off',underglowOwned:['off'],
+      wheels:null,wheelOwned:[],wheelStyle:'stock',wheelStyleOwned:['stock'],
+      rideHeight:0,rideOwned:[0],camber:0,camberOwned:[0],
+      aero:{},aeroOwned:[],
+      engine:0,turbo:0,suspension:0,tires:0,brakes:0,weight:0};
   }
+  function own(list,v){ if(list.indexOf(v)<0) list.push(v); }
+  function normalizeMod(m){
+    /* fast path: perfFor() runs every driving frame */
+    if(m.engine!==undefined&&Array.isArray(m.paintOwned)&&Array.isArray(m.aeroOwned)&&!m.stance&&m.grip===undefined&&m.top===undefined) return m;
+    var b=blankMod(), k;
+    for(k in b) if(m[k]===undefined) m[k]=b[k];
+    ['paintOwned','finishOwned','underglowOwned','wheelOwned','wheelStyleOwned','rideOwned','camberOwned','aeroOwned']
+      .forEach(function(f){ if(!Array.isArray(m[f])) m[f]=b[f]; });
+    if(!m.aero||typeof m.aero!=='object') m.aero={};
+    /* legacy migration: stance -> slammed, grip -> suspension,
+       top -> engine, and anything already fitted is owned */
+    if(m.stance){ m.rideHeight=2; own(m.rideOwned,2); }
+    if(m.grip) m.suspension=Math.max(m.suspension,Math.min(3,m.grip));
+    if(m.top) m.engine=Math.max(m.engine,Math.min(3,m.top));
+    delete m.stance; delete m.grip; delete m.top;
+    if(m.paint!==null&&m.paint!==undefined) own(m.paintOwned,m.paint);
+    if(m.wheels!==null&&m.wheels!==undefined) own(m.wheelOwned,m.wheels);
+    own(m.finishOwned,m.finish); own(m.underglowOwned,m.underglow);
+    own(m.wheelStyleOwned,m.wheelStyle); own(m.rideOwned,m.rideHeight); own(m.camberOwned,m.camber);
+    TUNING.forEach(function(t){ m[t.id]=Math.max(0,Math.min(3,m[t.id]|0)); });
+    return m;
+  }
+  function modFor(id){
+    if(!mods[id]) mods[id]=blankMod();
+    return normalizeMod(mods[id]);
+  }
+  /* What the build does on the road. DriveSystem reads top /
+     grip / accel / brake from here every frame; the drift pass
+     (1b) will read the same record for its own tuning. */
   function perfFor(id){
-    var m=mods[id]; if(!m) return {top:1,grip:1};
-    return {top:1+0.10*m.top, grip:1+0.08*m.grip};
+    var m=mods[id]?normalizeMod(mods[id]):blankMod();
+    return {
+      top:1+0.035*m.engine+0.045*m.turbo+0.012*m.weight,
+      grip:1+0.030*m.suspension+0.035*m.tires+0.010*m.camber+0.008*m.weight,
+      accel:1+0.06*m.engine+0.08*m.turbo+0.04*m.weight,
+      brake:1+0.14*m.brakes+0.03*m.tires,
+      power:m.engine+m.turbo, handling:m.suspension+m.tires,
+      braking:m.brakes, lightness:m.weight
+    };
   }
   function save(){
     try{
@@ -7746,76 +7906,424 @@ var LoopSystem=(function(){
     var dr=a.r-b.r, dg=a.g-b.g, db=a.b-b.b;
     return Math.sqrt(dr*dr+dg*dg+db*db);
   }
-  function tintPaint(veh,hex){
-    var base=new THREE.Color(veh._loopBasePaint!==undefined?veh._loopBasePaint:(veh.spec.color||0x707880));
-    var want=new THREE.Color(hex);
-    if(!veh._loopPaintMats) veh._loopPaintMats=[];
-    veh.group.traverse(function(o){
-      if(!o.isMesh) return;
-      var list=Array.isArray(o.material)?o.material:[o.material];
-      list.forEach(function(m){
-        if(!m||!m.color||m.transparent&&m.opacity<0.8) return;
-        if(m.emissiveIntensity!==undefined&&m.emissiveIntensity>1.5) return;
-        var d=colDist(m.color,base);
-        var d2=veh._loopPaintHex!==undefined?colDist(m.color,new THREE.Color(veh._loopPaintHex)):9;
-        if(d<0.35||d2<0.06){
-          if(veh._loopPaintMats.indexOf(m)<0) veh._loopPaintMats.push(m);
-          m.color.copy(want);
-        }
-      });
-    });
-    veh._loopPaintMats.forEach(function(m){ m.color.copy(want); });
-    veh._loopPaintHex=hex;
+  function catalogFind(list,id){
+    for(var i=0;i<list.length;i++) if(list[i].id===id) return list[i];
+    return null;
   }
-  function tintWheels(veh,hex){
-    var base=new THREE.Color(veh.spec.rimColor!==undefined?veh.spec.rimColor:0x9aa0a8);
-    var want=new THREE.Color(hex);
-    if(!veh._loopRimMats) veh._loopRimMats=[];
+  function isLocked(carId){
+    if(carId==='s15') return !unlocked.s15;
+    if(carId==='lambo') return !unlocked.gallardo;
+    return false;
+  }
+  function isModPart(o){
+    while(o){ if(o.userData&&o.userData.modPart) return true; o=o.parent; }
+    return false;
+  }
+  /* Paint / rim material roles. The GLB cars merge their parts
+     by material, so roles are read from material + mesh names
+     with a colour-distance fallback for the procedural bodies.
+     Palette-textured paint (Civic / S15) is recoloured in the
+     shader (applyPaint below); solid paint takes the colour
+     directly. */
+  function collectMats(veh,cacheKey,test){
+    /* recollect every apply: streamed models can swap meshes and
+       materials under a car, and a stale cache would paint a
+       material that is no longer on screen */
+    var out=[];
     veh.group.traverse(function(o){
-      if(!o.isMesh) return;
-      var list=Array.isArray(o.material)?o.material:[o.material];
-      list.forEach(function(m){
-        if(!m||!m.color||m.metalness===undefined) return;
-        if(m.metalness<0.8||m.roughness>0.45) return;
-        var d=colDist(m.color,base);
-        var d2=veh._loopRimHex!==undefined?colDist(m.color,new THREE.Color(veh._loopRimHex)):9;
-        if(d<0.45||d2<0.06){
-          if(veh._loopRimMats.indexOf(m)<0) veh._loopRimMats.push(m);
-          m.color.copy(want);
-        }
+      if(!o.isMesh||isModPart(o)) return;
+      (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){
+        if(m&&m.color&&out.indexOf(m)<0&&test(o,m)) out.push(m);
       });
     });
-    veh._loopRimMats.forEach(function(m){ m.color.copy(want); });
-    veh._loopRimHex=hex;
+    veh[cacheKey]=out;
+    return out;
+  }
+  function paintMats(veh){
+    var base=new THREE.Color(veh._loopBasePaint!==undefined?veh._loopBasePaint:(veh.spec.color||0x707880));
+    if(veh.spec.id==='civic'){
+      /* The Civic body shell shares PaletteMaterial003 with the
+         tires and hubcaps. Clone it onto the body mesh (the big
+         one) so paint recolours the shell only; the original
+         stays on the wheels for rim tinting. */
+      var body=null,bodyVerts=-1,out=[];
+      veh.group.traverse(function(o){
+        if(!o.isMesh||isModPart(o)) return;
+        var ms=Array.isArray(o.material)?o.material:[o.material];
+        ms.forEach(function(m){
+          if(!m) return;
+          if(m.name==='PaletteMaterial003'||m.name==='PaletteMaterial003-body'){
+            var verts=o.geometry&&o.geometry.attributes.position?o.geometry.attributes.position.count:0;
+            if(verts>bodyVerts){ bodyVerts=verts; body=o; }
+          } else if(m.name==='PaletteMaterial001'||m.name==='PaletteMaterial004'){
+            if(out.indexOf(m)<0) out.push(m);
+          }
+        });
+      });
+      if(body){
+        var bm=Array.isArray(body.material)?body.material[0]:body.material;
+        if(bm.name!=='PaletteMaterial003-body'){
+          var clone=bm.clone(); clone.name='PaletteMaterial003-body';
+          if(Array.isArray(body.material)) body.material[0]=clone; else body.material=clone;
+          bm=clone;
+        }
+        out.push(bm);
+      }
+      veh._modPaintMats=out;
+      return out;
+    }
+    return collectMats(veh,'_modPaintMats',function(o,m){
+      var name=m.name||'', mesh=o.name||'';
+      if(m.transparent&&m.opacity<0.8) return false;
+      if(m.emissiveIntensity!==undefined&&m.emissiveIntensity>1.5) return false;
+      if(/^(paint|BODY1|material_17)$/.test(name)) return true;
+      if(/_paint(_|$)/.test(mesh)&&!/paint_sec/.test(mesh)) return true;
+      if(veh.spec.id==='s15'&&name==='PaletteMaterial002') return true;
+      if(veh.spec.id==='lambo'&&name==='PaletteMaterial001') return true;
+      return !m.map&&colDist(m.color,base)<0.35;
+    });
+  }
+  function rimMats(veh){
+    var base=new THREE.Color(veh.spec.rimColor!==undefined?veh.spec.rimColor:0x9aa0a8);
+    return collectMats(veh,'_modRimMats',function(o,m){
+      var name=m.name||'', mesh=o.name||'';
+      if(name==='PaletteMaterial003-body') return false; // Civic body clone, never a rim
+      if(veh.spec.id==='civic'&&name==='PaletteMaterial003') return true; // hubcaps; black tires ignore the tint, body has its own clone
+      if(/paint|palette/i.test(name)) return false; // metallic paint is not a rim
+      if(veh._modPaintMats&&veh._modPaintMats.indexOf(m)>=0) return false;
+      if(/rim|hubcap/i.test(name)||/rim|hubcap/i.test(mesh)) return true;
+      return m.metalness!==undefined&&m.metalness>=0.8&&m.roughness<=0.45&&colDist(m.color,base)<0.45;
+    });
+  }
+  function rememberMat(m){
+    if(!m.userData._modOrig){
+      m.userData._modOrig={color:m.color.clone(),roughness:m.roughness,metalness:m.metalness,
+        clearcoat:m.clearcoat,clearcoatRoughness:m.clearcoatRoughness,envMapIntensity:m.envMapIntensity};
+    }
+    return m.userData._modOrig;
+  }
+  function tintMats(mats,hex,baseHex){
+    var want=hex===null||hex===undefined?null:new THREE.Color(hex);
+    var base=new THREE.Color(baseHex);
+    mats.forEach(function(m){
+      var orig=rememberMat(m);
+      if(!want){ m.color.copy(orig.color); return; }
+      if(m.map){
+        m.color.setRGB(
+          Math.min(10,want.r/Math.max(0.02,base.r)),
+          Math.min(10,want.g/Math.max(0.02,base.g)),
+          Math.min(10,want.b/Math.max(0.02,base.b)));
+      } else m.color.copy(want);
+    });
+  }
+  /* Textured factory paint (the palette atlases on the Civic /
+     S15) cannot be tinted by material colour — red paint times
+     blue tint is black. Instead a small shader patch recolours
+     the sampled texture: saturated factory paint hue-shifts to
+     the chosen colour (black trim and glass in the same atlas
+     are untouched), and white factory paint takes the colour
+     at its own shading luminance. Solid paint materials just
+     take the colour directly. */
+  function hexHsl(hex){
+    var r=((hex>>16)&255)/255, g=((hex>>8)&255)/255, b=(hex&255)/255;
+    var mx=Math.max(r,g,b), mn=Math.min(r,g,b), d=mx-mn, h=0;
+    if(d>0){
+      if(mx===r) h=((g-b)/d)%6; else if(mx===g) h=(b-r)/d+2; else h=(r-g)/d+4;
+      h*=60; if(h<0) h+=360;
+    }
+    return {h:h/360,s:mx===0?0:d/mx,v:mx};
+  }
+  function applyPaint(veh,m){
+    var baseHex=veh._loopBasePaint!==undefined?veh._loopBasePaint:(veh.spec.color||0x707880);
+    var baseHsl=hexHsl(baseHex);
+    paintMats(veh).forEach(function(mat){
+      var orig=rememberMat(mat);
+      if(!mat.map){
+        if(m.paint===null||m.paint===undefined) mat.color.copy(orig.color);
+        else mat.color.setHex(m.paint);
+        return;
+      }
+      if(!mat.userData._modPaintUniforms){
+        mat.userData._modPaintUniforms={
+          uModPaint:{value:new THREE.Color(1,1,1)},
+          uModPaintMode:{value:0},
+          uModPaintHueSat:{value:new THREE.Vector2(0,0)}
+        };
+        mat.onBeforeCompile=function(shader){
+          var uniforms=mat.userData._modPaintUniforms;
+          shader.uniforms.uModPaint=uniforms.uModPaint;
+          shader.uniforms.uModPaintMode=uniforms.uModPaintMode;
+          shader.uniforms.uModPaintHueSat=uniforms.uModPaintHueSat;
+          shader.fragmentShader=
+            'uniform vec3 uModPaint; uniform float uModPaintMode; uniform vec2 uModPaintHueSat;\n'
+            +'vec3 modRgb2Hsv(vec3 c){ vec4 K=vec4(0.0,-1.0/3.0,2.0/3.0,-1.0);'
+            +' vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));'
+            +' vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r));'
+            +' float d=q.x-min(q.w,q.y); float e=1.0e-10;'
+            +' return vec3(abs(q.z+(q.w-q.y)/(6.0*d+e)),d/(q.x+e),q.x); }\n'
+            +'vec3 modHsv2Rgb(vec3 c){ vec4 K=vec4(1.0,2.0/3.0,1.0/3.0,3.0);'
+            +' vec3 p=abs(fract(c.xxx+K.xyz)*6.0-K.www);'
+            +' return c.z*mix(K.xxx,clamp(p-K.xxx,0.0,1.0),c.y); }\n'
+            +shader.fragmentShader.replace('#include <map_fragment>',
+              '#include <map_fragment>\n'
+              +'if(uModPaintMode>0.5){ vec3 modHsv=modRgb2Hsv(diffuseColor.rgb);'
+              +' if(uModPaintMode<1.5){ if(modHsv.y>0.25){ modHsv.x=uModPaintHueSat.x;'
+              +' modHsv.y=mix(modHsv.y,uModPaintHueSat.y,0.65); diffuseColor.rgb=modHsv2Rgb(modHsv); } }'
+              +' else if(modHsv.z>0.16&&modHsv.y<0.42){ diffuseColor.rgb=uModPaint*clamp(modHsv.z*1.25,0.0,1.0); } }');
+        };
+        mat.customProgramCacheKey=function(){ return 'modPaint1'; };
+        mat.needsUpdate=true;
+      }
+      var uniforms=mat.userData._modPaintUniforms;
+      if(m.paint===null||m.paint===undefined){
+        uniforms.uModPaintMode.value=0;
+      } else {
+        var hsl=hexHsl(m.paint);
+        uniforms.uModPaint.value.setHex(m.paint);
+        uniforms.uModPaintHueSat.value.set(hsl.h,hsl.s);
+        uniforms.uModPaintMode.value=baseHsl.s>0.35?1:2;
+      }
+    });
+  }
+  function applyFinish(veh,m){
+    var f=m.finish;
+    paintMats(veh).forEach(function(mat){
+      if(mat.userData._modFinish===f) return;
+      mat.userData._modFinish=f;
+      var orig=rememberMat(mat);
+      if(f==='metallic'){ mat.roughness=0.22; mat.metalness=0.65; if(mat.clearcoat!==undefined) mat.clearcoat=0.5; }
+      else if(f==='matte'){ mat.roughness=0.78; mat.metalness=0.05; if(mat.clearcoat!==undefined) mat.clearcoat=0; }
+      else if(f==='pearl'){ mat.roughness=0.28; mat.metalness=0.35; if(mat.clearcoat!==undefined){ mat.clearcoat=0.85; mat.clearcoatRoughness=0.04; } if(mat.envMapIntensity!==undefined) mat.envMapIntensity=1.35; }
+      else { mat.roughness=orig.roughness; mat.metalness=orig.metalness;
+        if(mat.clearcoat!==undefined){ mat.clearcoat=orig.clearcoat; mat.clearcoatRoughness=orig.clearcoatRoughness; }
+        if(mat.envMapIntensity!==undefined) mat.envMapIntensity=orig.envMapIntensity; }
+      mat.needsUpdate=true;
+    });
+  }
+  /* Bolt-on parts (aero, wheel faces, underglow) live in one
+     mod group per car, rebuilt only when the visual build
+     changes and merged by material so a full kit costs a
+     handful of draw calls, not one per box. */
+  function mergeModMeshes(group){
+    if(!THREE.BufferGeometryUtils||!THREE.BufferGeometryUtils.mergeGeometries) return;
+    var byMat={};
+    group.children.slice().forEach(function(o){
+      if(!o.isMesh||!o.userData.merge) return;
+      var k=o.material.uuid;
+      if(!byMat[k]) byMat[k]={mat:o.material,meshes:[]};
+      byMat[k].meshes.push(o);
+    });
+    Object.keys(byMat).forEach(function(k){
+      var entry=byMat[k];
+      if(entry.meshes.length<2) return;
+      var geos=entry.meshes.map(function(o){
+        o.updateMatrix();
+        var g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();
+        g.applyMatrix4(o.matrix);
+        return g;
+      });
+      var merged=null;
+      try{ merged=THREE.BufferGeometryUtils.mergeGeometries(geos,false); }catch(e){ merged=null; }
+      geos.forEach(function(g){ g.dispose(); });
+      if(!merged) return;
+      entry.meshes.forEach(function(o){ group.remove(o); o.geometry.dispose(); });
+      var mesh=new THREE.Mesh(merged,entry.mat);
+      mesh.castShadow=true; mesh.receiveShadow=true; mesh.userData.modPart=true;
+      group.add(mesh);
+    });
+  }
+  function buildModGroup(veh,m){
+    var sig=JSON.stringify([m.underglow,m.wheelStyle,m.wheels,m.camber,m.aero,m.paint,m.rideHeight]);
+    if(veh._modGroup&&veh._modSig===sig) return false;
+    if(veh._modGroup){
+      veh.group.remove(veh._modGroup);
+      veh._modGroup.traverse(function(o){ if(o.isMesh) o.geometry.dispose(); });
+      (veh._modGroup.userData.ownedMats||[]).forEach(function(mat){ mat.dispose(); });
+    }
+    veh._modSig=sig;
+    var group=new THREE.Group();
+    group.name='modParts'; group.userData.modPart=true; group.userData.ownedMats=[];
+    veh._modGroup=group;
+    veh.group.add(group);
+    var s=veh.spec, W=s.W||1.8, L=s.L||4.5, wb=s.wb||L*0.58, wr=s.wr||0.33, tail=s.tail||0.9;
+    function owned(mat){ group.userData.ownedMats.push(mat); return mat; }
+    var wingMat=owned(new THREE.MeshStandardMaterial({color:m.paint!==null&&m.paint!==undefined?m.paint:(s.color||0x22242a),roughness:0.35,metalness:0.25,envMapIntensity:0.9}));
+    function part(geo,mat,x,y,z,rx,ry,rz){
+      var mesh=new THREE.Mesh(geo,mat);
+      mesh.position.set(x,y,z);
+      if(rx) mesh.rotation.x=rx; if(ry) mesh.rotation.y=ry; if(rz) mesh.rotation.z=rz;
+      mesh.castShadow=true; mesh.receiveShadow=true;
+      mesh.userData.modPart=true; mesh.userData.merge=true;
+      group.add(mesh); return mesh;
+    }
+    function pbox(w,h,d,mat,x,y,z,rx,ry,rz){ return part(new THREE.BoxGeometry(w,h,d),mat,x,y,z,rx,ry,rz); }
+    /* aero parts */
+    if(m.aero.lip) pbox(W-0.16,0.07,0.34,carbonMat,0,0.10,L/2-0.03);
+    if(m.aero.skirts){ pbox(0.06,0.11,wb+0.35,carbonMat, W/2+0.01,0.14,0); pbox(0.06,0.11,wb+0.35,carbonMat,-W/2-0.01,0.14,0); }
+    if(m.aero.wing){
+      pbox(0.05,0.26,0.07,blackTrim, 0.48,tail+0.13,-L/2+0.30);
+      pbox(0.05,0.26,0.07,blackTrim,-0.48,tail+0.13,-L/2+0.30);
+      pbox(W-0.34,0.035,0.30,wingMat,0,tail+0.28,-L/2+0.30,0.08);
+      pbox(0.025,0.13,0.34,carbonMat, W/2-0.18,tail+0.28,-L/2+0.30);
+      pbox(0.025,0.13,0.34,carbonMat,-W/2+0.18,tail+0.28,-L/2+0.30);
+    }
+    if(m.aero.diffuser){
+      pbox(W-0.42,0.13,0.26,carbonMat,0,0.16,-L/2+0.03);
+      [-0.45,-0.15,0.15,0.45].forEach(function(fx){ pbox(0.025,0.11,0.24,darkMetal,fx*(W/2),0.145,-L/2+0.03); });
+    }
+    if(m.aero.canards){
+      pbox(0.02,0.08,0.24,carbonMat, W/2-0.01,0.34,L/2-0.18,0,0.35);
+      pbox(0.02,0.08,0.24,carbonMat,-W/2+0.01,0.34,L/2-0.18,0,-0.35);
+    }
+    /* aftermarket wheel faces: lip ring (+ spokes on the
+       drift/track styles) sitting on each wheel's outer face,
+       tilted by the camber setting */
+    if(m.wheelStyle!=='stock'){
+      var wheelMat=owned(new THREE.MeshStandardMaterial({
+        color:m.wheels!==null&&m.wheels!==undefined?m.wheels:(s.rimColor!==undefined?s.rimColor:0x9aa0a8),
+        roughness:0.28,metalness:0.9,envMapIntensity:1.1}));
+      var accentMat=owned(new THREE.MeshStandardMaterial({color:0xb01a12,roughness:0.35,metalness:0.6}));
+      var tube=m.wheelStyle==='drift'?0.027:(m.wheelStyle==='track'?0.020:0.016);
+      var camberRad=(catalogFind(CAMBERS,m.camber)||CAMBERS[0]).deg*Math.PI/180;
+      [1,-1].forEach(function(side){
+        [wb/2,-wb/2].forEach(function(wz){
+          var wx=side*(W/2+0.012);
+          var ring=part(new THREE.TorusGeometry(wr*0.60,tube,10,28),
+            m.wheelStyle==='track'?accentMat:wheelMat,wx,wr,wz,0,Math.PI/2,0);
+          ring.rotation.order='ZYX'; ring.rotation.z=side*camberRad;
+          var cap=part(new THREE.CylinderGeometry(0.055,0.055,0.03,14),wheelMat,wx+side*0.008,wr,wz,0,0,Math.PI/2);
+          cap.rotation.order='ZYX'; cap.rotation.z=Math.PI/2+side*camberRad;
+          if(m.wheelStyle==='drift'||m.wheelStyle==='track'){
+            for(var i=0;i<5;i++){
+              var spoke=pbox(0.018,wr*1.08,m.wheelStyle==='drift'?0.055:0.04,wheelMat,wx,wr,wz);
+              spoke.rotation.order='ZXY';
+              spoke.rotation.z=side*camberRad;
+              spoke.rotation.x=i*Math.PI/5;
+            }
+          }
+        });
+      });
+    }
+    /* underglow: one additive pool under the car, no new light */
+    var glow=catalogFind(UNDERGLOW,m.underglow);
+    if(glow&&glow.hex!==null){
+      var drop=(catalogFind(RIDE_HEIGHTS,m.rideHeight)||RIDE_HEIGHTS[0]).drop;
+      var glowMat=owned(new THREE.MeshBasicMaterial({map:glowTex,color:glow.hex,transparent:true,
+        opacity:0.42,depthWrite:false,blending:THREE.AdditiveBlending}));
+      var pool=new THREE.Mesh(new THREE.CircleGeometry(1,24),glowMat);
+      pool.rotation.x=-Math.PI/2;
+      pool.scale.set(W*0.66,L*0.54,1);
+      pool.position.set(0,drop+0.025,0);
+      pool.renderOrder=3; pool.userData.modPart=true;
+      group.add(pool);
+    }
+    mergeModMeshes(group);
+    return true;
   }
   function applyMods(veh){
     if(!veh) return;
     var m=modFor(veh.spec.id);
-    if(m.paint!==null&&m.paint!==undefined) tintPaint(veh,m.paint);
-    if(m.wheels!==null&&m.wheels!==undefined) tintWheels(veh,m.wheels);
+    applyPaint(veh,m);
+    applyFinish(veh,m);
+    tintMats(rimMats(veh),m.wheels,veh.spec.id==='civic'?0xffffff:(veh.spec.rimColor!==undefined?veh.spec.rimColor:0x9aa0a8));
+    var drop=(catalogFind(RIDE_HEIGHTS,m.rideHeight)||RIDE_HEIGHTS[0]).drop;
+    veh._modDrop=drop; // idle vibration + driving read this so the drop survives per-frame Y writes
+    veh.group.position.y=-drop;
+    var camberRad=(catalogFind(CAMBERS,m.camber)||CAMBERS[0]).deg*Math.PI/180;
+    if(veh.spinWheels) veh.spinWheels.forEach(function(spin){
+      var steer=spin.parent;
+      if(steer&&steer!==veh.group) steer.rotation.z=(steer.position.x>=0?1:-1)*camberRad;
+    });
+    if(buildModGroup(veh,m)) renderer.shadowMap.needsUpdate=true;
   }
   function applyAllMods(){
     for(var i=0;i<cars.length;i++) applyMods(cars[i]);
     for(var j=0;j<ownedBlanks.length;j++) if(ownedBlanks[j].veh) applyMods(ownedBlanks[j].veh);
   }
-  function buyMod(carId,kind,value){
-    var m=modFor(carId);
-    var price=PRICE[kind];
-    if(kind==='grip'&&m.grip>=3){ toast('Grip is maxed out.',2000); return; }
-    if(kind==='top'&&m.top>=3){ toast('Top speed is maxed out.',2000); return; }
-    if(kind==='stance'&&m.stance){ toast('Already sitting low.',2000); return; }
-    if(kind==='paint'&&m.paint===value){ toast('Already wearing that paint.',2000); return; }
-    if(kind==='wheels'&&m.wheels===value){ toast('Already on those wheels.',2000); return; }
-    if(!GTASystem.spend(price)){ toast('Not enough cash.',2200); return; }
-    if(kind==='paint') m.paint=value;
-    else if(kind==='wheels') m.wheels=value;
-    else if(kind==='stance') m.stance=true;
-    else if(kind==='grip') m.grip++;
-    else if(kind==='top') m.top++;
+  function afterBuy(carId,label,price){
     var veh=carVeh(carId);
     if(veh) applyMods(veh);
     save(); renderPanel();
-    toast(kind==='grip'?'Grip up.':kind==='top'?'Top speed up.':kind==='stance'?'Sitting low now.':'Looking sharp. -$'+price,2200);
+    toast(label+(price?' fitted. -$'+price:' fitted.'),2200);
+  }
+  function equipSlot(carId,slot,value,price,ownedKey,label){
+    if(isLocked(carId)){ toast('Unlock this car first.',2200); return false; }
+    var m=modFor(carId);
+    if(m[slot]===value){ toast(label+' already fitted.',2000); return false; }
+    var paid=0;
+    if(m[ownedKey].indexOf(value)<0&&price>0){
+      if(!GTASystem.spend(price)){ toast('Not enough cash — '+label+' is $'+price+'.',2200); return false; }
+      paid=price;
+    }
+    own(m[ownedKey],value);
+    m[slot]=value;
+    afterBuy(carId,label,paid);
+    return true;
+  }
+  function toggleAero(carId,partId){
+    if(isLocked(carId)){ toast('Unlock this car first.',2200); return false; }
+    var part=catalogFind(AERO_PARTS,partId);
+    if(!part) return false;
+    var m=modFor(carId);
+    if(m.aero[partId]){
+      m.aero[partId]=false;
+      var veh=carVeh(carId); if(veh) applyMods(veh);
+      save(); renderPanel();
+      toast(part.name+' removed — it stays in your parts bin.',2200);
+      return true;
+    }
+    var paid=0;
+    if(m.aeroOwned.indexOf(partId)<0){
+      if(!GTASystem.spend(part.price)){ toast('Not enough cash — '+part.name+' is $'+part.price+'.',2200); return false; }
+      paid=part.price; own(m.aeroOwned,partId);
+    }
+    m.aero[partId]=true;
+    afterBuy(carId,part.name,paid);
+    return true;
+  }
+  function buyTuning(carId,partId){
+    if(isLocked(carId)){ toast('Unlock this car first.',2200); return false; }
+    var part=catalogFind(TUNING,partId);
+    if(!part) return false;
+    var m=modFor(carId), level=m[partId];
+    if(level>=3){ toast(part.name+' is maxed out.',2000); return false; }
+    var stage=part.stages[level];
+    if(rep<stage.rep){ toast(stage.name+' needs '+stage.rep+' rep.',2400); return false; }
+    if(!GTASystem.spend(stage.price)){ toast('Not enough cash — '+stage.name+' is $'+stage.price+'.',2200); return false; }
+    m[partId]=level+1;
+    afterBuy(carId,stage.name,stage.price);
+    return true;
+  }
+  /* buyMod keeps the old shop API working and routes every new
+     slot through the same buy/equip path as the panel buttons */
+  function buyMod(carId,kind,value){
+    var m=modFor(carId), item;
+    if(kind==='paint'){
+      if(value==='stock') return equipSlot(carId,'paint',null,0,'paintOwned','Factory paint');
+      item=null;
+      PAINTS.forEach(function(p){ if(p.hex===value) item=p; });
+      return equipSlot(carId,'paint',value,PRICE.paint,'paintOwned',item?item.name+' paint':'Paint');
+    }
+    if(kind==='wheels'){
+      if(value==='stock') return equipSlot(carId,'wheels',null,0,'wheelOwned','Factory wheels');
+      item=null;
+      RIMS.forEach(function(r){ if(r.hex===value) item=r; });
+      return equipSlot(carId,'wheels',value,PRICE.wheels,'wheelOwned',item?item.name+' wheels':'Wheels');
+    }
+    if(kind==='finish'){ item=catalogFind(FINISHES,value); return item?equipSlot(carId,'finish',value,item.price,'finishOwned',item.name+' finish'):false; }
+    if(kind==='underglow'){ item=catalogFind(UNDERGLOW,value); return item?equipSlot(carId,'underglow',value,item.price,'underglowOwned',item.name+' underglow'):false; }
+    if(kind==='wheelStyle'){ item=catalogFind(WHEEL_STYLES,value); return item?equipSlot(carId,'wheelStyle',value,item.price,'wheelStyleOwned',item.name+' wheels'):false; }
+    if(kind==='rideHeight'||kind==='stance'){
+      var ride=kind==='stance'?2:value;
+      item=catalogFind(RIDE_HEIGHTS,ride);
+      return item?equipSlot(carId,'rideHeight',ride,item.price,'rideOwned',item.name+' ride height'):false;
+    }
+    if(kind==='camber'){ item=catalogFind(CAMBERS,value); return item?equipSlot(carId,'camber',value,item.price,'camberOwned',item.name+' camber'):false; }
+    if(kind==='aero') return toggleAero(carId,value);
+    if(kind==='tuning') return buyTuning(carId,value);
+    if(kind==='grip') return buyTuning(carId,'suspension');
+    if(kind==='top') return buyTuning(carId,'engine');
+    return false;
   }
   function buyUnlock(id){
     var u=UNLOCKS[id]; if(!u||unlocked[id]) return;
@@ -7832,7 +8340,9 @@ var LoopSystem=(function(){
     var n=ownedBlanks.length+1;
     /* a bought car gets its own id so its mods never leak onto
        traffic cars (or a stolen one) sharing the body type */
-    p.spec={id:'blank'+n,name:p.spec.name,short:p.spec.short,W:p.spec.W,L:p.spec.L,idleHz:p.spec.idleHz,crankHz:p.spec.crankHz};
+    p.spec={id:'blank'+n,name:p.spec.name,short:p.spec.short,W:p.spec.W,L:p.spec.L,idleHz:p.spec.idleHz,crankHz:p.spec.crankHz,
+      color:color,rimColor:0x9aa0a8,wb:kind==='suv'?3.0:2.96,wr:kind==='suv'?0.37:0.33,
+      tail:(kind==='van'||kind==='suv')?1.05:0.9};
     p._loopId=p.spec.id;
     p._loopBasePaint=color;
     ownedBlanks.push({kind:kind,color:color,x:x,z:z,heading:heading,veh:p});
@@ -7874,51 +8384,152 @@ var LoopSystem=(function(){
     if(active) h+='<div class="lpRow"><div class="lpInfo"><div class="lpDesc">A job is already running — finish it or get busted first.</div></div></div>';
     return h;
   }
-  function carShopHTML(carId,label,locked){
-    var m=modFor(carId);
-    var h='<div class="lpRow"><div class="lpInfo"><div class="lpName">'+esc(label)+'</div><div class="lpDesc">'
-      +'Grip '+(m.grip)+'/3 · Top speed '+(m.top)+'/3'+(m.stance?' · Sitting low':'')+'</div></div></div>';
-    if(locked){
-      h+='<div class="lpRow"><div class="lpInfo"><div class="lpDesc">'+esc(locked)+'</div></div></div>';
-      return h;
+  /* ---- modification shop UI: pick a car, pick a category,
+     buy once and equip anytime. One car on screen at a time,
+     so the panel stays short on a phone. ---- */
+  function shopCars(){
+    var list=[
+      {id:'civic',label:'Civic',locked:false},
+      {id:'s15',label:'S15',locked:!unlocked.s15},
+      {id:'lambo',label:'Gallardo',locked:!unlocked.gallardo}
+    ];
+    ownedBlanks.forEach(function(b){
+      if(b.veh) list.push({id:b.veh.spec.id,label:b.veh.spec.short,locked:false});
+    });
+    return list;
+  }
+  function optionBtn(carId,kind,value,name,price,selected,owned,swatch){
+    var sub=selected?'FITTED':(owned?'OWNED · EQUIP':(price>0?'$'+price:'FREE'));
+    return '<button type="button" data-act="mod" data-car="'+carId+'" data-kind="'+kind+'" data-val="'+value+'"'
+      +(selected?' class="sel"':'')+'>'
+      +(swatch?'<span class="sw" style="background:'+swatch+'"></span>':'')
+      +esc(name)+'<small>'+sub+'</small></button>';
+  }
+  function sectionHTML(title,desc){
+    return '<div class="lpSection">'+esc(title)+(desc?'<small>'+esc(desc)+'</small>':'')+'</div>';
+  }
+  function statHTML(label,value,max){
+    var pct=Math.round(100*Math.min(1,value/max));
+    return '<div class="modStat">'+label+'<b>'+value+'/'+max+'</b><div class="modBar"><i style="width:'+pct+'%"></i></div></div>';
+  }
+  function renderModCat(car,m){
+    var h='', carId=car.id;
+    if(shopCat==='style'){
+      h+=sectionHTML('Paint — $'+PRICE.paint,'Buy a colour once, respray free forever.');
+      h+='<div class="optGrid">';
+      h+=optionBtn(carId,'paint','stock','Factory',0,m.paint===null,true,'linear-gradient(90deg,#8a1f1f,#f0f1f3)');
+      PAINTS.forEach(function(p){
+        h+=optionBtn(carId,'paint',p.hex,p.name,PRICE.paint,m.paint===p.hex,m.paintOwned.indexOf(p.hex)>=0,p.css);
+      });
+      h+='</div>';
+      h+=sectionHTML('Finish','Gloss, metallic flake, matte wrap or pearl clearcoat.');
+      h+='<div class="optGrid">';
+      FINISHES.forEach(function(f){
+        h+=optionBtn(carId,'finish',f.id,f.name,f.price,m.finish===f.id,m.finishOwned.indexOf(f.id)>=0,null);
+      });
+      h+='</div>';
+      h+=sectionHTML('Underglow','Neon pool under the car at night.');
+      h+='<div class="optGrid">';
+      UNDERGLOW.forEach(function(u){
+        h+=optionBtn(carId,'underglow',u.id,u.name,u.price,m.underglow===u.id,m.underglowOwned.indexOf(u.id)>=0,u.css);
+      });
+      h+='</div>';
+    } else if(shopCat==='wheels'){
+      h+=sectionHTML('Wheel Style','Aftermarket faces over the factory wheels.');
+      h+='<div class="optGrid">';
+      WHEEL_STYLES.forEach(function(w){
+        h+=optionBtn(carId,'wheelStyle',w.id,w.name,w.price,m.wheelStyle===w.id,m.wheelStyleOwned.indexOf(w.id)>=0,null);
+      });
+      h+='</div>';
+      h+=sectionHTML('Wheel Colour — $'+PRICE.wheels,'Rim colour, bought once per car.');
+      h+='<div class="optGrid">';
+      h+=optionBtn(carId,'wheels','stock','Factory',0,m.wheels===null,true,'linear-gradient(90deg,#3a3f45,#d8dde2)');
+      RIMS.forEach(function(r){
+        h+=optionBtn(carId,'wheels',r.hex,r.name,PRICE.wheels,m.wheels===r.hex,m.wheelOwned.indexOf(r.hex)>=0,r.css);
+      });
+      h+='</div>';
+    } else if(shopCat==='stance'){
+      h+=sectionHTML('Ride Height','Springs or coilovers — how low it sits.');
+      h+='<div class="optGrid">';
+      RIDE_HEIGHTS.forEach(function(r){
+        h+=optionBtn(carId,'rideHeight',r.id,r.name,r.price,m.rideHeight===r.id,m.rideOwned.indexOf(r.id)>=0,null);
+      });
+      h+='</div>';
+      h+=sectionHTML('Camber','Wheel tilt. More angle, more drift alignment.');
+      h+='<div class="optGrid">';
+      CAMBERS.forEach(function(c){
+        h+=optionBtn(carId,'camber',c.id,c.name,c.price,m.camber===c.id,m.camberOwned.indexOf(c.id)>=0,null);
+      });
+      h+='</div>';
+    } else if(shopCat==='aero'){
+      h+=sectionHTML('Body Parts','Bolt-on aero. Tap a fitted part to take it off — it stays in your parts bin.');
+      h+='<div class="optGrid">';
+      AERO_PARTS.forEach(function(p){
+        h+=optionBtn(carId,'aero',p.id,p.name,p.price,!!m.aero[p.id],m.aeroOwned.indexOf(p.id)>=0,null);
+      });
+      h+='</div>';
+    } else if(shopCat==='tuning'){
+      h+=sectionHTML('Performance','Three stages per part, bought in order. Higher stages need rep.');
+      TUNING.forEach(function(t){
+        var level=m[t.id], pips='';
+        for(var i=0;i<3;i++) pips+=i<level?'●':'○';
+        if(level>=3){
+          h+=rowHTML(t.name+' — MAX',t.desc,'<span class="lvlPips">'+pips+'</span>',
+            '<button type="button" disabled>MAX</button>');
+        } else {
+          var stage=t.stages[level];
+          h+=rowHTML(t.name+' · Stage '+(level+1),stage.name+' — '+t.desc+(stage.rep>0?' Needs '+stage.rep+' rep.':''),
+            '<span class="lvlPips">'+pips+'</span>',
+            '<button type="button" data-act="mod" data-car="'+carId+'" data-kind="tuning" data-val="'+t.id+'">BUY $'+stage.price+'</button>');
+        }
+      });
+    } else { /* garage: unlocks + buy another car */
+      h+=sectionHTML('Unlock Cars','Opens a bay car for building. You can already drive them — this is for mods.');
+      if(!unlocked.s15) h+=rowHTML('Unlock the S15','Needs 10 rep.','$600',
+        '<button type="button" data-act="unlock" data-id="s15">UNLOCK</button>');
+      if(!unlocked.gallardo) h+=rowHTML('Unlock the Gallardo','Needs 40 rep.','$2,500',
+        '<button type="button" data-act="unlock" data-id="gallardo">UNLOCK</button>');
+      if(unlocked.s15&&unlocked.gallardo)
+        h+='<div class="lpRow"><div class="lpInfo"><div class="lpDesc">Every bay car is open for building.</div></div></div>';
+      h+=sectionHTML('Buy a Car','Plain, unbranded — parked by the garage, yours to drive and build.');
+      BLANK_SHOP.forEach(function(b){
+        h+=rowHTML(b.name,'Blank '+b.kind+', ready to build.','$'+b.price,
+          '<button type="button" data-act="buyblank" data-id="'+b.kind+'">BUY</button>');
+      });
     }
-    h+='<div class="lpRow lpChoices"><div class="lpInfo"><div class="lpName">Paint — $'+PRICE.paint+'</div><div class="lpDesc">A fresh coat, any of these.</div></div>';
-    PAINTS.forEach(function(p){
-      h+='<button type="button" data-act="mod" data-car="'+carId+'" data-kind="paint" data-val="'+p.hex+'"'
-        +(m.paint===p.hex?' disabled':'')+' style="background:'+p.css+';color:#fff;min-width:0;padding:8px 10px;">'+p.name+'</button>';
-    });
-    h+='</div>';
-    h+='<div class="lpRow lpChoices"><div class="lpInfo"><div class="lpName">Wheels — $'+PRICE.wheels+'</div><div class="lpDesc">Rim colour.</div></div>';
-    RIMS.forEach(function(r){
-      h+='<button type="button" data-act="mod" data-car="'+carId+'" data-kind="wheels" data-val="'+r.hex+'"'
-        +(m.wheels===r.hex?' disabled':'')+' style="background:'+r.css+';color:'+(r.id==='chrome'?'#141414':'#fff')+';min-width:0;padding:8px 10px;">'+r.name+'</button>';
-    });
-    h+='</div>';
-    h+=rowHTML('Stance — $'+PRICE.stance,'Lowered look, sits on the wheels.',m.stance?'FITTED':'$'+PRICE.stance,
-      m.stance?'<button type="button" disabled>FITTED</button>':'<button type="button" data-act="mod" data-car="'+carId+'" data-kind="stance">FIT</button>');
-    h+=rowHTML('Grip — $'+PRICE.grip+' / level','Better cornering, level '+(m.grip+1)+' of 3.',m.grip>=3?'MAX':'$'+PRICE.grip,
-      m.grip>=3?'<button type="button" disabled>MAX</button>':'<button type="button" data-act="mod" data-car="'+carId+'" data-kind="grip">BUY</button>');
-    h+=rowHTML('Top speed — $'+PRICE.top+' / level','Higher top end, level '+(m.top+1)+' of 3.',m.top>=3?'MAX':'$'+PRICE.top,
-      m.top>=3?'<button type="button" disabled>MAX</button>':'<button type="button" data-act="mod" data-car="'+carId+'" data-kind="top">BUY</button>');
     return h;
   }
   function renderShop(){
-    var h='';
-    if(!unlocked.s15) h+=rowHTML('Unlock the S15','Opens the S15 for building. Needs 10 rep.','$600',
-      '<button type="button" data-act="unlock" data-id="s15">UNLOCK</button>');
-    if(!unlocked.gallardo) h+=rowHTML('Unlock the Gallardo','Opens the Gallardo for building. Needs 40 rep.','$2,500',
-      '<button type="button" data-act="unlock" data-id="gallardo">UNLOCK</button>');
-    h+=carShopHTML('civic','Civic — yours from the start',null);
-    h+=carShopHTML('s15','S15',unlocked.s15?null:'Unlock the S15 first — $600 · 10 rep.');
-    h+=carShopHTML('lambo','Gallardo',unlocked.gallardo?null:'Unlock the Gallardo first — $2,500 · 40 rep.'); // Slice 3: the car's spec id is 'lambo' — 'gallardo' is only the unlock flag
-    ownedBlanks.forEach(function(b){
-      if(b.veh) h+=carShopHTML(b.veh.spec.id,b.veh.spec.name+' (yours)',null);
+    var list=shopCars(), car=null, i;
+    for(i=0;i<list.length;i++) if(list[i].id===shopCarId) car=list[i];
+    if(!car){ car=list[0]; shopCarId=car.id; }
+    var m=modFor(car.id), h='';
+    h+='<div class="modCars">';
+    list.forEach(function(c){
+      h+='<button type="button" data-act="shopcar" data-id="'+c.id+'" class="'
+        +(c.id===shopCarId?'sel':'')+(c.locked?' locked':'')+'">'+esc(c.label)+(c.locked?' · LOCKED':'')+'</button>';
     });
-    h+='<div class="lpRow"><div class="lpInfo"><div class="lpName">Buy a blank car</div><div class="lpDesc">Plain, unbranded — parked by the garage, yours to drive and build.</div></div></div>';
-    BLANK_SHOP.forEach(function(b){
-      h+=rowHTML(b.name,'Blank '+b.kind+', ready to build.','$'+b.price,
-        '<button type="button" data-act="buyblank" data-id="'+b.kind+'">BUY</button>');
+    h+='</div>';
+    h+='<div class="modStats">'
+      +statHTML('POWER',m.engine+m.turbo,6)
+      +statHTML('HANDLING',m.suspension+m.tires+m.camber,9)
+      +statHTML('BRAKING',m.brakes,3)
+      +statHTML('TOP SPEED',m.engine+m.turbo+m.weight,9)
+      +'</div>';
+    var cats=[['style','STYLE'],['wheels','WHEELS'],['stance','STANCE'],['aero','AERO'],['tuning','TUNING'],['garage','GARAGE']];
+    h+='<div class="modCats">';
+    cats.forEach(function(c){
+      h+='<button type="button" data-act="shopcat" data-id="'+c[0]+'"'+(shopCat===c[0]?' class="sel"':'')+'>'+c[1]+'</button>';
     });
+    h+='</div>';
+    if(car.locked&&shopCat!=='garage'){
+      var u=car.id==='s15'?UNLOCKS.s15:UNLOCKS.gallardo;
+      h+=rowHTML('Unlock the '+u.name,'Opens the '+u.name+' for building. Needs '+u.rep+' rep.','$'+u.price.toLocaleString('en-US'),
+        '<button type="button" data-act="unlock" data-id="'+(car.id==='s15'?'s15':'gallardo')+'">UNLOCK</button>');
+      h+='<div class="lpRow"><div class="lpInfo"><div class="lpDesc">Or pick the Civic above — it is yours to build from the start.</div></div></div>';
+      return h;
+    }
+    h+=renderModCat(car,m);
     return h;
   }
   function renderPanel(){
@@ -7928,8 +8539,8 @@ var LoopSystem=(function(){
       tabJobs.classList.add('sel'); tabShop.classList.remove('sel');
       bodyEl.innerHTML=renderJobs();
     } else {
-      titleEl.innerHTML='GARAGE <span>SHOP</span>';
-      subEl.textContent='Visual mods and performance mods per car. Cash: $'+GTASystem.money()+' · Rep: '+rep+'.';
+      titleEl.innerHTML='MODIFICATION <span>SHOP</span>';
+      subEl.textContent='Pick a car, build it your way — parts are bought once per car and equip free after that. Cash: $'+GTASystem.money()+' · Rep: '+rep+'.';
       tabShop.classList.add('sel'); tabJobs.classList.remove('sel');
       bodyEl.innerHTML=renderShop();
     }
@@ -7974,9 +8585,12 @@ var LoopSystem=(function(){
     else if(act==='photo') startPhoto(id);
     else if(act==='unlock') buyUnlock(id);
     else if(act==='buyblank') buyBlank(id);
+    else if(act==='shopcar'){ shopCarId=id; renderPanel(); }
+    else if(act==='shopcat'){ shopCat=id; renderPanel(); panelEl.scrollTop=0; }
     else if(act==='mod'){
-      var v=b.getAttribute('data-val');
-      buyMod(b.getAttribute('data-car'),b.getAttribute('data-kind'),v===null?null:parseInt(v,10));
+      var kind=b.getAttribute('data-kind'), v=b.getAttribute('data-val');
+      if((kind==='paint'||kind==='wheels'||kind==='rideHeight'||kind==='camber')&&v!=='stock') v=parseInt(v,10);
+      buyMod(b.getAttribute('data-car'),kind,v);
     }
   });
 
@@ -7989,11 +8603,11 @@ var LoopSystem=(function(){
       beacon.scale.set(s,1,s);
       if(beaconMat) beaconMat.opacity=0.65+0.25*Math.sin((t||0)*3);
     }
-    /* stance: DriveSystem resets the car's height every frame
-       while driving, so a lowered car is re-lowered here. */
+    /* ride height: DriveSystem resets the car's height every
+       frame while driving, so the drop is re-applied here. */
     if(DriveSystem.driving&&DriveSystem.veh){
-      var vm=mods[DriveSystem.veh.spec.id];
-      if(vm&&vm.stance) DriveSystem.veh.group.position.y=-0.05;
+      var vm=modFor(DriveSystem.veh.spec.id);
+      DriveSystem.veh.group.position.y=-(catalogFind(RIDE_HEIGHTS,vm.rideHeight)||RIDE_HEIGHTS[0]).drop;
     }
     /* GLB bodies land after the save loads — re-scan every few
        seconds so a bought paint or rim colour still finds the
@@ -8076,8 +8690,30 @@ var LoopSystem=(function(){
     startDelivery:startDelivery, startRace:startRace, startPhoto:startPhoto,
     buyMod:buyMod, buyUnlock:buyUnlock, buyBlank:buyBlank, save:save,
     hasSave:hasSave, saveSummary:saveSummary,
+    modFor:modFor, applyAllMods:applyAllMods,
+    debugCar:function(id){
+      var veh=carVeh(id); if(!veh) return null;
+      var meshes=[];
+      veh.group.traverse(function(o){
+        if(o.isMesh) meshes.push({mesh:o.name,visible:o.visible,
+          mats:(Array.isArray(o.material)?o.material:[o.material]).map(function(m){ return m?m.name+'/'+m.type:''; })});
+      });
+      return {y:veh.group.position.y,meshes:meshes,
+        modParts:veh._modGroup?veh._modGroup.children.length:0,
+        paintMats:paintMats(veh).map(function(m){ return {name:m.name,type:m.type,map:!!m.map,
+          vertexColors:!!m.vertexColors,transparent:!!m.transparent,opacity:m.opacity,
+          transmission:m.transmission||0,metalness:m.metalness,roughness:m.roughness,
+          emissive:m.emissive?m.emissive.getHexString():null,
+          color:m.color.getHexString(),
+          mode:m.userData._modPaintUniforms?m.userData._modPaintUniforms.uModPaintMode.value:null,
+          paint:m.userData._modPaintUniforms?m.userData._modPaintUniforms.uModPaint.value.getHexString():null}; }),
+        rimMats:rimMats(veh).map(function(m){ return m.name; })};
+    },
+    catalog:{paints:PAINTS,finishes:FINISHES,underglow:UNDERGLOW,rims:RIMS,wheelStyles:WHEEL_STYLES,
+      rideHeights:RIDE_HEIGHTS,cambers:CAMBERS,aero:AERO_PARTS,tuning:TUNING},
     state:function(){ return {rep:rep,money:GTASystem.money(),active:active?{type:active.type}:null,
       unlocked:{s15:unlocked.s15,gallardo:unlocked.gallardo},mods:mods,
+      shopCarId:shopCarId,shopCat:shopCat,
       ownedBlanks:ownedBlanks.length,jobsDone:jobsDone,racesWon:racesWon}; }
   };
 })();
@@ -8806,7 +9442,7 @@ function step(dt,t){
   if(anyAnim) renderer.shadowMap.needsUpdate=true;
   // engine vibration
   cars.forEach(function(car,idx){
-    car.group.position.y=(car.engineOn&&!reduceMotion)?Math.sin(t*46+idx*2)*0.0035:0;
+    car.group.position.y=-(car._modDrop||0)+((car.engineOn&&!reduceMotion)?Math.sin(t*46+idx*2)*0.0035:0);
   });
   // atmosphere: a whisper of neon flicker (particles removed in v16)
   neonLight.intensity=26+Math.sin(t*29)*0.8+Math.sin(t*7.7)*1.1;
