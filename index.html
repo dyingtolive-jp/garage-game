@@ -269,6 +269,13 @@
   #driftHud.bank #driftPts{color:#7dd87d;}
   #driftHud.lost{border-color:var(--red);}
   #driftHud.lost #driftPts{color:var(--red);}
+  /* pass 1c: drift-course chip — under the drift chain readout */
+  #courseHud{position:absolute;left:50%;top:calc(168px + env(safe-area-inset-top));transform:translateX(-50%);
+    background:var(--plate);border:1px solid #2fe07a;border-radius:8px;padding:5px 14px;
+    font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:16px;font-weight:700;
+    letter-spacing:.14em;color:var(--ink);opacity:0;transition:opacity .22s;pointer-events:none;
+    white-space:nowrap;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
+  #courseHud.show{opacity:1;}
   /* speedometer — bottom centre while driving; on touch it rides
      above the pedals so the thumbs never cover it */
   #speedo{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);
@@ -430,11 +437,12 @@
     <div class="note" id="plateNote"></div>
     <div class="states" id="plateStates"></div>
   </div>
-  <div id="foundChip"><span class="objLabel">OBJECTIVE · FIND ALL 10</span><span class="objCount">FOUND <b id="foundNum">0/10</b></span></div>
+  <div id="foundChip"><span class="objLabel">OBJECTIVE · FIND ALL 14</span><span class="objCount">FOUND <b id="foundNum">0/14</b></span></div>
   <button id="muteBtn" aria-label="Mute sound">SOUND ON</button>
   <div id="prompt"><span class="key">E</span><span class="txt" id="promptTxt">Interact</span></div>
   <div id="toast"></div>
   <div id="driftHud"><div class="dTop"><span class="dLabel">DRIFT</span><span id="driftAngle">0&deg;</span><span id="driftMult">x1</span></div><div id="driftPts">0</div><div id="driftBarWrap"><div id="driftBar"></div></div></div>
+  <div id="courseHud"></div>
   <div id="speedo"><span id="speedoNum">0</span><small><span id="speedoGear">N</span> &middot; KM/H <span id="speedoHb">&middot; HANDBRAKE</span></small></div>
   <div id="gtaHud"><div id="gtaStars"><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span></div><div id="gtaMoney">$200</div></div>
   <canvas id="minimap" width="296" height="296"></canvas>
@@ -883,13 +891,15 @@ function startEngineAudio(car){
      Each car gets its own stack recipe (idleHz/crankHz from its spec,
      plus a character profile by id): the Civic is a buzzy high-strung
      four, the S15 a deeper turbo four with a faint whistle on the rev,
-     the Gallardo a higher, harder V10. While an engine runs it blips
+     the Gallardo a higher, harder V10, the R34 a deep twin-turbo six, the RX-7 a buzzy high rotary. While an engine runs it blips
      the throttle every few seconds — a real rev, not a looped wobble:
      pitch, filter cutoff, exhaust noise and (S15) turbo whistle all
      sweep together, then settle back to the lopey idle. */
   var prof={ civic:{sub:.85,oct:.22,tri:.05,noise:.10,lope:.045,rev:2.5,revEvery:[4.5,7],whistle:0},
              s15:{sub:1.0,oct:.16,tri:.03,noise:.15,lope:.055,rev:2.7,revEvery:[5,8],whistle:.02},
-             lambo:{sub:.7,oct:.3,tri:.12,noise:.12,lope:.035,rev:3.2,revEvery:[3.5,6],whistle:0} }[car.id]||
+             lambo:{sub:.7,oct:.3,tri:.12,noise:.12,lope:.035,rev:3.2,revEvery:[3.5,6],whistle:0},
+             r34:{sub:1.0,oct:.2,tri:.04,noise:.14,lope:.04,rev:2.8,revEvery:[4,6.5],whistle:.015},
+             rx7:{sub:.55,oct:.34,tri:.1,noise:.13,lope:.03,rev:3.4,revEvery:[3.5,6],whistle:.01} }[car.id]||
            {sub:.85,oct:.2,tri:.05,noise:.12,lope:.045,rev:2.6,revEvery:[4.5,7],whistle:0};
   var master=ac.createGain(); master.gain.value=0;
   var shaper=ac.createWaveShaper(); var sc=new Float32Array(256);
@@ -1598,9 +1608,12 @@ flakeTex.wrapS=flakeTex.wrapT=THREE.RepeatWrapping; flakeTex.repeat.set(4,2);
 function paintMat(color){
   // software renderers get a plain standard material: clearcoat + flake
   // in software is seconds-per-frame territory and stalls everything
-  if(softwareGL) return new THREE.MeshStandardMaterial({color:color,metalness:0.35,roughness:0.38,envMapIntensity:0.9});
-  return new THREE.MeshPhysicalMaterial({color:color,metalness:0.24,roughness:0.34,
-  roughnessMap:flakeTex,clearcoat:0.55,clearcoatRoughness:0.05,envMapIntensity:1.25,specularIntensity:0.8}); }
+  var m=softwareGL
+    ? new THREE.MeshStandardMaterial({color:color,metalness:0.35,roughness:0.38,envMapIntensity:0.9})
+    : new THREE.MeshPhysicalMaterial({color:color,metalness:0.24,roughness:0.34,
+        roughnessMap:flakeTex,clearcoat:0.55,clearcoatRoughness:0.05,envMapIntensity:1.25,specularIntensity:0.8});
+  m.name='paint'; // the modification shop keys resprays on this role
+  return m; }
 var glassMat=softwareGL
   ? new THREE.MeshStandardMaterial({color:0x1d262e,metalness:0.1,roughness:0.12,transparent:true,opacity:0.55,envMapIntensity:1.0,side:THREE.DoubleSide})
   : new THREE.MeshPhysicalMaterial({color:0x1d262e,metalness:0,roughness:0.015,
@@ -1761,29 +1774,33 @@ wall(GAR.W,0,-GAR.D/2,0);            // back
 wall(GAR.D,-GAR.W/2,0, Math.PI/2);   // left
 wall(GAR.D, GAR.W/2,0,-Math.PI/2);   // right
 /* v38: the front wall is built from SEGMENTS, not one plane —
-   the three bay doors (x -5, 0, 5) are real openings a car can
-   drive through, with a header strip above each. The two end
-   doors (x -10, 10) stay shut forever, so the wall runs solid
-   behind them. Wall colliders (below) are what actually hold
-   the building together now that the player can walk and drive
-   out of it: interior containment comes from these boxes, and
-   the town-side clamps in collide() only fence the town edge. */
-wall(5.85,-10.075, GAR.D/2,Math.PI);
+   every bay door (x -10, -5, 0, 5, 10) is a real opening a car
+   can drive through, with a header strip above each and only
+   the narrow piers between doors left solid. Wall colliders
+   (below) are what actually hold the building together now
+   that the player can walk and drive out of it: interior
+   containment comes from these boxes, and the town-side
+   clamps in collide() only fence the town edge. */
+wall(0.85,-12.575, GAR.D/2,Math.PI);
+wall(0.7,-7.5, GAR.D/2,Math.PI);
 wall(0.7,-2.5, GAR.D/2,Math.PI);
 wall(0.7, 2.5, GAR.D/2,Math.PI);
-wall(5.85, 10.075, GAR.D/2,Math.PI);
-[-5,0,5].forEach(function(hx){
+wall(0.7, 7.5, GAR.D/2,Math.PI);
+wall(0.85, 12.575, GAR.D/2,Math.PI);
+[-10,-5,0,5,10].forEach(function(hx){
   var hd=new THREE.Mesh(new THREE.PlaneGeometry(4.3,1.3),wallMat);
   hd.position.set(hx,4.55,GAR.D/2); hd.rotation.y=Math.PI; scene.add(hd);
 });
 addCollider(0,-GAR.D/2,13.2,0.25);            // back wall
 addCollider(-GAR.W/2,0,0.25,10.2);            // left wall
 addCollider( GAR.W/2,0,0.25,10.2);            // right wall
-addCollider(-10.075,GAR.D/2,2.925,0.25);      // front wall segments
+addCollider(-12.575,GAR.D/2,0.425,0.25);      // front wall piers between the five doors
+addCollider(-7.5,GAR.D/2,0.35,0.25);
 addCollider(-2.5,GAR.D/2,0.35,0.25);
 addCollider( 2.5,GAR.D/2,0.35,0.25);
-addCollider( 10.075,GAR.D/2,2.925,0.25);
-var bayDoors=[]; // the three working roll-up doors, filled in by the door builder below
+addCollider( 7.5,GAR.D/2,0.35,0.25);
+addCollider( 12.575,GAR.D/2,0.425,0.25);
+var bayDoors=[]; // the five working roll-up doors, filled in by the door builder below
 var ceil=new THREE.Mesh(new THREE.PlaneGeometry(GAR.W,GAR.D),
   new THREE.MeshStandardMaterial({color:0x141518,roughness:1}));
 ceil.rotation.x=Math.PI/2; ceil.position.y=GAR.H; scene.add(ceil);
@@ -1806,10 +1823,9 @@ for(var bx=-12;bx<=12;bx+=4){
    clouds over the whole room. */
 // sectional garage doors on front wall — each door is a group
 // anchored at its TOP edge (y 3.9), so scaling the group rolls
-// the panel up into the header like a real roll-up door. The
-// three bay doors register in bayDoors with a collider that
-// DriveSystem swaps in and out as they open and close; the two
-// end doors never move.
+// the panel up into the header like a real roll-up door. All
+// five bay doors register in bayDoors with a collider that
+// DriveSystem swaps in and out as they open and close.
 for(var di=0;di<5;di++){
   var dx=-10+di*5;
   var dg=new THREE.Group(); dg.position.set(dx,3.9,GAR.D/2-0.07); scene.add(dg);
@@ -1825,11 +1841,9 @@ for(var di=0;di<5;di++){
       new THREE.MeshStandardMaterial({color:0x39434e,roughness:0.15,metalness:0.6}));
     win.position.set(-1.5+wn*1.0,3.25-3.9,-0.06); dg.add(win);
   }
-  if(dx===-5||dx===0||dx===5){
-    var dcol={minX:dx-2.15,maxX:dx+2.15,minZ:9.68,maxZ:10.32};
-    colliders.push(dcol);
-    bayDoors.push({x:dx,group:dg,t:0,blocked:true,col:dcol});
-  }
+  var dcol={minX:dx-2.15,maxX:dx+2.15,minZ:9.68,maxZ:10.32};
+  colliders.push(dcol);
+  bayDoors.push({x:dx,group:dg,t:0,blocked:true,col:dcol});
 }
 // neon sign on back wall
 var neon=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.2),
@@ -1856,9 +1870,9 @@ ppR34.position.set(-8.3,2.62,-GAR.D/2+0.06);
 var ppHero=photoPoster('assets/garage-hero.webp',4.4,2.94);
 ppHero.position.set(GAR.W/2-0.06,2.55,4.6); ppHero.rotation.y=-Math.PI/2;
 var ppRX7=photoPoster('assets/poster-rx7.webp',2.9,1.94);
-ppRX7.position.set(-GAR.W/2+0.06,2.55,-4.2); ppRX7.rotation.y=Math.PI/2;
+ppRX7.position.set(8.3,2.45,-GAR.D/2+0.06); // over Bay 5, clear of the shop clock above it
 /* ---- real art files as textures: framed photo portraits of the
-   three cars hanging over their own bays, the Dying to Live chrome
+   five cars in their own bays, the Dying to Live chrome
    cross as a wall emblem and a floor medallion in the aisle.
    (v26: the Tokyo night mural that hung down the left wall is
    deleted with the rest of the Japanese decor.) ---- */
@@ -1981,7 +1995,7 @@ var DECOR_COLLIDERS=[ // [centreX, centreZ, halfW, halfD] per prop
   }catch(e){ /* corners stay empty */ }
 })();
 // cones in the aisle
-[[3.4,5.6],[-6.8,6.4],[8.9,2.8]].forEach(function(p){
+[[3.4,5.6],[-6.8,6.4],[7.5,3.4]].forEach(function(p){
   var cone=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.5,18),
     new THREE.MeshStandardMaterial({color:0xe85d1f,roughness:0.6}));
   cone.position.set(p[0],0.25,p[1]); cone.castShadow=true; scene.add(cone);
@@ -2001,14 +2015,14 @@ var DECOR_COLLIDERS=[ // [centreX, centreZ, halfW, halfD] per prop
    fails to load the plinth simply stands empty. ---- */
 (function(){
   var grp=new THREE.Group();
-  grp.position.set(-11.3,0,8.6);
-  grp.rotation.y=Math.atan2(0.4-(-11.3),7.6-8.6); // local +Z (the face) toward spawn (0.4,7.6)
+  grp.position.set(-11.7,0,8.6); // tucked west so Bay 1's lane out stays clear
+  grp.rotation.y=Math.atan2(0.4-(-11.7),7.6-8.6); // local +Z (the face) toward spawn (0.4,7.6)
   scene.add(grp);
   var plinthMat=new THREE.MeshStandardMaterial({color:0x38393f,roughness:0.9,metalness:0.0,envMapIntensity:0.5});
   box(0.8,0.08,0.8,plinthMat,0,0.04,0,grp);       // foot slab
   box(0.72,1.0,0.72,plinthMat,0,0.5,0,grp);       // plinth
   box(0.8,0.08,0.8,plinthMat,0,1.04,0,grp);       // cap slab (top at y 1.08)
-  addCollider(-11.3,8.6,0.45,0.45);
+  addCollider(-11.7,8.6,0.45,0.45);
   renderer.shadowMap.needsUpdate=true;
   try{
     var loader=new THREE.GLTFLoader();
@@ -2031,6 +2045,47 @@ var DECOR_COLLIDERS=[ // [centreX, centreZ, halfW, halfD] per prop
 })();
 
 /* ================= CAR BUILDER ================= */
+/* Performance first: a procedural car is ~200 little meshes.
+   Everything that never moves relative to its parent (body
+   panels, trim, interior, fascia) merges into one mesh per
+   material, so a whole car costs a few dozen draw calls, not
+   hundreds. Wheels, pop-up lamps, the hood and the glow
+   planes stay separate because they move or fade. */
+function mergeStaticMeshes(group,exclude){
+  if(!THREE.BufferGeometryUtils||!THREE.BufferGeometryUtils.mergeGeometries) return;
+  var byMat={};
+  group.children.slice().forEach(function(o){
+    if(!o.isMesh||Array.isArray(o.material)) return;
+    if(exclude&&exclude.indexOf(o)>=0) return;
+    var k=o.material.uuid;
+    if(!byMat[k]) byMat[k]={mat:o.material,meshes:[]};
+    byMat[k].meshes.push(o);
+  });
+  Object.keys(byMat).forEach(function(k){
+    var entry=byMat[k];
+    if(entry.meshes.length<2) return;
+    var geos=entry.meshes.map(function(o){
+      o.updateMatrix();
+      var g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();
+      g.applyMatrix4(o.matrix);
+      return g;
+    });
+    var merged=null;
+    try{ merged=THREE.BufferGeometryUtils.mergeGeometries(geos,false); }catch(e){ merged=null; }
+    geos.forEach(function(g){ g.dispose(); });
+    if(!merged) return;
+    var cast=false, recv=false, order=0;
+    entry.meshes.forEach(function(o){
+      cast=cast||o.castShadow; recv=recv||o.receiveShadow;
+      order=Math.max(order,o.renderOrder||0);
+      group.remove(o); o.geometry.dispose();
+    });
+    var mesh=new THREE.Mesh(merged,entry.mat);
+    mesh.castShadow=cast; mesh.receiveShadow=recv; mesh.renderOrder=order;
+    mesh.name='merged-'+(entry.mat.name||'part');
+    group.add(mesh);
+  });
+}
 function extrudeProfile(shape,depth,mat){
   var geo=new THREE.ExtrudeGeometry(shape,{depth:depth,bevelEnabled:true,bevelThickness:0.072,bevelSize:0.062,bevelSegments:6,steps:1,curveSegments:22});
   geo.translate(0,0,-depth/2); geo.rotateY(-Math.PI/2);
@@ -2092,7 +2147,7 @@ function buildCar(spec){
   var fin=box(0.02,0.07,0.16,paint,0,roof+0.05,cR+0.92,g,false); fin.rotation.x=-0.18;
   // grille, plate, exhaust, skirts
   box(W-0.95,0.08,0.03,blackTrim,0,0.44,L/2+0.01,g,false);
-  var plateText={s15:'S15-DRFT',civic:'TX-98CVC',lambo:'V10-LP560'}[spec.id]||'DTL-001';
+  var plateText={s15:'S15-DRFT',civic:'TX-98CVC',lambo:'V10-LP560',r34:'R34-GTR',rx7:'FD3S-13B'}[spec.id]||'DTL-001';
   var plateMat=new THREE.MeshStandardMaterial({map:plateTexFn(plateText),roughness:0.45,envMapIntensity:0.7});
   box(0.46,0.14,0.02,plateMat,spec.plateX||0.3,0.42,-L/2-0.005,g,false);
   box(0.46,0.14,0.02,plateMat,0,0.4,L/2+0.005,g,false);
@@ -2119,9 +2174,17 @@ function buildCar(spec){
 
   // wheels
   var rimMat=new THREE.MeshStandardMaterial({color:spec.rimColor,roughness:0.22,metalness:0.95,envMapIntensity:1.0});
+  rimMat.name='rim'; // wheel-colour mods key on this role
   var caliperMat=new THREE.MeshStandardMaterial({color:spec.valveColor,roughness:0.4,metalness:0.5});
-  function wheel(x,z,side){
-    var wg=new THREE.Group();
+  var spinWheels=[], wheelFL=null, wheelFR=null;
+  function wheel(x,z,side,front){
+    var steer=new THREE.Group();
+    steer.position.set(x,wr,z);
+    steer.userData.baseCamber=side*(spec.camber||0);
+    steer.rotation.z=steer.userData.baseCamber;
+    g.add(steer);
+    if(front){ if(x>0) wheelFL=steer; else wheelFR=steer; }
+    var wg=new THREE.Group(); steer.add(wg); spinWheels.push(wg);
     var tire=new THREE.Mesh(new THREE.CylinderGeometry(wr,wr,0.235,48),[treadMat,sidewallMat,sidewallMat]);
     tire.rotation.z=Math.PI/2; tire.castShadow=true; wg.add(tire);
     // dark inner-arch disc so you never see through the wheel well
@@ -2156,11 +2219,11 @@ function buildCar(spec){
     }
     var valve=new THREE.Mesh(new THREE.CylinderGeometry(0.008,0.008,0.03,6),chromeMat);
     valve.position.set(side*0.09,wr*0.52,-wr*0.3); wg.add(valve);
-    if(spec.camber) wg.rotation.z=side*spec.camber;
-    wg.position.set(x,wr,z); g.add(wg); return wg;
+    mergeStaticMeshes(wg,null); // spokes/lip/hub, chrome bits, caliper: one mesh each
+    return wg;
   }
   var wx=W/2-0.13-(spec.tuck||0);
-  wheel( wx, wb/2,1); wheel(-wx, wb/2,-1); wheel( wx,-wb/2,1); wheel(-wx,-wb/2,-1);
+  wheel( wx, wb/2,1,true); wheel(-wx, wb/2,-1,true); wheel( wx,-wb/2,1,false); wheel(-wx,-wb/2,-1,false);
 
   /* ---- sculpted detail that lifts the slab sides to the Civic's level:
      painted arch lips around every wheel opening, a shoulder crease
@@ -2345,6 +2408,7 @@ function buildCar(spec){
       });
       var lens=box(0.38,0.085,0.015,lensClearMat,0,0.005,0.295,pv,false);
       var lensOld=box(0.36,0.07,0.01,headMat,0,0.01,0.28,pv,false); lensOld.visible=false;
+      mergeStaticMeshes(pv,[lensOld]);
       popups.push(pv);
     });
   } else {
@@ -2401,21 +2465,32 @@ function buildCar(spec){
     var cone=new THREE.Mesh(new THREE.ConeGeometry(0.85,3.0,20,1,true),
       new THREE.MeshBasicMaterial({color:0xffe9b0,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
     cone.rotation.x=Math.PI/2+0.1; cone.position.set(sd*(W/2-0.36),0.52,L/2+1.55); cone.renderOrder=5; g.add(cone);
-    beams.push(cone);
+    cone.visible=false; beams.push(cone);
   });
   var pool=new THREE.Mesh(new THREE.CircleGeometry(1.5,22),
     new THREE.MeshBasicMaterial({color:0xffdf9e,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
-  pool.rotation.x=-Math.PI/2; pool.position.set(0,0.02,L/2+2.6); pool.renderOrder=4; g.add(pool);
+  pool.rotation.x=-Math.PI/2; pool.position.set(0,0.02,L/2+2.6); pool.renderOrder=4; pool.visible=false; g.add(pool);
 
+  mergeStaticMeshes(hoodPivot,null);
+  mergeStaticMeshes(engineGroup,null);
+  mergeStaticMeshes(g,[blob,pool,badge].concat(beams));
   g.position.set(spec.x,0,-2);
   scene.add(g);
   addCollider(spec.x,-2,W/2+0.08,L/2+0.08);
   return {spec:spec,group:g,hoodPivot:hoodPivot,hoodTilt:hoodTilt,engineGroup:engineGroup,
     headMat:headMat,tailMat:tailMat,popups:popups,beams:beams,pool:pool,
+    spinWheels:spinWheels,wheelFL:wheelFL,wheelFR:wheelFR,
     doorCenterZ:doorCenterZ,doorFront:doorFront,engineOn:false,lightsOn:false,_audio:null};
 }
 
 var CAR_SPECS=[
+ { id:'r34', bay:1, x:-10, name:'1999 Nissan Skyline GT-R R34', short:'R34', tag:'THE GODZILLA', procedural:true,
+   spec:'RB26DETT 2.6L twin-turbo six · AWD · 6-speed',
+   note:'Bay 1, between the lift posts — Bayside Blue, quad round tails, the RB26 driving all four wheels. Built in-engine for the shop, and the poster over the bay finally has the car itself under it.',
+   color:0x2456a6, valveColor:0xb01a12, duffelColor:0x22242a, rimColor:0x3a3f45, spokes:6,
+   L:4.6,W:1.82,wb:2.66,wr:0.34,belt:0.88,roof:1.38,tail:0.92,nose:0.64,cabinF:0.72,cabinR:-1.25,
+   fourDoor:false, doorFront:0.75,
+   spoiler:'wing', exhausts:[0.48], idleHz:62, crankHz:32 },
  { id:'s15', bay:2, x:-5, name:'Nissan Silvia S15', short:'S15', tag:'THE DRIFT CAR',
    spec:'SR20DET 2.0L turbo four · RWD · 5-speed',
    note:'New in Bay 2 — the IS300 is gone. A widebody S15 drift build by Socksthecat (CC BY 4.0): red paint over a black carbon hood, GT wing, deep-dish wheels with tire lettering. The SR20 under there is turbocharged and all business.',
@@ -2425,7 +2500,7 @@ var CAR_SPECS=[
    spoiler:'wing', exhausts:[0.45], idleHz:60, crankHz:31 },
  { id:'civic', bay:3, x:0, name:'1998 Honda Civic Sedan', short:'Civic', tag:'YOUR CAR · STANCED',
    spec:'1.6L SOHC · FWD · 5-speed · real 3D model',
-   note:'Yours — and now the 4-door you actually drive: a real EK-generation Civic sedan model by blender aboba (CC BY 4.0), white on gunmetal steelies and dropped over its wheels.',
+   note:'Yours — the white EK-generation Civic sedan you actually drive, dropped over its wheels with clean paint and dark trim. Build it your way in the shop: paint, wheels, stance, aero, tuning.',
    color:0xf0f1f3, valveColor:0x3a3f45, duffelColor:0x9e1b1e, rimColor:0x3a3f45, spokes:6,
    L:4.45,W:1.78,wb:2.62,wr:0.31,belt:0.88,roof:1.42,tail:0.92,nose:0.66,cabinF:0.78,cabinR:-1.3,
    fourDoor:true, archGap:0.045, camber:0.055, tuck:0.03, doorFront:0.9,
@@ -2436,28 +2511,28 @@ var CAR_SPECS=[
    color:0xb01a12, valveColor:0x1c1d20, duffelColor:0x3a3f45, rimColor:0x1c1d20, spokes:5,
    L:4.35,W:1.9,wb:2.56,wr:0.33,belt:0.78,roof:1.12,tail:0.86,nose:0.52,cabinF:0.55,cabinR:-1.05,
    doorFront:0.6,
-   spoiler:'none', exhausts:[-0.4,0.4], plateX:-0.3, idleHz:68, crankHz:36 }
+   spoiler:'none', exhausts:[-0.4,0.4], plateX:-0.3, idleHz:68, crankHz:36 },
+ { id:'rx7', bay:5, x:10, name:'1995 Mazda RX-7 FD', short:'RX-7', tag:'THE ROTARY', procedural:true,
+   spec:'13B-REW 1.3L twin-rotor twin-turbo · RWD · 5-speed',
+   note:'Bay 5 — Competition Yellow FD on bronze wheels, pop-up lamps and the twin-rotor 13B under the vented hood. Built in-engine for the shop; flip the lights and watch the lamps stand up.',
+   color:0xd7a021, valveColor:0x2456a6, duffelColor:0x22242a, rimColor:0x9a6a3a, spokes:5,
+   L:4.28,W:1.76,wb:2.42,wr:0.325,belt:0.84,roof:1.32,tail:0.88,nose:0.58,cabinF:0.62,cabinR:-1.12,
+   fourDoor:false, doorFront:0.65, popup:true,
+   spoiler:'wing', exhausts:[0.42], idleHz:76, crankHz:38 }
 ];
-/* ---- Bay 3: your Civic sedan — a real GLB file from the same
-   Sketchfab pipeline as the old EK9, meshopt-compressed at build
-   time. The loader is fully measurement-driven: it aligns the
-   model's long axis to the bay, scales it to the car's real length,
-   centres and grounds it from its own bounding box, and uses the
-   hood group's position only to make sure the car faces the front
-   of the bay. (Bay 2's S15 and Bay 4's Gallardo go through
-   buildGLBCar below.) Hoods on every car are fixed body panels —
-   there is no hood interactable, no hinge and no panel partition
-   anywhere in the game (removed for good in the hood-removal
-   pass: the loaders no longer split panels out of the shells,
-   which also drops a full per-triangle scan from every car
-   load). Per-file prep:
-   · Civic sedan (blender aboba, CC BY 4.0): 479k-tri EK sedan, flat
-     materials — its paint material is swapped for the garage's white
-     clearcoat at load, its steel wheels shot gunmetal, and the body
-     dropped 4 cm over the wheels for the stance. v12: the paint
-     geometry was re-welded offline and its normals recomputed
-     smooth — it had shipped flat-shaded, which is what made the
-     white surface look glitchy from some angles. */
+/* ---- Bay 3: your Civic — a real EK-generation GLB, meshopt-
+   compressed at build time. The loader is measurement-driven:
+   it aligns the model's long axis to the bay, scales it to the
+   car's real length, and centres and grounds it from its own
+   bounding box. (Bay 2's S15 and Bay 4's Gallardo go through
+   buildGLBCar below.) Hoods on every car are fixed body panels.
+   The file is five merged meshes over one 256x4 palette texture:
+   body shell + tires share PaletteMaterial003, lenses are 001,
+   glass is 002, and the lower trim strips are 004. The cleanup
+   in the load callback is written against those real roles and
+   keeps the names the modification system keys on
+   (PaletteMaterial003-body for paint, PaletteMaterial003 for
+   rim tint), so CarX-style parts keep bolting on per slot. */
 function buildRealCar(spec){
   var g=new THREE.Group();
   var blob=new THREE.Mesh(new THREE.PlaneGeometry(spec.W+0.85,spec.L+0.85),
@@ -2470,11 +2545,11 @@ function buildRealCar(spec){
     var cone=new THREE.Mesh(new THREE.ConeGeometry(0.85,3.0,20,1,true),
       new THREE.MeshBasicMaterial({color:0xffe9b0,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
     cone.rotation.x=Math.PI/2+0.1; cone.position.set(sd*(spec.W/2-0.36),0.52,spec.L/2+1.55); cone.renderOrder=5; g.add(cone);
-    beams.push(cone);
+    cone.visible=false; beams.push(cone);
   });
   var pool=new THREE.Mesh(new THREE.CircleGeometry(1.5,22),
     new THREE.MeshBasicMaterial({color:0xffdf9e,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
-  pool.rotation.x=-Math.PI/2; pool.position.set(0,0.02,spec.L/2+2.6); pool.renderOrder=4; g.add(pool);
+  pool.rotation.x=-Math.PI/2; pool.position.set(0,0.02,spec.L/2+2.6); pool.renderOrder=4; pool.visible=false; g.add(pool);
   var car={spec:spec,group:g,hoodPivot:hoodPivot,hoodTilt:0,hoodDir:-0.66,engineGroup:engineGroup,allMats:[],
     headMat:null,tailMat:null,popups:null,beams:beams,pool:pool,glowMats:[],
     doorCenterZ:0,doorFront:spec.doorFront||0.9,engineOn:false,lightsOn:false,_audio:null};
@@ -2486,6 +2561,7 @@ function buildRealCar(spec){
     car.hoodPivot=fb.hoodPivot; car.hoodTilt=fb.hoodTilt||0; car.hoodDir=-0.66; car.engineGroup=fb.engineGroup;
     car.headMat=fb.headMat; car.tailMat=fb.tailMat; car.popups=fb.popups;
     car.beams=fb.beams; car.pool=fb.pool; car.glowMats=null;
+    car.spinWheels=fb.spinWheels; car.wheelFL=fb.wheelFL; car.wheelFR=fb.wheelFR;
   }
   try{
     var loader=new THREE.GLTFLoader();
@@ -2516,61 +2592,173 @@ function buildRealCar(spec){
       var ctr=bb.getCenter(new THREE.Vector3());
       holder.position.x+=spec.x-ctr.x; holder.position.y+=-bb.min.y; holder.position.z+=-2-ctr.z;
       g.updateMatrixWorld(true);
-      // stance (Civic): drop every non-wheel root 4 cm over the wheels.
-      // Wheel roots are recognised by their measured shape — low, out
-      // at the sides, wheel-sized — never by trusting file node names.
-      if(spec.id==='civic'){
-        var wheelRoots=0, otherRoots=[];
-        model.children.forEach(function(ch){
-          var cb=new THREE.Box3().setFromObject(ch), cs=cb.getSize(new THREE.Vector3()), cc=cb.getCenter(new THREE.Vector3());
-          if(cs.y<0.78&&cc.y<0.5&&Math.abs(cc.x-spec.x)>0.35&&cs.x<0.85&&cs.z<0.85) wheelRoots++;
-          else otherRoots.push(ch);
-        });
-        if(wheelRoots>=8) otherRoots.forEach(function(ch){ ch.position.y-=0.04/s; });
-        g.updateMatrixWorld(true);
+      /* ---- Civic texture cleanup. The palette file ships four
+         material roles, and three of them were reading wrong:
+         · body panels sample palette cells whose metallic-
+           roughness values swing from matte to fully metallic
+           panel to panel — the white paint broke into random
+           shiny/grey patches ("bumps") as you walked around it;
+         · the glass is opaque grey with transmission + alpha
+           blend, so it sorted like a solid and hid the interior;
+         · the lower trim strips carry a beige emissive, a pale
+           glowing band around the sills, nose and tail;
+         · the 256x4 palette texture is nearest-filtered with no
+           mipmaps, so it speckled and shimmered at distance.
+         Fix per role, keeping the material names LoopSystem's
+         modification slots key on: the body shell (the big
+         PaletteMaterial003 mesh) gets its own clearcoat clone
+         named PaletteMaterial003-body with the palette data
+         maps dropped, the original stays on the tires for rim
+         tinting, glass becomes plain tinted glass, lenses stop
+         writing depth, trim goes dark and non-emissive, and the
+         palette is upscaled 4x (nearest, so cells stay pure)
+         and given mipmaps + anisotropy. ---- */
+      function cleanPaletteTex(tex){
+        if(!tex||tex.userData._civicClean) return;
+        tex.userData._civicClean=true;
+        var img=tex.image;
+        if(img&&img.width&&img.height&&img.width<=512){
+          try{
+            var c=document.createElement('canvas');
+            c.width=img.width*4; c.height=img.height*4;
+            var ctx=c.getContext('2d');
+            ctx.imageSmoothingEnabled=false;
+            ctx.drawImage(img,0,0,c.width,c.height);
+            tex.image=c;
+          }catch(e){ /* palette ships as authored */ }
+        }
+        tex.magFilter=THREE.LinearFilter;
+        tex.minFilter=THREE.LinearMipmapLinearFilter;
+        tex.generateMipmaps=true;
+        tex.anisotropy=8;
+        tex.needsUpdate=true;
       }
-      // material polish — the Civic sedan is the only buildRealCar
-      // file left (Bay 2's S15 goes through buildGLBCar). Its paint
-      // material is swapped for the garage's white clearcoat. The
-      // file's paint geometry was re-welded offline with smooth
-      // normals recomputed — it had shipped flat-shaded, every
-      // triangle catching light on its own, which is what made the
-      // white surface look glitchy as you walked around it. This
-      // clearcoat also drops the flake roughness map (the paint
-      // meshes carry no UVs for it to sample) and softens the coat
-      // so the white panels hold a steady sheen instead of shimmer.
-      var whitePaint=paintMat(0xf2f3f5); whitePaint.userData._ours=true;
-      whitePaint.roughnessMap=null; whitePaint.roughness=0.3; whitePaint.clearcoatRoughness=0.06; whitePaint.envMapIntensity=1.1;
-        var tails=[];
-        model.traverse(function(o){
-          if(o.isMesh){
-            o.castShadow=true; o.receiveShadow=true;
-            if(o.material&&o.material.name==='material_17') o.material=whitePaint; // the sedan's body paint
+      var bodyMesh=null, bodyVerts=-1, lensMesh=null;
+      model.traverse(function(o){
+        if(!o.isMesh) return;
+        /* cast only, like the S15/Gallardo: receiving its own
+           shadow speckled the white panels with acne */
+        o.castShadow=true; o.receiveShadow=false;
+        var ms=Array.isArray(o.material)?o.material:[o.material];
+        ms.forEach(function(m){
+          if(!m) return;
+          m.shadowSide=THREE.BackSide;
+          cleanPaletteTex(m.map);
+          cleanPaletteTex(m.roughnessMap);
+          cleanPaletteTex(m.metalnessMap);
+          if(m.name==='PaletteMaterial003'){
+            var verts=o.geometry&&o.geometry.attributes.position?o.geometry.attributes.position.count:0;
+            if(verts>bodyVerts){ bodyVerts=verts; bodyMesh=o; }
           }
-          if(o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){ m.shadowSide=THREE.BackSide; }); }
-          if(o.material){
-            (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){
-              if(car.allMats.indexOf(m)<0){
-                car.allMats.push(m);
-                if(m.userData._trans===undefined) m.userData._trans=m.transmission||0;
-                if(quality!=='full'&&m.transmission) m.transmission=0;
-              }
-              if(m.userData._ours) return;
-              var nm=m.name||'';
-              if(nm==='material_17'){ m.envMapIntensity=1.2; }
-              else if(/civ_glass/.test(nm)){ m.envMapIntensity=1.3; if(m.roughness!==undefined) m.roughness=Math.min(m.roughness,0.06); }
-              else if(nm==='midsize_lowbeam'){ m.emissive=new THREE.Color(0xd6e6ff); m.emissiveIntensity=0.06; car.headMat=m; }
-              else if(nm==='civ_brake'||nm==='civ_taillightframe'||nm==='civ_taillightframe2'){
-                m.emissive=new THREE.Color(0xff2a22); m.emissiveIntensity=0.35; tails.push(m); }
-              else if(nm==='steelwheel_01a.001'){ m.color.setHex(0x3a3f45); m.metalness=0.85; m.roughness=0.35; m.envMapIntensity=1.0; }
-              else if(nm==='ibishu_hubcap_02a.003'){ m.color.setHex(0x4a4f55); m.metalness=0.7; m.roughness=0.4; m.envMapIntensity=0.9; }
-              else if(/tire/.test(nm)){ m.envMapIntensity=0.6; }
-              else if(m.envMapIntensity<0.85) m.envMapIntensity=0.85;
-            });
-          }
+          if(m.name==='PaletteMaterial001') lensMesh=o;
         });
-        if(tails.length) car.tailMat=tails.length===1?tails[0]:tails;
-        if(car.allMats.indexOf(whitePaint)<0) car.allMats.push(whitePaint);
+      });
+      if(bodyMesh){
+        var shell=bodyMesh.material;
+        var paint=softwareGL
+          ? new THREE.MeshStandardMaterial({map:shell.map,roughness:0.34,metalness:0.05,
+              envMapIntensity:1.05,side:THREE.DoubleSide})
+          : new THREE.MeshPhysicalMaterial({map:shell.map,roughness:0.34,metalness:0.05,
+              clearcoat:0.55,clearcoatRoughness:0.06,envMapIntensity:1.05,
+              specularIntensity:0.8,side:THREE.DoubleSide});
+        paint.name='PaletteMaterial003-body';
+        paint.shadowSide=THREE.BackSide;
+        bodyMesh.material=paint;
+      }
+      /* wire the actual lenses to the lights toggle: the file
+         merges headlights into the lens mesh and taillights
+         into the body shell, so split each mesh's index into
+         two material groups — front lens triangles get a
+         headlight material, rear red-palette triangles get a
+         taillight material. Same geometry, same car; the
+         paint slot still keys on material[0] of the shell. */
+      function splitTriangles(mesh,test,extraMat){
+        var geo=mesh.geometry;
+        if(!geo||!geo.index||!geo.attributes.position) return false;
+        var pos=geo.attributes.position, uv=geo.attributes.uv, idx=geo.index.array;
+        var rest=[], hit=[], v=new THREE.Vector3();
+        mesh.updateWorldMatrix(true,false);
+        for(var t=0;t<idx.length;t+=3){
+          var cz=0, cells=[];
+          for(var k=0;k<3;k++){
+            v.fromBufferAttribute(pos,idx[t+k]).applyMatrix4(mesh.matrixWorld);
+            cz+=v.z/3;
+            cells.push(uv?Math.floor(uv.getX(idx[t+k])*256):-1);
+          }
+          (test(cz,cells)?hit:rest).push(idx[t],idx[t+1],idx[t+2]);
+        }
+        if(!hit.length||!rest.length) return false;
+        var merged=new (idx.constructor)(rest.length+hit.length);
+        merged.set(rest,0); merged.set(hit,rest.length);
+        geo.setIndex(new THREE.BufferAttribute(merged,1));
+        geo.clearGroups();
+        geo.addGroup(0,rest.length,0);
+        geo.addGroup(rest.length,hit.length,1);
+        mesh.material=[mesh.material,extraMat];
+        return true;
+      }
+      if(lensMesh){
+        var headMat=lensMesh.material.clone();
+        headMat.name='PaletteMaterial001-head';
+        headMat.emissive=new THREE.Color(0xd6e6ff); headMat.emissiveIntensity=0.06;
+        headMat.transparent=true; headMat.depthWrite=false;
+        headMat.roughness=0.18; headMat.metalness=0.1; headMat.envMapIntensity=1.2;
+        headMat.shadowSide=THREE.BackSide;
+        if(splitTriangles(lensMesh,function(cz){ return cz>-0.7; },headMat)){
+          car.headMat=headMat; lensMesh.renderOrder=4;
+        }
+      }
+      if(bodyMesh){
+        var tailMat=bodyMesh.material.clone();
+        tailMat.name='PaletteMaterial003-tail';
+        tailMat.emissive=new THREE.Color(0xff2a22); tailMat.emissiveIntensity=0.35;
+        tailMat.roughness=0.25; tailMat.metalness=0.05; tailMat.envMapIntensity=1.0;
+        tailMat.shadowSide=THREE.BackSide;
+        var redCell=function(c){ return (c>=80&&c<=87)||(c>=127&&c<=132); };
+        if(splitTriangles(bodyMesh,function(cz,cells){
+          return cz<-3.6&&cells.every(redCell);
+        },tailMat)) car.tailMat=tailMat;
+      }
+      model.traverse(function(o){
+        if(!o.material) return;
+        (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){
+          if(!m) return;
+          if(car.allMats.indexOf(m)<0){
+            car.allMats.push(m);
+            if(m.userData._trans===undefined) m.userData._trans=m.transmission||0;
+            if(quality!=='full'&&m.transmission) m.transmission=0;
+          }
+          var nm=m.name||'';
+          if(nm==='PaletteMaterial003'){
+            /* tires (the body shell has its own clone now):
+               matte rubber, no mirror sidewalls */
+            m.roughness=1.0; m.metalness=0.15; m.envMapIntensity=0.55;
+          } else if(nm==='PaletteMaterial001'){
+            /* head/tail lenses: translucent, no depth write, so
+               they stop sorting against the bodywork */
+            m.transparent=true; m.depthWrite=false;
+            m.roughness=0.18; m.metalness=0.1; m.envMapIntensity=1.2;
+            if(o.isMesh) o.renderOrder=4;
+          } else if(nm==='PaletteMaterial002'){
+            /* glass: plain tinted glass at every quality tier —
+               transmission is never restored for this car */
+            m.transmission=0; m.userData._trans=0;
+            m.transparent=true; m.opacity=0.58; m.depthWrite=false;
+            m.color.setHex(0xc7d6e2);
+            m.roughness=0.07; m.metalness=0; m.envMapIntensity=1.3;
+            if(o.isMesh) o.renderOrder=5;
+          } else if(nm==='PaletteMaterial004'){
+            /* lower trim strips: dark, non-emissive — no pale
+               band glowing around the bottom of the car */
+            if(m.emissive) m.emissive.setHex(0x000000);
+            m.emissiveIntensity=0;
+            m.color.setHex(0x34373c);
+            m.roughness=0.6; m.metalness=0.2; m.envMapIntensity=0.7;
+          } else if(nm==='PaletteMaterial003-body'){
+            /* already cleaned above */
+          } else if(m.envMapIntensity<0.85) m.envMapIntensity=0.85;
+        });
+      });
       // headlight glow quads that fade in with the lights toggle
       var glowY=spec.glowY||0.6, glowX=spec.glowX||0.58;
       [-1,1].forEach(function(sd){
@@ -2607,11 +2795,11 @@ function buildGLBCar(spec){
     var cone=new THREE.Mesh(new THREE.ConeGeometry(0.85,3.0,20,1,true),
       new THREE.MeshBasicMaterial({color:0xffe9b0,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
     cone.rotation.x=Math.PI/2+0.1; cone.position.set(sd*(spec.W/2-0.36),0.52,spec.L/2+1.55); cone.renderOrder=5; g.add(cone);
-    beams.push(cone);
+    cone.visible=false; beams.push(cone);
   });
   var pool=new THREE.Mesh(new THREE.CircleGeometry(1.5,22),
     new THREE.MeshBasicMaterial({color:0xffdf9e,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
-  pool.rotation.x=-Math.PI/2; pool.position.set(0,0.02,spec.L/2+2.6); pool.renderOrder=4; g.add(pool);
+  pool.rotation.x=-Math.PI/2; pool.position.set(0,0.02,spec.L/2+2.6); pool.renderOrder=4; pool.visible=false; g.add(pool);
   var car={spec:spec,group:g,hoodPivot:hoodPivot,hoodTilt:0,hoodDir:spec.id==='lambo'?0.62:-0.66,
     engineGroup:engineGroup,allMats:[],
     headMat:null,tailMat:null,popups:null,beams:beams,pool:pool,glowMats:[],
@@ -2624,6 +2812,7 @@ function buildGLBCar(spec){
     car.hoodPivot=fb.hoodPivot; car.hoodTilt=fb.hoodTilt||0; car.hoodDir=-0.66; car.engineGroup=fb.engineGroup;
     car.headMat=fb.headMat; car.tailMat=fb.tailMat; car.popups=fb.popups;
     car.beams=fb.beams; car.pool=fb.pool; car.glowMats=null;
+    car.spinWheels=fb.spinWheels; car.wheelFL=fb.wheelFL; car.wheelFR=fb.wheelFR;
   }
   try{
     var loader=new THREE.GLTFLoader();
@@ -2718,10 +2907,13 @@ var cars=CAR_SPECS.map(function(spec){
     spec.glb='assets/s15.glb'; spec.fitLen=spec.L; spec.glowX=0.6; spec.glowY=0.6;
     return buildGLBCar(spec);
   }
-  spec.glb='assets/civic.glb';
-  spec.fitLen=spec.L;
-  spec.hoodMatch='civ_hood'; spec.glowX=0.56; spec.glowY=0.6;
-  return buildRealCar(spec);
+  if(spec.id==='civic'){
+    spec.glb='assets/civic.glb';
+    spec.fitLen=spec.L;
+    spec.glowX=0.56; spec.glowY=0.6; // the EK file already faces +Z (headlights to the aisle)
+    return buildRealCar(spec);
+  }
+  return buildCar(spec); // R34 + RX-7: built in-engine, no download, merged static geometry
 });
 
 /* ================= SHOP POLISH (v15) =================
@@ -2857,7 +3049,7 @@ function buildAtmosphere(){
    downloads, nothing to stream, nothing Victorian. Four of
    its pieces are interactable (TV, stereo, bedside lamp, and
    — v25 — the bong on the new kitchen island) and count
-   toward the objective: 6 car finds + 4 = FIND ALL 10. */
+   toward the objective: 10 car finds + 4 = FIND ALL 14. */
 var APT={tvMat:null,lampLight:null,lampShadeMat:null};
 var woodTex=makeTex(1024,512,function(g,w,h){
   /* v25 texture pass: wide-plank oak — per-plank tone jitter,
@@ -3486,7 +3678,7 @@ buildPolish(); buildApartment();
    position so WorldSystem zone culling files it correctly,
    textures are <=1024px and shared, exactly two real lights are
    added (one per zone), and no interactable is added or moved —
-   the objective stays FIND ALL 10. */
+   the objective stays FIND ALL 14. */
 (function(){
   function phTex(path,srgb,rx,ry){
     var t=photoLoader.load(path);
@@ -3559,13 +3751,22 @@ buildPolish(); buildApartment();
   }
 
   /* ================= GARAGE ================= */
-  // diamond-plate steel mats under the three bays — real relief
+  // diamond-plate steel mats under the five bays — real relief
   // from the Poly Haven normal map, dark steel colour of our own
   var bayMat=new THREE.MeshStandardMaterial({color:0x3a3d44,metalness:0.72,roughness:0.6,
     roughnessMap:phMetalRough,normalMap:phMetalNor,normalScale:new THREE.Vector2(0.65,0.65),
     envMapIntensity:1.05,polygonOffset:true,polygonOffsetFactor:-1});
-  [-5,0,5].forEach(function(cx){
-    var m=new THREE.Mesh(new THREE.PlaneGeometry(3.3,5.7),bayMat);
+  [-10,-5,0,5,10].forEach(function(cx){
+    /* the Civic's mat gets a gentler relief clone: at full
+       diamond-plate strength the floor around Bay 3 read as
+       random bumps under the car */
+    var mat=bayMat;
+    if(cx===0){
+      mat=bayMat.clone();
+      mat.normalScale=new THREE.Vector2(0.22,0.22);
+      mat.roughness=0.72;
+    }
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(3.3,5.7),mat);
     m.rotation.x=-Math.PI/2; m.position.set(cx,0.006,-2); m.receiveShadow=true; scene.add(m);
   });
   // tire rack on the left wall: two rails of upright tires
@@ -3658,11 +3859,11 @@ buildPolish(); buildApartment();
   var cb2=box(0.75,0.45,0.75,rvCardboard,12.0,0.72,7.7); cb2.rotation.y=0.42;
   var cb3=box(0.6,0.4,0.6,rvCardboard,12.0,1.14,7.7); cb3.rotation.y=-0.15;
   var cbLabel=box(0.2,0.14,0.01,new THREE.MeshStandardMaterial({color:0xe8e6df,roughness:0.8}),12.156,0.72,8.049,scene,false); cbLabel.rotation.y=0.42; // pro-review fix: the shipping label was unrotated while the box under it is turned 0.42 — its corners sank into the face / hovered off it. Now coplanar with the face, 8 mm proud at its centre
-  rvTire(11.25,0.13,6.55,true); rvTire(11.25,0.37,6.55,true);
-  addCollider(11.65,7.15,1.0,1.05);
-  // three enamel pendants over the front aisle + one warm light
+  rvTire(11.45,0.13,6.55,true); rvTire(11.45,0.37,6.55,true);
+  addCollider(11.78,7.17,0.68,0.96); // hugs the stack, clear of Bay 5's lane out
+  // five enamel pendants over the front aisle + one warm light
   var shadeMat=new THREE.MeshStandardMaterial({color:0x1d2b26,roughness:0.4,metalness:0.4,side:THREE.DoubleSide});
-  [-5,0,5].forEach(function(px){
+  [-10,-5,0,5,10].forEach(function(px){
     rvCyl(0.012,0.012,1.05,rvBlackMetal,px,4.67,5.6,8);
     var sh=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.32,0.24,20,1,true),shadeMat);
     sh.position.set(px,4.05,5.6); scene.add(sh);
@@ -3783,7 +3984,7 @@ buildPolish(); buildApartment();
 
 /* ================= INTERACTABLES ================= */
 var interactables=[];
-var foundCount=0, TOTAL=10;
+var foundCount=0, TOTAL=14;
 var foundEl=document.getElementById('foundNum');
 var chipEl=document.getElementById('foundChip');
 var toastEl=document.getElementById('toast'), toastTimer=null;
@@ -3819,8 +4020,8 @@ cars.forEach(function(car){
       if(car.headMat) car.headMat.emissiveIntensity=0.06+v*2.4;
       if(car.tailMat){ if(Array.isArray(car.tailMat)) car.tailMat.forEach(function(m){ m.emissiveIntensity=0.35+v*1.5; }); else car.tailMat.emissiveIntensity=0.35+v*1.5; }
       if(car.glowMats) car.glowMats.forEach(function(m){ m.opacity=v*0.85; });
-      car.beams.forEach(function(b){ b.material.opacity=v*0.10; });
-      car.pool.material.opacity=v*0.16;
+      car.beams.forEach(function(b){ b.material.opacity=v*0.10; b.visible=v>0.01; });
+      car.pool.material.opacity=v*0.16; car.pool.visible=v>0.01;
       if(car.popups) car.popups.forEach(function(p){ p.rotation.x=-0.52*v; });
     });
   // engine — point at the driver's A-pillar
@@ -3871,7 +4072,7 @@ var bongInter=addDecor('apt-bong',function(it){ return 'Take a hit from the bong
   new THREE.Vector3(-3.62,1.15,-30.35), null,
   function(it){ BongSystem.startHit(it); });
 /* the bed: lay Alina down / help her up. Not an objective find
-   (noCount, like the doors) — the objective stays FIND ALL 10.
+   (noCount, like the doors) — the objective stays FIND ALL 14.
    FollowerSystem owns the state: layDown() moves her onto the
    bed in the bedroom and poses her there — reclined on her
    back, head at the pillows, one knee bent up, one arm thrown
@@ -4792,7 +4993,7 @@ var FollowerSystem={
       // v38: same town bounds as the player; the garage wall
       // colliders in the shared list keep her from crossing a
       // wall, and the bay-door gaps are how she gets outside
-      this.x=Math.max(-71,Math.min(71,this.x));
+      this.x=Math.max(-71,Math.min(130.5,this.x)); // pass 1c: east bound is the drift-park fence now
       this.z=Math.max(-9.45,Math.min(99,this.z));
     }
     var r=0.30;
@@ -5154,18 +5355,19 @@ var TownSystem=(function(){
     [[22],[52],[82]].forEach(function(s){ tplane(146,10.6,walkMatH,0,0.006,s[0]); });
     [[-30,55],[0,55],[30,55]].forEach(function(s){ tplane(8,94,roadMatV,s[0],0.016,s[1]); });
     [[22],[52],[82]].forEach(function(s){ tplane(142,8,roadMatH,0,0.012,s[0]); });
-    // the driveway apron out of the bay doors to Main Street
-    tplane(19,9.2,apronMat,0,0.008,14.7);
-    tplane(13.5,9.2,asphaltMat,0,0.02,14.7);
+    // the driveway apron out of the bay doors to Main Street —
+    // wide enough for all five bays to roll straight out
+    tplane(25,9.2,apronMat,0,0.008,14.7);
+    tplane(23.5,9.2,asphaltMat,0,0.02,14.7);
     /* ---- the garage, seen from outside: a plain shell a touch
        proud of the interior walls (which face inward only), with
-       the same three door gaps cut into its front ---- */
+       the same five door gaps cut into its front ---- */
     var extMat=new THREE.MeshStandardMaterial({color:0x2e3033,roughness:0.92});
     var extRoofMat=new THREE.MeshStandardMaterial({color:0x1e2023,roughness:1});
     tbox(26.6,5.2,0.35,extMat,0,2.6,-10.2);
     tbox(0.35,5.2,20.75,extMat,-13.2,2.6,0); tbox(0.35,5.2,20.75,extMat,13.2,2.6,0);
     tbox(26.75,0.3,21.1,extRoofMat,0,5.35,0);
-    [[-10.075,5.85],[-2.5,0.7],[2.5,0.7],[10.075,5.85]].forEach(function(sg){
+    [[-12.575,0.85],[-7.5,0.7],[-2.5,0.7],[2.5,0.7],[7.5,0.7],[12.575,0.85]].forEach(function(sg){
       tbox(sg[1],3.9,0.35,extMat,sg[0],1.95,10.2);
     });
     tbox(26.6,1.32,0.35,extMat,0,4.56,10.2);
@@ -5551,7 +5753,10 @@ var TownSystem=(function(){
        town is sealed — you can see the fence, you can't leave. ---- */
     var fenceMat=new THREE.MeshStandardMaterial({color:0x27232b,roughness:1});
     tbox(146,2.1,0.35,fenceMat,0,1.05,100.6);
-    tbox(0.35,2.1,91,fenceMat,72.5,1.05,55); tbox(0.35,2.1,91,fenceMat,-72.5,1.05,55);
+    /* pass 1c: the east fence is split — a gap at z 46.5–57.5
+       where the z=52 street runs through into the drift park */
+    tbox(0.35,2.1,36.3,fenceMat,72.5,1.05,28.35); tbox(0.35,2.1,43.1,fenceMat,72.5,1.05,79.05);
+    tbox(0.35,2.1,91,fenceMat,-72.5,1.05,55);
     tbox(59.4,2.1,0.35,fenceMat,-42.8,1.05,10.2); tbox(59.4,2.1,0.35,fenceMat,42.8,1.05,10.2);
     // the fence is solid, not just visible. It shipped with no
     // colliders at all, and the player/car clamps sit ~19 m south
@@ -5561,7 +5766,8 @@ var TownSystem=(function(){
     // four sides; the south pair meets the garage's own side-wall
     // colliders, leaving only the driveway corridor open.
     addCollider(0,100.6,73,0.3);
-    addCollider(72.5,55,0.3,45.7); addCollider(-72.5,55,0.3,45.7);
+    addCollider(72.5,28.35,0.3,18.35); addCollider(72.5,79.05,0.3,21.75); // east fence, drift-park gap at z 46.5–57.5
+    addCollider(-72.5,55,0.3,45.7);
     addCollider(-42.8,10.2,29.7,0.3); addCollider(42.8,10.2,29.7,0.3);
   }
   return { build:build };
@@ -5680,8 +5886,10 @@ var CitySystem=(function(){
       m.position.set(x,h/2-2,z); scene.add(m);
     }
     sky(-58,116,16,44,10); sky(-34,120,12,58,10); sky(-8,114,18,38,10); sky(20,119,13,52,10);
-    sky(46,115,17,42,10); sky(70,118,12,60,10); sky(96,80,10,48,14); sky(98,44,10,36,12);
-    sky(95,8,10,54,12); sky(-96,76,10,42,14); sky(-98,40,10,56,12); sky(-95,6,10,34,12);
+    sky(46,115,17,42,10); sky(70,118,12,60,10);
+    /* pass 1c: the east skyline moved beyond the drift park */
+    sky(144,80,10,48,14); sky(146,44,10,36,12); sky(143,8,10,54,12);
+    sky(-96,76,10,42,14); sky(-98,40,10,56,12); sky(-95,6,10,34,12);
     // red aircraft beacons on the two tallest
     [[-34,57,120],[70,59,118]].forEach(function(b){
       var s=glowSprite(0xff3b30,2.2,0.7); s.position.set(b[0],b[1],b[2]); scene.add(s);
@@ -5938,6 +6146,447 @@ var CitySystem=(function(){
   return { update:update };
 })();
 CitySystem.update(0);
+
+/* ================= pass 1c: THE DRIFT PARK (DriftMapSystem) =================
+   CarX-style map layout, original to this town: the sealed
+   borough grid stays exactly as it was (garage, shops, club,
+   houses, traffic loops, ped loops, objective), and the z=52
+   street now runs east through a gap in the fence into a
+   purpose-built drift district — a wide entry straight under
+   a DTL DRIFT PARK arch, a proper roundabout with a raised
+   island, a linked ribbon of sweeping S-corners and a hairpin
+   kerbed red/white on both sides, and a big parking-lot drift
+   pad with painted drift circles, a cone slalom and clipping
+   cones. A gated course links the lot: start/finish on the
+   entry straight, seven gates around the roundabout, through
+   the sweepers, across the pad and back out — timed, with a
+   cash + rep payout. Free-roam drifting (pass 1b) works
+   everywhere in here; the course is an invitation, not a gate.
+   Placement rules from the town audit still hold: every prop
+   stands on grass, kerb or pad edge — nothing in a road or on
+   a sidewalk — and the one town sign sits on the verge.
+   Performance: one group in the garage zone, ribbon/disc/pad
+   ground planes, instanced kerbs/cones/tires, two point
+   lights, no shadows cast. Its only per-frame work is the
+   course timer, the next-gate pulse and the island cross. */
+var DriftMapSystem=(function(){
+  var g=new THREE.Group(); g.name='drift-park'; scene.add(g);
+  var kerbs=[], cones=[], tires=[]; // instanced transforms, filled as we build
+  function box(w,h,d,mat,x,y,z,ry){
+    var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+    m.position.set(x,y,z); if(ry) m.rotation.y=ry; g.add(m); return m;
+  }
+  function flat(w,d,mat,x,y,z){
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);
+    m.rotation.x=-Math.PI/2; m.position.set(x,y,z); g.add(m); return m;
+  }
+  /* ---- ground: the district apron east of the town fence ---- */
+  flat(66,96,new THREE.MeshStandardMaterial({color:0x16211a,roughness:1}),102,-0.021,55);
+  /* ---- road paint: one canvas for every ribbon — asphalt,
+     white edge lines, amber centre dashes along its length ---- */
+  var roadTex=makeTex(256,256,function(g2,w,h){
+    g2.fillStyle='#222428'; g2.fillRect(0,0,w,h);
+    for(var i=0;i<2600;i++){ g2.fillStyle='rgba(255,255,255,'+(Math.random()*0.05)+')';
+      g2.fillRect(Math.random()*w,Math.random()*h,2,2); }
+    g2.fillStyle='rgba(236,233,224,0.85)';
+    g2.fillRect(9,0,7,h); g2.fillRect(w-16,0,7,h);
+    g2.fillStyle='rgba(255,176,58,0.9)'; g2.fillRect(w/2-4,18,8,104);
+  });
+  roadTex.wrapT=THREE.RepeatWrapping;
+  var roadMat=new THREE.MeshStandardMaterial({map:roadTex,roughness:0.97,
+    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  /* a road ribbon: a flat strip swept along a Catmull-Rom
+     centreline, UV v running with distance so the dashes and
+     edge lines follow the curve. Returns the curve so kerbs
+     can be laid along the same line. */
+  function ribbon(pts,width,y){
+    var v3=pts.map(function(p){ return new THREE.Vector3(p[0],0,p[1]); });
+    var curve=new THREE.CatmullRomCurve3(v3,false,'catmullrom',0.35);
+    var len=curve.getLength(), seg=Math.max(8,Math.round(len/2.2));
+    var pos=[],uv=[],idx=[],dist=0,prev=null;
+    for(var i=0;i<=seg;i++){
+      var t=i/seg, p=curve.getPointAt(t), tg=curve.getTangentAt(t);
+      if(prev) dist+=p.distanceTo(prev); prev=p;
+      var nx=tg.z, nz=-tg.x, hw=width/2;
+      pos.push(p.x+nx*hw,y,p.z+nz*hw, p.x-nx*hw,y,p.z-nz*hw);
+      uv.push(0,dist/9, 1,dist/9);
+      if(i<seg){ var a=i*2; idx.push(a,a+1,a+2, a+1,a+3,a+2); }
+    }
+    var geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    geo.setIndex(idx); geo.computeVertexNormals();
+    var m=new THREE.Mesh(geo,roadMat); m.renderOrder=1; g.add(m);
+    return curve;
+  }
+  /* kerb blocks + square colliders down both edges of a ribbon,
+     leaving the mouths at each end open where it joins the
+     roundabout / pad */
+  function kerbRibbon(curve,width,t0,t1){
+    var len=curve.getLength(), steps=Math.floor(len*(t1-t0)/2.8);
+    for(var i=0;i<=steps;i++){
+      var t=t0+(t1-t0)*(steps?i/steps:0);
+      var p=curve.getPointAt(t), tg=curve.getTangentAt(t);
+      var nx=tg.z, nz=-tg.x, off=width/2+0.85, ry=Math.atan2(-tg.z,tg.x);
+      [-1,1].forEach(function(s){
+        var kx=p.x+nx*off*s, kz=p.z+nz*off*s;
+        kerbs.push({x:kx,z:kz,ry:ry,red:(i+(s>0?1:0))%2===0});
+        addCollider(kx,kz,1.18,1.18);
+      });
+    }
+  }
+  function kerbLine(x0,z0,x1,z1){
+    var dx=x1-x0, dz=z1-z0, len=Math.sqrt(dx*dx+dz*dz), steps=Math.floor(len/2.8);
+    var ry=Math.atan2(-dz,dx);
+    for(var i=0;i<=steps;i++){
+      var t=steps?i/steps:0;
+      kerbs.push({x:x0+dx*t,z:z0+dz*t,ry:ry,red:i%2===0});
+    }
+  }
+  /* ---- the entry straight: z=52 widened to 11 m from the
+     fence gap to the roundabout, kerbed both sides ---- */
+  ribbon([[68,52],[80,52],[92,52]],11,0.018);
+  kerbLine(74,58.35,88,58.35); kerbLine(74,45.65,88,45.65);
+  addCollider(81,58.35,7.4,0.45); addCollider(81,45.65,7.4,0.45);
+  /* ---- the roundabout: painted disc, raised island with a
+     red/white kerb ring and the amber cross on a pole ---- */
+  var RB={x:101,z:52,r:13};
+  var rbTex=makeTex(512,512,function(g2,w,h){
+    g2.fillStyle='#222428'; g2.fillRect(0,0,w,h);
+    for(var i=0;i<5200;i++){ g2.fillStyle='rgba(255,255,255,'+(Math.random()*0.05)+')';
+      g2.fillRect(Math.random()*w,Math.random()*h,2,2); }
+    g2.strokeStyle='rgba(236,233,224,0.85)'; g2.lineWidth=7;
+    g2.beginPath(); g2.arc(256,256,244,0,Math.PI*2); g2.stroke();
+    g2.strokeStyle='rgba(255,176,58,0.85)'; g2.lineWidth=6; g2.setLineDash([26,22]);
+    g2.beginPath(); g2.arc(256,256,168,0,Math.PI*2); g2.stroke();
+    g2.setLineDash([]);
+  });
+  var rbDisc=new THREE.Mesh(new THREE.CircleGeometry(RB.r,44),
+    new THREE.MeshStandardMaterial({map:rbTex,roughness:0.97,
+      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
+  rbDisc.rotation.x=-Math.PI/2; rbDisc.position.set(RB.x,0.019,RB.z); rbDisc.renderOrder=1; g.add(rbDisc);
+  var island=new THREE.Mesh(new THREE.CylinderGeometry(5,5.25,0.24,36),
+    new THREE.MeshStandardMaterial({color:0x3a3d42,roughness:0.95}));
+  island.position.set(RB.x,0.12,RB.z); g.add(island);
+  var islTex=makeTex(256,256,function(g2,w,h){
+    for(var i=0;i<16;i++){
+      g2.fillStyle=i%2?'#b02a20':'#e8e4da';
+      g2.beginPath(); g2.moveTo(128,128);
+      g2.arc(128,128,128,i*Math.PI/8,(i+1)*Math.PI/8); g2.closePath(); g2.fill();
+    }
+    g2.fillStyle='#2c2f34'; g2.beginPath(); g2.arc(128,128,104,0,Math.PI*2); g2.fill();
+  });
+  var islTop=new THREE.Mesh(new THREE.CircleGeometry(5.02,36),
+    new THREE.MeshStandardMaterial({map:islTex,roughness:0.95}));
+  islTop.rotation.x=-Math.PI/2; islTop.position.set(RB.x,0.245,RB.z); g.add(islTop);
+  for(var ia=0;ia<8;ia++){
+    var aa=ia*Math.PI/4;
+    addCollider(RB.x+Math.cos(aa)*4.55,RB.z+Math.sin(aa)*4.55,1.6,1.6);
+  }
+  var crossGrp=new THREE.Group(); crossGrp.position.set(RB.x,0,RB.z); g.add(crossGrp);
+  var poleMatD=new THREE.MeshStandardMaterial({color:0x24262a,roughness:0.6,metalness:0.6});
+  var cpole=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,4.4,8),poleMatD);
+  cpole.position.y=2.2; crossGrp.add(cpole);
+  var crossMatD=neonMat(PALETTE.amber,2.4);
+  var cv=new THREE.Mesh(new THREE.BoxGeometry(0.22,1.9,0.22),crossMatD); cv.position.y=5.1; crossGrp.add(cv);
+  var ch=new THREE.Mesh(new THREE.BoxGeometry(1.25,0.22,0.22),crossMatD); ch.position.y=5.35; crossGrp.add(ch);
+  var cglow=glowSprite(PALETTE.amber,5.5,0.32); cglow.position.y=5.1; crossGrp.add(cglow);
+  /* outer kerb ring, with mouths west (entry), north (sweepers)
+     and south (pad connector); the east side is closed */
+  for(var ka=0;ka<48;ka++){
+    var ang=ka/48*Math.PI*2, deg=ang*180/Math.PI;
+    var gapW=Math.abs(((deg-180+540)%360)-180)<26;
+    var gapN=Math.abs(((deg-90+540)%360)-180)<24;
+    var gapS=Math.abs(((deg-270+540)%360)-180)<24;
+    if(gapW||gapN||gapS) continue;
+    var kx2=RB.x+Math.cos(ang)*13.45, kz2=RB.z+Math.sin(ang)*13.45;
+    kerbs.push({x:kx2,z:kz2,ry:Math.atan2(-Math.cos(ang),-Math.sin(ang)),red:ka%2===0,short:true});
+    addCollider(kx2,kz2,0.95,0.95);
+  }
+  /* ---- the linked sweepers: north S-corners into the east
+     hairpin, down to the pad's north-east mouth. One ribbon,
+     kerbed both sides — a track, not a street. ---- */
+  var sweep=ribbon([[101,60],[101,72],[106,82],[116,88.5],[123,84],[126,74],[126,60],[121,48],[114,41]],9.5,0.018);
+  kerbRibbon(sweep,9.5,0.055,0.955);
+  /* ---- the pad connector: roundabout south exit to the pad ---- */
+  ribbon([[101,45],[101,35]],10,0.018);
+  kerbLine(95.35,44.5,95.35,38.6); kerbLine(106.65,44.5,106.65,38.6);
+  addCollider(95.35,41.5,0.45,3.2); addCollider(106.65,41.5,0.45,3.2);
+  /* ---- the drift pad: a parking lot built for sliding —
+     painted drift circles, bays along the south edge, a cone
+     slalom across the middle ---- */
+  var PAD={x:103,z:27,w:38,d:22};
+  var padTex=makeTex(1024,592,function(g2,w,h){
+    g2.fillStyle='#232529'; g2.fillRect(0,0,w,h);
+    for(var i=0;i<9000;i++){ g2.fillStyle='rgba(255,255,255,'+(Math.random()*0.045)+')';
+      g2.fillRect(Math.random()*w,Math.random()*h,2,2); }
+    /* canvas top is the pad's south edge (plane UV) — bays there,
+       the north edge stays clear for the two mouths */
+    g2.strokeStyle='rgba(236,233,224,0.55)'; g2.lineWidth=5;
+    for(var bx=36;bx<w-20;bx+=82){ g2.beginPath(); g2.moveTo(bx,8); g2.lineTo(bx,150); g2.stroke(); }
+    g2.beginPath(); g2.moveTo(20,150); g2.lineTo(w-20,150); g2.stroke();
+    g2.strokeStyle='rgba(236,233,224,0.8)'; g2.lineWidth=6; g2.strokeRect(14,14,w-28,h-28);
+    function ring(cx,cy,r,col,dash){
+      g2.strokeStyle=col; g2.lineWidth=9; g2.setLineDash(dash||[]);
+      g2.beginPath(); g2.arc(cx,cy,r,0,Math.PI*2); g2.stroke(); g2.setLineDash([]);
+    }
+    ring(300,360,148,'rgba(255,176,58,0.85)',[34,20]);
+    ring(300,360,92,'rgba(236,233,224,0.5)');
+    ring(740,350,112,'rgba(255,92,168,0.75)',[30,18]);
+    ring(740,350,64,'rgba(236,233,224,0.5)');
+    g2.fillStyle='rgba(236,233,224,0.16)';
+    g2.font='700 92px "Barlow Condensed","Arial Narrow",sans-serif';
+    g2.textAlign='center'; g2.fillText('DRIFT PAD',w/2,262);
+  });
+  var pad=new THREE.Mesh(new THREE.PlaneGeometry(PAD.w,PAD.d),
+    new THREE.MeshStandardMaterial({map:padTex,roughness:0.97,
+      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
+  pad.rotation.x=-Math.PI/2; pad.position.set(PAD.x,0.017,PAD.z); pad.renderOrder=1; g.add(pad);
+  /* pad perimeter kerbs: south/east/west closed, north closed
+     except the connector mouth (x 96–106) and the sweeper
+     mouth (x 108–116) */
+  kerbLine(85,15.15,121,15.15); addCollider(PAD.x,15.15,19.4,0.45);
+  kerbLine(122.85,17,122.85,37); addCollider(122.85,PAD.z,0.45,11.4);
+  kerbLine(83.15,17,83.15,37); addCollider(83.15,PAD.z,0.45,11.4);
+  kerbLine(84.5,38.85,95.5,38.85); addCollider(90,38.85,6.4,0.45);
+  kerbLine(116.5,38.85,121.5,38.85); addCollider(119,38.85,3.4,0.45);
+  addCollider(107,38.85,1.2,0.45); kerbs.push({x:107,z:38.85,ry:0,red:true});
+  /* cones: slalom across the pad, rings around the drift
+     circles, clipping cones on the sweeper apexes and the
+     roundabout island edge. Paint-and-plastic only — no
+     colliders, clipping one costs nothing but pride. */
+  for(var si=0;si<5;si++) cones.push({x:92+si*5.5,z:27+(si%2?2.6:-2.6)});
+  for(var ci=0;ci<8;ci++){
+    var ca=ci/8*Math.PI*2;
+    cones.push({x:95.1+Math.cos(ca)*5.6,z:29.4+Math.sin(ca)*5.6});
+    cones.push({x:111.5+Math.cos(ca)*4.3,z:29+Math.sin(ca)*4.3});
+  }
+  [[104.6,79.5],[114.5,86.8],[122.6,80.5],[123.4,66],[119.5,50.5]].forEach(function(p){
+    cones.push({x:p[0],z:p[1]});
+  });
+  for(var ri=0;ri<4;ri++){
+    var ra=ri*Math.PI/2+Math.PI/4;
+    cones.push({x:RB.x+Math.cos(ra)*6.1,z:RB.z+Math.sin(ra)*6.1});
+  }
+  /* tire stacks guarding the hairpin, the mouths and pad corners */
+  [[129.6,68],[128.8,79],[92.5,60.5],[109.5,60.5],[84.5,39.8],[121.5,39.8],[84.5,14.2],[121.5,14.2]].forEach(function(p){
+    for(var ti=0;ti<3;ti++) tires.push({x:p[0],z:p[1],y:0.17+ti*0.33,red:ti===1});
+    addCollider(p[0],p[1],0.55,0.55);
+  });
+  /* floodlights: emissive heads + glow, two real point lights */
+  [[88,40.5],[118,40.5],[86,13.6],[120,13.6],[93.5,71],[117,93.5]].forEach(function(p){
+    var fp=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.1,6.4,8),poleMatD);
+    fp.position.set(p[0],3.2,p[1]); g.add(fp);
+    addCollider(p[0],p[1],0.14,0.14);
+    box(0.95,0.16,0.34,new THREE.MeshStandardMaterial({color:0x554a33,emissive:0xffc37a,emissiveIntensity:2.6}),p[0],6.45,p[1]);
+    var fg=glowSprite(0xffc37a,4.2,0.34); fg.position.set(p[0],6.35,p[1]); g.add(fg);
+  });
+  var padLight=new THREE.PointLight(0xffc37a,70,46,1.8); padLight.position.set(PAD.x,7.5,PAD.z); g.add(padLight);
+  var rbLight=new THREE.PointLight(0xffb03a,55,38,1.9); rbLight.position.set(RB.x,7.5,RB.z); g.add(rbLight);
+  /* pines on the grass that is left — infield and west verge */
+  var pineMatD=new THREE.MeshStandardMaterial({color:0x152419,roughness:1});
+  var trunkMatD=new THREE.MeshStandardMaterial({color:0x2c2119,roughness:1});
+  [[79,70],[84,85],[78,94],[91,95],[79,27],[79,19],[112,95]].forEach(function(p,i){
+    var cone=new THREE.Mesh(new THREE.ConeGeometry(1.6+((i*31)%10)/10*0.5,4.8,7),pineMatD);
+    cone.position.set(p[0],2.4,p[1]); g.add(cone);
+    var cone2=new THREE.Mesh(new THREE.ConeGeometry(1.05,2.7,7),pineMatD);
+    cone2.position.set(p[0],4.5,p[1]); g.add(cone2);
+    var trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,0.7,7),trunkMatD);
+    trunk.position.set(p[0],0.35,p[1]); g.add(trunk);
+    addCollider(p[0],p[1],0.3,0.3);
+  });
+  /* ---- the arch over the entry + start/finish line ---- */
+  [45.4,58.6].forEach(function(pz){
+    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.17,5.4,8),poleMatD);
+    post.position.set(76,2.7,pz); g.add(post);
+    addCollider(76,pz,0.22,0.22);
+  });
+  var archTex=makeTex(1024,128,function(g2,w,h){
+    g2.fillStyle='#0b0c0e'; g2.fillRect(0,0,w,h);
+    g2.strokeStyle='rgba(255,176,58,0.6)'; g2.lineWidth=3; g2.strokeRect(6,6,w-12,h-12);
+    g2.textAlign='center';
+    g2.fillStyle='#f3e7cf'; g2.font='64px "UnifrakturMaguntia","Old English Text MT",serif';
+    g2.fillText('DTL DRIFT PARK',w/2,62);
+    g2.fillStyle='#ffb03a'; g2.font='700 34px "Barlow Condensed","Arial Narrow",sans-serif';
+    g2.fillText('D R I F T   C O U R S E   ·   S T A R T / F I N I S H',w/2,106);
+  });
+  var archMat=new THREE.MeshBasicMaterial({map:archTex});
+  [-1,1].forEach(function(s){
+    var banner=new THREE.Mesh(new THREE.PlaneGeometry(13.2,1.65),archMat);
+    banner.position.set(76+s*0.06,4.75,52); banner.rotation.y=s<0?-Math.PI/2:Math.PI/2; g.add(banner);
+  });
+  box(0.16,0.16,13.4,poleMatD,76,5.62,52);
+  var startTex=makeTex(64,256,function(g2,w,h){
+    for(var r=0;r<8;r++) for(var c=0;c<2;c++){
+      g2.fillStyle=(r+c)%2?'#e8e4da':'#141518'; g2.fillRect(c*32,r*32,32,32);
+    }
+  });
+  var startLine=flat(1.7,11,new THREE.MeshStandardMaterial({map:startTex,roughness:0.9,
+    polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),80,0.03,52);
+  startLine.renderOrder=2;
+  /* ---- town dressing: chevron paint on the z=52 street
+     pointing east, and a verge sign before the fence gap ---- */
+  var chevTex=makeTex(128,128,function(g2,w,h){
+    g2.clearRect(0,0,w,h);
+    g2.strokeStyle='rgba(255,176,58,0.85)'; g2.lineWidth=17; g2.lineCap='square';
+    [26,66].forEach(function(x){
+      g2.beginPath(); g2.moveTo(x,26); g2.lineTo(x+34,64); g2.lineTo(x,102); g2.stroke();
+    });
+  });
+  var chevMat=new THREE.MeshStandardMaterial({map:chevTex,transparent:true,roughness:0.97,
+    depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  [10,40,62].forEach(function(cx){
+    var ch2=flat(3.2,3.2,chevMat,cx,0.032,52); ch2.renderOrder=2;
+  });
+  var signPost=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,2.7,8),poleMatD);
+  signPost.position.set(58,1.35,57.6); g.add(signPost);
+  addCollider(58,57.6,0.1,0.1);
+  var signTexD=makeTex(512,160,function(g2,w,h){
+    g2.fillStyle='#0d1410'; g2.fillRect(0,0,w,h);
+    g2.strokeStyle='#ffb03a'; g2.lineWidth=6; g2.strokeRect(8,8,w-16,h-16);
+    g2.textAlign='center';
+    g2.fillStyle='#f3e7cf'; g2.font='700 72px "Barlow Condensed","Arial Narrow",sans-serif';
+    g2.fillText('DRIFT PARK',w/2,78);
+    g2.fillStyle='#ffb03a'; g2.font='600 42px "Barlow Condensed","Arial Narrow",sans-serif';
+    g2.fillText('STRAIGHT AHEAD',w/2,130);
+  });
+  var dirSign=new THREE.Mesh(new THREE.PlaneGeometry(3.1,0.97),
+    new THREE.MeshBasicMaterial({map:signTexD,side:THREE.DoubleSide}));
+  dirSign.position.set(58,2.45,57.6); dirSign.rotation.y=-Math.PI/2+0.25; g.add(dirSign);
+  /* ---- the district fence: east wall + north/south extensions
+     of the town fence line ---- */
+  var fenceMatD=new THREE.MeshStandardMaterial({color:0x27232b,roughness:1});
+  box(0.35,2.1,91,fenceMatD,132.5,1.05,55);
+  box(61,2.1,0.35,fenceMatD,102,1.05,100.6);
+  box(61,2.1,0.35,fenceMatD,102,1.05,10.2);
+  addCollider(132.5,55,0.3,45.7);
+  addCollider(102,100.6,30.7,0.3);
+  addCollider(102,10.2,30.7,0.3);
+  /* ---- instanced kerbs / cones / tires: three draw calls ---- */
+  function instanced(geo,mat,list,place){
+    var im=new THREE.InstancedMesh(geo,mat,list.length);
+    var m4=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler(),
+        v=new THREE.Vector3(), sc=new THREE.Vector3(1,1,1), col=new THREE.Color();
+    list.forEach(function(it,i){
+      place(it,v,e,sc);
+      q.setFromEuler(e); m4.compose(v,q,sc); im.setMatrixAt(i,m4);
+      if(it.red!==undefined){ col.set(it.red?0xb02a20:0xe8e4da); im.setColorAt(i,col); }
+    });
+    if(im.instanceColor) im.instanceColor.needsUpdate=true;
+    g.add(im); return im;
+  }
+  instanced(new THREE.BoxGeometry(2.6,0.3,0.55),
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.85}),kerbs,
+    function(it,v,e,sc){ v.set(it.x,0.15,it.z); e.set(0,it.ry,0); sc.set(it.short?0.65:1,1,1); });
+  instanced(new THREE.ConeGeometry(0.21,0.55,10),
+    new THREE.MeshStandardMaterial({color:0xd8541e,roughness:0.7,emissive:0x571f08,emissiveIntensity:0.5}),cones,
+    function(it,v,e,sc){ v.set(it.x,0.275,it.z); e.set(0,0,0); sc.set(1,1,1); });
+  instanced(new THREE.TorusGeometry(0.34,0.16,8,16),
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95}),tires,
+    function(it,v,e,sc){ v.set(it.x,it.y,it.z); e.set(Math.PI/2,0,0); sc.set(1,1,1); });
+
+  /* ---- the gated course ---- */
+  var GATES=[
+    {x:101,z:63,dx:0,dz:1,label:'Roundabout'},
+    {x:112,z:86.5,dx:1,dz:0.3,label:'Sweepers'},
+    {x:126,z:68,dx:0,dz:-1,label:'Hairpin'},
+    {x:119,z:45,dx:-0.8,dz:-0.6,label:'Pad mouth'},
+    {x:110,z:31,dx:-1,dz:-0.2,label:'Drift pad'},
+    {x:93,z:27,dx:-1,dz:0,label:'Slalom'},
+    {x:101,z:41.5,dx:0,dz:1,label:'Home straight'}
+  ];
+  var START={x:80,z:52};
+  var PAR_GOLD=32, PAR_SILVER=45, LIMIT=120;
+  var gateMatDim=new THREE.MeshStandardMaterial({color:0x2a1e08,emissive:0xffb03a,
+    emissiveIntensity:0.55,transparent:true,opacity:0.5,roughness:0.4});
+  var gateMatNext=new THREE.MeshStandardMaterial({color:0x0c2412,emissive:0x2fe07a,
+    emissiveIntensity:2.4,roughness:0.4});
+  var gateMeshes=GATES.map(function(gt){
+    var ring=new THREE.Mesh(new THREE.TorusGeometry(3.1,0.13,8,36),gateMatDim);
+    ring.position.set(gt.x,3.15,gt.z);
+    ring.rotation.y=Math.atan2(gt.dx,gt.dz);
+    g.add(ring); return ring;
+  });
+  var beam=new THREE.Mesh(new THREE.CylinderGeometry(0.85,0.85,11,14,1,true),
+    new THREE.MeshBasicMaterial({color:0x2fe07a,transparent:true,opacity:0.13,
+      depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));
+  beam.position.y=5.5; beam.visible=false; g.add(beam);
+  var hud=document.getElementById('courseHud');
+  var course={active:false,gate:0,t:0,cool:0,best:0,hudTxt:''};
+  function setHud(txt){
+    if(txt===course.hudTxt) return; course.hudTxt=txt;
+    if(hud){ hud.textContent=txt; hud.classList.toggle('show',!!txt); }
+  }
+  function showGate(){
+    gateMeshes.forEach(function(m,i){ m.material=(course.active&&i===course.gate)?gateMatNext:gateMatDim; });
+    if(course.active){
+      var gt=course.gate<GATES.length?GATES[course.gate]:START;
+      beam.position.x=gt.x; beam.position.z=gt.z; beam.visible=true;
+    } else beam.visible=false;
+  }
+  function startCourse(){
+    course.active=true; course.gate=0; course.t=0; showGate();
+    toast('Drift course — 7 gates, finish back through the arch. Gold under '+PAR_GOLD+'s.',3200);
+  }
+  function endCourse(msg){
+    course.active=false; course.cool=4; showGate(); setHud('');
+    if(msg) toast(msg,3000);
+  }
+  function finishCourse(){
+    var t=course.t, pay, rp, word;
+    if(t<=PAR_GOLD){ pay=160; rp=6; word='GOLD'; }
+    else if(t<=PAR_SILVER){ pay=100; rp=4; word='SILVER'; }
+    else { pay=60; rp=2; word='FINISH'; }
+    var bestTxt='';
+    if(!course.best||t<course.best){ course.best=t; bestTxt=' · new best'; }
+    if(typeof GTASystem!=='undefined') GTASystem.earn(pay);
+    if(typeof LoopSystem!=='undefined'&&LoopSystem.addRep) LoopSystem.addRep(rp);
+    endCourse(word+' — '+t.toFixed(1)+'s'+bestTxt+'. +$'+pay+' · +'+rp+' rep');
+  }
+  var pulse=0;
+  function update(dt){
+    pulse+=dt;
+    crossGrp.rotation.y+=dt*0.35;
+    if(course.cool>0) course.cool-=dt;
+    var driving=(typeof DriveSystem!=='undefined'&&DriveSystem.driving&&DriveSystem.veh);
+    if(!driving){
+      if(course.active) endCourse('Drift course dropped — get back in and run it again.');
+      return;
+    }
+    var vp=DriveSystem.veh.group.position;
+    function near(x,z,r){ var dx=vp.x-x,dz=vp.z-z; return dx*dx+dz*dz<r*r; }
+    if(!course.active){
+      if(course.cool<=0&&DriveSystem.speed>2&&near(START.x,START.z,6.5)) startCourse();
+      return;
+    }
+    course.t+=dt;
+    if(course.t>LIMIT){ endCourse('Drift course — out of time. Run it again.'); return; }
+    var target=course.gate<GATES.length?GATES[course.gate]:START;
+    var s=1+Math.sin(pulse*5)*0.05;
+    if(course.gate<GATES.length) gateMeshes[course.gate].scale.set(s,s,s);
+    setHud('DRIFT COURSE · '+(course.gate<GATES.length?('GATE '+(course.gate+1)+'/7 · '+target.label.toUpperCase()):'FINISH')+' · '+course.t.toFixed(1)+'s');
+    if(near(target.x,target.z,6.5)){
+      if(course.gate>=GATES.length){ finishCourse(); return; }
+      gateMeshes[course.gate].scale.set(1,1,1);
+      course.gate++; showGate();
+      toast(course.gate>=GATES.length?'Last stretch — through the arch!':
+        'Gate '+course.gate+' of 7 — '+GATES[course.gate].label+' next.',1500);
+    }
+  }
+  function mapBlips(){
+    if(course.active){
+      var gt=course.gate<GATES.length?GATES[course.gate]:START;
+      return [{x:gt.x,z:gt.z,color:'#2fe07a',big:true}];
+    }
+    return [{x:RB.x,z:RB.z,color:'#ffb03a',big:false}];
+  }
+  showGate();
+  return { update:update, mapBlips:mapBlips,
+    state:function(){ return {active:course.active,gate:course.gate,
+      t:Math.round(course.t*10)/10,best:Math.round(course.best*10)/10,
+      kerbs:kerbs.length,cones:cones.length,colliders:colliders.length}; } };
+})();
+window.__DRIFTMAP__=DriftMapSystem; // headless verification hook, same spirit as __DRIVE__
 
 /* ================= v41: THE CLUB (ClubSystem) =================
    The strip club's life: a dancer on the stage and the room's
@@ -6970,7 +7619,7 @@ var TrafficSystem=(function(){
 })();
 
 /* ================= DRIVING + DRIFT (pass 1b) =================
-   One module owns every drivable vehicle — the three garage
+   One module owns every drivable vehicle — the five garage
    cars and any traffic car — through one small shape:
    {group, spec}. Getting in removes the vehicle's parked
    collider; getting out drops a fresh one where it was left.
@@ -7001,6 +7650,8 @@ var DriftPhysics=(function(){
     civic:{driftEase:0.82,stability:1.06,recovery:1.22,handbrake:1.18,grip:1.05},   // FWD: handbrake rotates it, power won't
     s15:{driftEase:1.26,stability:1.0,recovery:0.92,handbrake:1.05,grip:0.96},     // RWD drift car
     lambo:{driftEase:0.68,stability:1.20,recovery:1.38,handbrake:0.9,grip:1.20},   // AWD grip monster
+    r34:{driftEase:0.95,stability:1.14,recovery:1.18,handbrake:1.0,grip:1.14},     // AWD GT-R: planted, slides when asked
+    rx7:{driftEase:1.18,stability:0.96,recovery:1.02,handbrake:1.08,grip:1.0},     // light rotary RWD: eager to rotate
     prius:{driftEase:0.85,stability:0.92,recovery:1.0,handbrake:1.0,grip:0.95}
   };
   var DEFAULT_CHAR={driftEase:0.95,stability:0.98,recovery:1.0,handbrake:1.0,grip:0.98};
@@ -7560,7 +8211,7 @@ var DriveSystem={
       var pm=Math.sqrt(pushX*pushX+pushZ*pushZ);
       if(pm>0.0001) this._hit=DriftPhysics.collide(s,pushX/pm,pushZ/pm);
     }
-    gp.x=Math.max(-70.6,Math.min(70.6,gp.x));
+    gp.x=Math.max(-70.6,Math.min(130.4,gp.x)); // pass 1c: drift park included
     gp.z=Math.max(-9.3,Math.min(98.6,gp.z));
     s.x=gp.x; s.z=gp.z;
     gp.y=0;
@@ -7837,7 +8488,7 @@ var GTASystem=(function(){
       if(gp.x>-12.9&&gp.x<12.9&&gp.z>-9.9&&gp.z<10.1) gp.z=11.6;
       c.lastX=gp.x; c.lastZ=gp.z;
     }
-    gp.x=Math.max(-70.4,Math.min(70.4,gp.x));
+    gp.x=Math.max(-70.4,Math.min(130.4,gp.x)); // pass 1c: cops follow into the drift park
     gp.z=Math.max(-9.2,Math.min(98.4,gp.z));
     c.group.rotation.y=c.heading;
     for(i=0;i<c.spinWheels.length;i++) c.spinWheels[i].rotation.x+=c.speed*dt/0.33;
@@ -7894,6 +8545,18 @@ var GTASystem=(function(){
     mg.strokeStyle='#2e3640'; mg.lineCap='butt'; mg.lineWidth=8*scale;
     [-30,0,30].forEach(function(x){ mg.beginPath(); mg.moveTo(mx(x),mz(-12)); mg.lineTo(mx(x),mz(102)); mg.stroke(); });
     [22,52,82].forEach(function(z){ mg.beginPath(); mg.moveTo(mx(-74),mz(z)); mg.lineTo(mx(74),mz(z)); mg.stroke(); });
+    /* pass 1c: the drift park — entry straight, roundabout ring,
+       sweeper ribbon, pad connector and the pad itself */
+    mg.lineWidth=10*scale;
+    mg.beginPath(); mg.moveTo(mx(68),mz(52)); mg.lineTo(mx(101),mz(52)); mg.stroke();
+    mg.beginPath(); mg.arc(mx(101),mz(52),9*scale,0,Math.PI*2); mg.stroke();
+    mg.lineWidth=8*scale; mg.lineJoin='round';
+    mg.beginPath();
+    [[101,60],[101,72],[106,82],[116,88.5],[123,84],[126,74],[126,60],[121,48],[114,41]]
+      .forEach(function(p,i){ if(i===0) mg.moveTo(mx(p[0]),mz(p[1])); else mg.lineTo(mx(p[0]),mz(p[1])); });
+    mg.stroke();
+    mg.beginPath(); mg.moveTo(mx(101),mz(45)); mg.lineTo(mx(101),mz(35)); mg.stroke();
+    mg.fillStyle='#2e3640'; mg.fillRect(mx(84),mz(16),38*scale,22*scale);
     mg.fillStyle='rgba(255,176,58,0.28)'; mg.fillRect(mx(-13),mz(-10),26*scale,20*scale);
     mg.strokeStyle='#ffb03a'; mg.lineWidth=2; mg.strokeRect(mx(-13),mz(-10),26*scale,20*scale);
     mg.fillStyle='#ff5ca8'; mg.fillRect(mx(47)-4,mz(63)-4,8,8);
@@ -7903,6 +8566,13 @@ var GTASystem=(function(){
       for(bi=0;bi<bl.length;bi++){
         mg.fillStyle=bl[bi].color;
         mg.beginPath(); mg.arc(mx(bl[bi].x),mz(bl[bi].z),bl[bi].big?6:4,0,Math.PI*2); mg.fill();
+      }
+    }
+    if(typeof DriftMapSystem!=='undefined'&&DriftMapSystem.mapBlips){ // pass 1c: drift park / next course gate
+      var db=DriftMapSystem.mapBlips(), di;
+      for(di=0;di<db.length;di++){
+        mg.fillStyle=db[di].color;
+        mg.beginPath(); mg.arc(mx(db[di].x),mz(db[di].z),db[di].big?6:4.5,0,Math.PI*2); mg.fill();
       }
     }
     var tv=TrafficSystem.vehicles(), i, gp;
@@ -8079,7 +8749,7 @@ window.__GTA__=GTASystem; // headless verification hook, same spirit as __DRIVE_
 /* ================= SLICE 3: THE PURPOSE LOOP (LoopSystem) =================
    "Run the garage by night", on top of the world that is already
    there. Earn cash + rep, spend it in the shop, unlock cars in
-   order Civic -> S15 -> Gallardo. The loop invites, never gates:
+   order Civic -> S15 -> RX-7 -> R34 -> Gallardo. The loop invites, never gates:
    walking around, stealing cars, the diner, the club and the
    sandbox all work exactly as before with no job running.
    Cash lives in GTASystem (earn/spend/money); rep, mods, unlocks
@@ -8094,12 +8764,12 @@ window.__GTA__=GTASystem; // headless verification hook, same spirit as __DRIVE_
    ride height, camber, bolt-on aero, and six three-stage
    tuning parts (engine, boost, suspension, tires, brakes,
    weight) that feed DriveSystem through perfFor(). Visual
-   parts are buy-once / equip-anytime per car. The drift map
-   layout (1c) is a later pass and deliberately not touched. */
+   parts are buy-once / equip-anytime per car. Pass 1c (the
+   drift park east of the fence) lives in DriftMapSystem. */
 var LoopSystem=(function(){
   var SAVE_KEY='garage-loop-v1';
   var rep=0, jobsDone=0, racesWon=0;
-  var unlocked={s15:false,gallardo:false};
+  var unlocked={s15:false,rx7:false,r34:false,gallardo:false};
   var mods={}; // carId -> {paint,wheels,stance,grip,top}
   var ownedBlanks=[]; // {kind,color,x,z,heading,veh}
   var photoLast={}; // spotId -> Date.now() of last snap
@@ -8134,9 +8804,11 @@ var LoopSystem=(function(){
     {id:'north',name:'North end',x:12,z:82}
   ];
   var GARAGE_JOBS=[
+    {id:'boost',name:'Boost leak test',desc:'Pressure-test the R34',pay:40,x:-10},
     {id:'wheels',name:'Wheel swap',desc:'Swap a set of wheels on the lift',pay:30,x:-5},
     {id:'oil',name:'Oil change',desc:'Oil + filter on the Civic',pay:25,x:0},
-    {id:'detail',name:'Detail the bay',desc:'Wash, wax, make it shine',pay:20,x:5}
+    {id:'detail',name:'Detail the bay',desc:'Wash, wax, make it shine',pay:20,x:5},
+    {id:'rotary',name:'Rotary compression check',desc:'Compression-test the RX-7',pay:35,x:10}
   ];
   /* ---- modification catalog (pass 1a) ----
      One data table drives the whole shop: every visual slot is
@@ -8233,6 +8905,8 @@ var LoopSystem=(function(){
   var PRICE={paint:80,wheels:90};
   var UNLOCKS={
     s15:{price:600,rep:10,name:'S15'},
+    rx7:{price:900,rep:15,name:'RX-7'},
+    r34:{price:1500,rep:25,name:'R34'},
     gallardo:{price:2500,rep:40,name:'Gallardo'}
   };
   var shopCarId='civic', shopCat='style';
@@ -8328,7 +9002,7 @@ var LoopSystem=(function(){
     if(!d) return;
     if(typeof d.money==='number') GTASystem.setMoney(d.money);
     if(typeof d.rep==='number') rep=d.rep;
-    if(d.unlocked){ unlocked.s15=!!d.unlocked.s15; unlocked.gallardo=!!d.unlocked.gallardo; }
+    if(d.unlocked){ unlocked.s15=!!d.unlocked.s15; unlocked.rx7=!!d.unlocked.rx7; unlocked.r34=!!d.unlocked.r34; unlocked.gallardo=!!d.unlocked.gallardo; }
     if(d.mods) mods=d.mods;
     if(typeof d.jobsDone==='number') jobsDone=d.jobsDone;
     if(typeof d.racesWon==='number') racesWon=d.racesWon;
@@ -8345,21 +9019,34 @@ var LoopSystem=(function(){
     return {money:GTASystem.money(),rep:rep,jobsDone:jobsDone,racesWon:racesWon};
   }
 
-  /* ---- the beacon: a gold ring + light beam on the active target ---- */
+  /* ---- the beacon: a gold ring + light beam on the active target.
+     Visibility lives on the ring/beam themselves, never on the
+     group: WorldSystem owns top-level visibility for zone
+     culling and forces every garage-zone group visible, which
+     used to resurrect this ring at the origin — parked around
+     the Civic in Bay 3 — even with no job running. ---- */
+  var beaconOn=false;
   function makeBeacon(){
-    var g=new THREE.Group();
+    var g=new THREE.Group(); g.name='job-beacon';
     beaconMat=new THREE.MeshBasicMaterial({color:0xffb03a,transparent:true,opacity:0.9,side:THREE.DoubleSide,depthWrite:false});
     var ring=new THREE.Mesh(new THREE.TorusGeometry(3,0.14,8,40),beaconMat);
-    ring.rotation.x=-Math.PI/2; ring.position.y=0.15; g.add(ring);
+    ring.rotation.x=-Math.PI/2; ring.position.y=0.15; ring.visible=false; g.add(ring);
     beamMat=new THREE.MeshBasicMaterial({color:0xffb03a,transparent:true,opacity:0.14,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
     var beam=new THREE.Mesh(new THREE.CylinderGeometry(0.9,0.9,9,14,1,true),beamMat);
-    beam.position.y=4.5; g.add(beam);
-    g.visible=false; scene.add(g);
+    beam.position.y=4.5; beam.visible=false; g.add(beam);
+    scene.add(g);
     beacon=g;
   }
   makeBeacon();
-  function showBeacon(x,z){ if(!beacon) return; beacon.position.set(x,0,z); beacon.visible=true; }
-  function hideBeacon(){ if(beacon) beacon.visible=false; }
+  function showBeacon(x,z){
+    if(!beacon) return;
+    beacon.position.set(x,0,z); beaconOn=true;
+    beacon.children.forEach(function(o){ o.visible=true; });
+  }
+  function hideBeacon(){
+    beaconOn=false;
+    if(beacon) beacon.children.forEach(function(o){ o.visible=false; });
+  }
   function vehPos(){
     if(DriveSystem.driving&&DriveSystem.veh) return DriveSystem.veh.group.position;
     return null;
@@ -8480,9 +9167,8 @@ var LoopSystem=(function(){
     return null;
   }
   function isLocked(carId){
-    if(carId==='s15') return !unlocked.s15;
-    if(carId==='lambo') return !unlocked.gallardo;
-    return false;
+    var k=carId==='lambo'?'gallardo':carId;
+    return UNLOCKS[k]?!unlocked[k]:false;
   }
   function isModPart(o){
     while(o){ if(o.userData&&o.userData.modPart) return true; o=o.parent; }
@@ -8509,6 +9195,8 @@ var LoopSystem=(function(){
     return out;
   }
   function paintMats(veh){
+    if(veh.spec.procedural)
+      return collectMats(veh,'_modPaintMats',function(o,m){ return m.name==='paint'; });
     var base=new THREE.Color(veh._loopBasePaint!==undefined?veh._loopBasePaint:(veh.spec.color||0x707880));
     if(veh.spec.id==='civic'){
       /* The Civic body shell shares PaletteMaterial003 with the
@@ -8553,6 +9241,8 @@ var LoopSystem=(function(){
     });
   }
   function rimMats(veh){
+    if(veh.spec.procedural)
+      return collectMats(veh,'_modRimMats',function(o,m){ return m.name==='rim'; });
     var base=new THREE.Color(veh.spec.rimColor!==undefined?veh.spec.rimColor:0x9aa0a8);
     return collectMats(veh,'_modRimMats',function(o,m){
       var name=m.name||'', mesh=o.name||'';
@@ -8801,7 +9491,7 @@ var LoopSystem=(function(){
     var camberRad=(catalogFind(CAMBERS,m.camber)||CAMBERS[0]).deg*Math.PI/180;
     if(veh.spinWheels) veh.spinWheels.forEach(function(spin){
       var steer=spin.parent;
-      if(steer&&steer!==veh.group) steer.rotation.z=(steer.position.x>=0?1:-1)*camberRad;
+      if(steer&&steer!==veh.group) steer.rotation.z=(steer.userData.baseCamber||0)+(steer.position.x>=0?1:-1)*camberRad;
     });
     if(buildModGroup(veh,m)) renderer.shadowMap.needsUpdate=true;
   }
@@ -8938,7 +9628,7 @@ var LoopSystem=(function(){
   }
   function renderJobs(){
     var h='';
-    h+='<div class="lpRow"><div class="lpInfo"><div class="lpName">Garage jobs</div><div class="lpDesc">Walk up to a bay and press E — wheel swap $30, oil change $25, detail $20. About 5 seconds each.</div></div></div>';
+    h+='<div class="lpRow"><div class="lpInfo"><div class="lpName">Garage jobs</div><div class="lpDesc">Walk up to a bay and press E — boost leak test $40, rotary check $35, wheel swap $30, oil change $25, detail $20. About 5 seconds each.</div></div></div>';
     DESTS.forEach(function(d){
       h+=rowHTML('Delivery — '+d.name,'Drive a part across town in 100s. Heat pays more: $45 + $15 per wanted star.','from $45',
         '<button type="button" data-act="delivery" data-id="'+d.id+'">START</button>');
@@ -8960,6 +9650,8 @@ var LoopSystem=(function(){
     var list=[
       {id:'civic',label:'Civic',locked:false},
       {id:'s15',label:'S15',locked:!unlocked.s15},
+      {id:'rx7',label:'RX-7',locked:!unlocked.rx7},
+      {id:'r34',label:'R34',locked:!unlocked.r34},
       {id:'lambo',label:'Gallardo',locked:!unlocked.gallardo}
     ];
     ownedBlanks.forEach(function(b){
@@ -9054,11 +9746,15 @@ var LoopSystem=(function(){
       });
     } else { /* garage: unlocks + buy another car */
       h+=sectionHTML('Unlock Cars','Opens a bay car for building. You can already drive them — this is for mods.');
-      if(!unlocked.s15) h+=rowHTML('Unlock the S15','Needs 10 rep.','$600',
-        '<button type="button" data-act="unlock" data-id="s15">UNLOCK</button>');
-      if(!unlocked.gallardo) h+=rowHTML('Unlock the Gallardo','Needs 40 rep.','$2,500',
-        '<button type="button" data-act="unlock" data-id="gallardo">UNLOCK</button>');
-      if(unlocked.s15&&unlocked.gallardo)
+      var anyLocked=false;
+      Object.keys(UNLOCKS).forEach(function(k){
+        if(unlocked[k]) return;
+        anyLocked=true;
+        var u=UNLOCKS[k];
+        h+=rowHTML('Unlock the '+u.name,'Needs '+u.rep+' rep.','$'+u.price.toLocaleString('en-US'),
+          '<button type="button" data-act="unlock" data-id="'+k+'">UNLOCK</button>');
+      });
+      if(!anyLocked)
         h+='<div class="lpRow"><div class="lpInfo"><div class="lpDesc">Every bay car is open for building.</div></div></div>';
       h+=sectionHTML('Buy a Car','Plain, unbranded — parked by the garage, yours to drive and build.');
       BLANK_SHOP.forEach(function(b){
@@ -9094,9 +9790,9 @@ var LoopSystem=(function(){
     });
     h+='</div>';
     if(car.locked&&shopCat!=='garage'){
-      var u=car.id==='s15'?UNLOCKS.s15:UNLOCKS.gallardo;
+      var ukey=car.id==='lambo'?'gallardo':car.id, u=UNLOCKS[ukey];
       h+=rowHTML('Unlock the '+u.name,'Opens the '+u.name+' for building. Needs '+u.rep+' rep.','$'+u.price.toLocaleString('en-US'),
-        '<button type="button" data-act="unlock" data-id="'+(car.id==='s15'?'s15':'gallardo')+'">UNLOCK</button>');
+        '<button type="button" data-act="unlock" data-id="'+ukey+'">UNLOCK</button>');
       h+='<div class="lpRow"><div class="lpInfo"><div class="lpDesc">Or pick the Civic above — it is yours to build from the start.</div></div></div>';
       return h;
     }
@@ -9169,7 +9865,7 @@ var LoopSystem=(function(){
   function update(dt,t){
     if(typeof started!=='undefined'&&!started) return;
     refreshHUD();
-    if(beacon&&beacon.visible){
+    if(beacon&&beaconOn){
       var s=1+0.07*Math.sin((t||0)*3);
       beacon.scale.set(s,1,s);
       if(beaconMat) beaconMat.opacity=0.65+0.25*Math.sin((t||0)*3);
@@ -9284,7 +9980,7 @@ var LoopSystem=(function(){
     catalog:{paints:PAINTS,finishes:FINISHES,underglow:UNDERGLOW,rims:RIMS,wheelStyles:WHEEL_STYLES,
       rideHeights:RIDE_HEIGHTS,cambers:CAMBERS,aero:AERO_PARTS,tuning:TUNING},
     state:function(){ return {rep:rep,money:GTASystem.money(),active:active?{type:active.type}:null,
-      unlocked:{s15:unlocked.s15,gallardo:unlocked.gallardo},mods:mods,
+      unlocked:{s15:unlocked.s15,rx7:unlocked.rx7,r34:unlocked.r34,gallardo:unlocked.gallardo},mods:mods,
       shopCarId:shopCarId,shopCat:shopCat,
       ownedBlanks:ownedBlanks.length,jobsDone:jobsDone,racesWon:racesWon}; }
   };
@@ -9633,10 +10329,12 @@ try{ ConsoleUI=(function(){
   if(isTouch&&pressEl) pressEl.textContent='TAP TO START';
   if(isTouch&&pressHint) pressHint.textContent='TAP ANYWHERE TO CONTINUE';
   var LINEUP='<h3>TONIGHT AT THE SHOP</h3>'
-    +'<p class="tagline">Three bays, ten interactions hiding in plain sight — <b>flip the lights, start the engines</b>, then take the back door into <b>the apartment</b> and make yourself at home. Or roll up a bay door, <b>drive out into town</b>, and help yourself to a passing Prius.</p>'
+    +'<p class="tagline">Five bays, fourteen interactions hiding in plain sight — <b>flip the lights, start the engines</b>, then take the back door into <b>the apartment</b> and make yourself at home. Or roll up a bay door, <b>drive out into town</b>, and help yourself to a passing Prius.</p>'
+    +'<div class="carRow"><span class="bayNo">BAY 1</span><span class="carName">Nissan Skyline GT-R R34</span><span class="carTag">Godzilla</span></div>'
     +'<div class="carRow"><span class="bayNo">BAY 2</span><span class="carName">Nissan Silvia S15</span><span class="carTag">drift build</span></div>'
     +'<div class="carRow"><span class="bayNo">BAY 3</span><span class="carName">1998 Honda Civic</span><span class="carTag">your car</span></div>'
     +'<div class="carRow"><span class="bayNo">BAY 4</span><span class="carName">Lamborghini Gallardo</span><span class="carTag">V10</span></div>'
+    +'<div class="carRow"><span class="bayNo">BAY 5</span><span class="carName">Mazda RX-7 FD</span><span class="carTag">rotary · pop-ups</span></div>'
     +'<div class="carRow"><span class="bayNo">DOOR</span><span class="carName">The Apartment</span><span class="carTag">back wall · 4 more finds</span></div>'
     +'<div class="carRow"><span class="bayNo">TOWN</span><span class="carName">The Borough Outside</span><span class="carTag">steal anything · dodge cops</span></div>';
   var CONTROLS='<h3>CONTROLS</h3>'
@@ -9647,10 +10345,10 @@ try{ ConsoleUI=(function(){
     +'<div class="ctlRow"><b>E / INTERACT</b><span>Use · get in &amp; out of cars</span></div>'
     +'<div class="ctlRow"><b>SHIFT / RUN</b><span>Run (handbrake while driving)</span></div>'
     +'<div class="ctlRow"><b>ARROWS / &#9664; &#9654;</b><span>Turn (touch)</span></div>'
-    +'<p class="tagline" style="margin-top:12px">Find all <b>10 interactions</b>. The garage is a safe zone — the heat can\'t follow you in.</p>';
+    +'<p class="tagline" style="margin-top:12px">Find all <b>14 interactions</b>. The garage is a safe zone — the heat can\'t follow you in.</p>';
   var CREDITS='<h3>CREDITS</h3>'
     +'<p class="tagline">A DYING TO LIVE production. Built in a browser, best with the sound on.</p>'
-    +'<p class="credits">Cars: blender aboba · Socksthecat · Artem P — Shop gear: jjchalupnik · jimbogies · Sargone · dinoxwave · ZiemniaQ · farsmok · blackalder · sousinho · PILIGRIMGames · kryik1023 — all CC BY 4.0 · HDRI: Poly Haven CC0 · Apartment wall art: Van Gogh · Vermeer · Hokusai · Cézanne — public domain via Wikimedia Commons · Traffic car: "Toyota Prius 2012" by Doz3 (Sketchfab) — CC BY 4.0 · The driver: "Soldier" character by Mixamo, via the three.js examples · PBR surface textures (oak floor, concrete, diamond plate): Poly Haven — CC0</p>';
+    +'<p class="credits">Cars: blender aboba · Socksthecat · Artem P · R34 + RX-7 built in-engine — Shop gear: jjchalupnik · jimbogies · Sargone · dinoxwave · ZiemniaQ · farsmok · blackalder · sousinho · PILIGRIMGames · kryik1023 — all CC BY 4.0 · HDRI: Poly Haven CC0 · Apartment wall art: Van Gogh · Vermeer · Hokusai · Cézanne — public domain via Wikimedia Commons · Traffic car: "Toyota Prius 2012" by Doz3 (Sketchfab) — CC BY 4.0 · The driver: "Soldier" character by Mixamo, via the three.js examples · PBR surface textures (oak floor, concrete, diamond plate): Poly Haven — CC0</p>';
   function optHTML(){
     return '<h3>OPTIONS</h3>'
       +'<div class="optRow'+(optSel===0?' sel':'')+'" data-opt="0"><span>SOUND</span><span class="optVal">'+(MUTED?'OFF':'ON')+'</span></div>'
@@ -9838,7 +10536,7 @@ function clampZone(){
     // is the only clamp out here; the garage's own walls hold
     // the player (and cars, and Alina) in or out via the wall
     // colliders, with gaps only at the three bay doors.
-    player.x=Math.max(-71,Math.min(71,player.x));
+    player.x=Math.max(-71,Math.min(130.5,player.x)); // pass 1c: town + drift park; fence colliders guard the rest
     player.z=Math.max(-9.45,Math.min(99,player.z));
   }
 }
@@ -9882,7 +10580,7 @@ function collide(){
 var stuckT=0;
 function pointFree(x,z){
   if(player.z<-20){ if(x<-5.08||x>5.08||z<-32.42||z>-25.38) return false; }
-  else if(x<-71||x>71||z<-9.45||z>99) return false;
+  else if(x<-71||x>130.5||z<-9.45||z>99) return false; // pass 1c
   var r=PLAYER_R*0.92;
   for(var i=0;i<colliders.length;i++){
     var b=colliders[i];
@@ -10058,6 +10756,7 @@ function step(dt,t){
   SimulationSystem.guard('alina',function(){ FollowerSystem.update(dt); }); // v27: the follower steps with the player, guarded like every actor
   SimulationSystem.guard('club',function(){ ClubSystem.update(dt); }); // v41: the club dancer + the room's moving light, guarded like every actor
   SimulationSystem.guard('city',function(){ CitySystem.update(dt); }); // v45: traffic lights cycle
+  SimulationSystem.guard('driftmap',function(){ DriftMapSystem.update(dt); }); // pass 1c: drift course gates + timer
   SimulationSystem.guard('gta',function(){ GTASystem.update(dt,t); }); // v45: wanted level, police, damage, minimap, money
   SimulationSystem.guard('loop',function(){ LoopSystem.update(dt,t); }); // Slice 3: jobs, races, photo spots, shop HUD + persistence
 }
