@@ -701,6 +701,7 @@ var WorldSystem=(function(){
       lastScan=now; zone=z;
       for(var i=0;i<scene.children.length;i++){
         var o=scene.children[i];
+        if(o.userData&&o.userData.keepHidden){ if(o.visible) o.visible=false; continue; }
         if(o.isAmbientLight||o.isHemisphereLight||(o.userData&&o.userData.zone==='global')){ if(!o.visible) o.visible=true; continue; }
         var oz=(o.position&&o.position.z<-20)?'apartment':'garage';
         var vis=(oz===zone);
@@ -4066,7 +4067,7 @@ var bedInter=addDecor('apt-bed',function(it){ return FollowerSystem.laidDown?'He
   new THREE.Vector3(3.95,0.9,-31.5), null,
   function(it){
     if(it.on){
-      if(!FollowerSystem.layDown()){ it.on=false; it.target=0; toast('Alina needs to be here in the apartment for that.',2200); }
+      if(!FollowerSystem.layDown()){ it.on=false; it.target=0; toast(FollowerSystem.takenHome?'Alina needs to be here in the apartment for that.':'Alina is dancing at the strip club.',2200); }
       else toast('Alina lies down on the bed.',2000);
     } else FollowerSystem.getUp();
   }, true);
@@ -4559,8 +4560,16 @@ function girlClipTracks(src){
      exists), in his zone (she never paths through walls).
    - COLLISION: the same zone clamps + collider push-out the
      player gets, at her own radius.
-   She is NOT an interactable and never touches the objective. */
+   She is NOT an interactable and never touches the objective.
+   - NOT A FOLLOWER BY DEFAULT (Collin): Alina dances at the
+     strip club (ClubSystem). Until he takes her home from
+     there, takenHome is false, her root is hidden, and this
+     system does not simulate at all — no following, no riding,
+     no bed. ClubSystem's stage prompt calls bringHome(), and
+     from then on everything above works as it always has.
+     The choice persists in the LoopSystem save. */
 var FollowerSystem={
+  takenHome:false, // she is the club dancer until he takes her home (ClubSystem)
   ready:false, root:null, model:null, mixer:null,
   laidDown:false, clothing:[], blob:null, _saved:null, BED_Y:0.63, BED_PITCH:0.125, _bedT:0,
   x:2.4, z:7.6, yaw:-Math.PI/2,
@@ -4664,8 +4673,24 @@ var FollowerSystem={
        the floor, so her feet can never float or sink. */
     root.updateMatrixWorld(true);
     if(this.bones.lFoot){ var _aw=new THREE.Vector3(); this.bones.lFoot.getWorldPosition(_aw); this.baseAnkleY=_aw.y; }
+    root.visible=this.takenHome; root.userData.keepHidden=!this.takenHome; // hidden until taken home from the club (WorldSystem respects keepHidden)
     this.root=root; this.model=model; this.ready=true;
     renderer.shadowMap.needsUpdate=true;
+  },
+  /* ClubSystem's stage prompt (or the save restore) calls
+     this: from here on she is the follower this module has
+     always been. She starts beside the player, idle, wherever
+     he is standing when he takes her home. */
+  bringHome:function(){
+    if(this.takenHome) return;
+    this.takenHome=true;
+    if(this.root){ this.root.visible=true; this.root.userData.keepHidden=false; }
+    // the save restore calls this during boot, before the
+    // player object exists — then she keeps her spawn spot and
+    // the first update's re-place puts her beside him
+    if(typeof player!=='undefined'&&player){ this.x=player.x+this.STOP_DIST; this.z=player.z; }
+    this._placed=false; // first update re-places her properly beside him
+    this.following=false; this.moving=false; this.speedNow=0;
   },
   _placeNear:function(px,pz){
     // Door / first placement ONLY (never called during normal
@@ -4874,7 +4899,7 @@ var FollowerSystem={
     }
   },
   layDown:function(){
-    if(!this.ready||!this.root||this.laidDown) return false;
+    if(!this.takenHome||!this.ready||!this.root||this.laidDown) return false;
     if(this.z>=-20) return false; // she has to be in the apartment
     this._saved={x:this.x,z:this.z,yaw:this.yaw};
     this.laidDown=true; this.following=false; this.moving=false;
@@ -4937,7 +4962,7 @@ var FollowerSystem={
     return { x:gp.x-ch*0.38+sh*sz, z:gp.z+sh*0.38+ch*sz, h:h };
   },
   beginRide:function(veh){
-    if(!this.ready||!this.root||this.laidDown||!veh) return;
+    if(!this.takenHome||!this.ready||!this.root||this.laidDown||!veh) return;
     this.seatBlend=0; // v44: the seat pose blends in fresh each ride
     if(this.z<-20) return; // she's in the apartment; the door re-place handles her when he is back
     var ddx=veh.group.position.x-this.x, ddz=veh.group.position.z-this.z;
@@ -5099,6 +5124,7 @@ var FollowerSystem={
     set('lFore',0.18*amp+sR*0.13*amp,0,0); set('rFore',0.18*amp+sL*0.13*amp,0,0); // a soft, relaxed elbow bend
   },
   update:function(dt){
+    if(!this.takenHome) return; // still dancing at the club — not a follower yet
     if(!this.ready||!this.root) return;
     if(this.laidDown){
       // in bed: hold the reclined pose and breathe — the idle
@@ -6586,9 +6612,14 @@ window.__DRIFTMAP__=DriftMapSystem; // headless verification hook, same spirit a
    ClubSystem also animates the decor TownSystem registered
    in CLUB_FX: the disco ball spins, the stage light breathes,
    the neon trim pulses. Self-contained: it reads only the
-   pole's fixed spot (stage centre, placed by TownSystem). */
+   pole's fixed spot (stage centre, placed by TownSystem).
+   The dancer IS Alina (Collin): she is not a follower until
+   he takes her home from here. The stage prompt below does
+   that — she leaves the stage for good, FollowerSystem takes
+   over, and the LoopSystem save remembers it. */
 var ClubSystem=(function(){
   var root=null, model=null, mixer=null, bones=null, baseQ={}, t=0, ready=false, ankleRel=0.08;
+  var gone=false, takeIt=null; // gone: taken home — the stage stays empty
   var _sv1=new THREE.Vector3(), _sv2=new THREE.Vector3();
   var POLE={x:47,z:66.35}, STAGE_Y=0.45;
   var _sq=new THREE.Quaternion(), _xa=new THREE.Vector3(1,0,0), _ya=new THREE.Vector3(0,1,0), _za=new THREE.Vector3(0,0,1);
@@ -6630,6 +6661,7 @@ var ClubSystem=(function(){
       new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false,opacity:0.85}));
     blob.rotation.x=-Math.PI/2; blob.position.y=0.013; blob.renderOrder=1; root.add(blob);
     root.position.set(POLE.x+0.36,STAGE_Y,POLE.z);
+    root.visible=!gone; root.userData.keepHidden=gone; // a save restore may already have taken her home
     scene.add(root);
     /* v46: her bind ankle height over the stage — the snap
        target, same closed loop as Alina's ground snap */
@@ -6647,6 +6679,24 @@ var ClubSystem=(function(){
     if(window.MeshoptDecoder&&window.MeshoptDecoder.ready) window.MeshoptDecoder.ready.then(startLoad,startLoad);
     else startLoad();
   }catch(e){ /* no dancer — the decor still dresses the room */ }
+  function setGone(){
+    gone=true;
+    if(root){ root.visible=false; root.userData.keepHidden=true; }
+    if(takeIt) takeIt.point.set(999,0,999); // prompt leaves with her
+  }
+  /* the stage prompt: stand in front of the stage, take her
+     home. Not an objective find (noCount, like the doors). */
+  takeIt=addDecor('club-alina',function(){ return 'Take Alina home'; },
+    new THREE.Vector3(POLE.x,1.2,POLE.z-1.6), null,
+    function(it){
+      it.on=false; it.target=0;
+      if(gone) return;
+      setGone();
+      FollowerSystem.bringHome();
+      if(typeof LoopSystem!=='undefined'&&LoopSystem.save) LoopSystem.save();
+      toast('Alina comes home with you — she will follow you now.',3000);
+    }, true);
+  if(gone) takeIt.point.set(999,0,999);
   function setB(k,ax,ay,az){
     var b=bones&&bones[k]; if(!b||!baseQ[k]) return;
     b.quaternion.copy(baseQ[k]);
@@ -6660,7 +6710,7 @@ var ClubSystem=(function(){
     if(CLUB_FX.ball) CLUB_FX.ball.rotation.y+=dt*0.9;
     if(CLUB_FX.stageLight) CLUB_FX.stageLight.intensity=26+9*Math.sin(t*2.2)+5*Math.sin(t*5.7);
     for(var i=0;i<CLUB_FX.trimMats.length;i++) CLUB_FX.trimMats[i].emissiveIntensity=1.8+0.5*Math.sin(t*2.2);
-    if(!ready||!root) return;
+    if(gone||!ready||!root) return; // taken home: the room lives on, the stage is empty
     var stepped=mixer?SimulationSystem.mixerStep(mixer,root,player,dt,5):0;
     if(stepped&&bones){ for(var k in bones){ if(bones[k]&&!POSE_HELD_KEYS[k]) baseQ[k].copy(bones[k].quaternion); } } // v44: leg baseQ stays bind forever — v48: pelvis held at bind too, same as Alina (POSE_HELD_KEYS). Her setB('pelvis',…) sway composed ON TOP of a baseQ this loop had just refreshed from the posed pelvis, so the roll/yaw fed back and compounded frame over frame — the identical kick-out pattern split 1 fixed on Alina. Held at bind, the sway is a bounded offset again.
     // she works the pole: a slow sway around it, always facing
@@ -6696,7 +6746,7 @@ var ClubSystem=(function(){
       if(dyA>0.0005||dyA<-0.0005) root.position.y+=dyA;
     }
   }
-  return { update:update, dancer:function(){ return root; } };
+  return { update:update, dancer:function(){ return root; }, setGone:setGone, gone:function(){ return gone; } };
 })();
 
 /* ================= v38: TRAFFIC (TrafficSystem) =================
@@ -6871,18 +6921,37 @@ function buildPrius(color){
   }catch(e){ /* procedural fallback stays */ }
   return built;
 }
-/* v45: the rest of the borough's traffic — procedural sedan,
-   taxi, SUV and police bodies in the same extruded-silhouette
-   language as the Prius fallback, so the streets stop being a
-   one-car town. Same contract as buildPrius: {group, driver,
+/* v45: the rest of the borough's traffic — sedan, taxi, SUV,
+   police and friends, so the streets stop being a one-car
+   town. Same contract as buildPrius: {group, driver,
    spinWheels, wheelFL, wheelFR, onSwap} plus lightMats on the
    police car for GTASystem to flash. Shape +X is the nose and
-   maps to +Z, exactly like the Prius. */
+   maps to +Z, exactly like the Prius. The extruded-silhouette
+   bodies below are now only the fallback: every kind wears a
+   real modeled car (Kenney Car Kit, CC0 — see the swap at the
+   bottom of buildTrafficCar), fitted to the W/L drive spec
+   here, which mirrors TrafficSystem's SPECS. */
+var TRAFFIC_MODELS={
+  taxi:{file:'assets/car-taxi.glb',W:1.8,L:4.46},
+  hatch:{file:'assets/car-hatch.glb',W:1.74,L:4.1},
+  suv:{file:'assets/car-suv.glb',W:1.94,L:4.72},
+  wagon:{file:'assets/car-wagon.glb',W:1.8,L:4.62},
+  sedan:{file:'assets/car-sedan.glb',W:1.8,L:4.13},
+  coupe:{file:'assets/car-coupe.glb',W:1.82,L:4.6},
+  pickup:{file:'assets/car-pickup.glb',W:1.86,L:4.84},
+  van:{file:'assets/car-van.glb',W:1.9,L:4.7},
+  cop:{file:'assets/car-police.glb',W:1.8,L:4.72}
+};
 function buildTrafficCar(kind,color){
   var g=new THREE.Group();
   var blob=new THREE.Mesh(new THREE.PlaneGeometry(2.7,5.6),
     new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false}));
   blob.rotation.x=-Math.PI/2; blob.position.y=0.012; blob.renderOrder=1; g.add(blob);
+  // the procedural body is the fallback, in its own subgroup —
+  // removed the moment the real model takes its place (below),
+  // exactly like the Prius. Blob, light pool and driver stay in
+  // g: they belong to whichever body the car is wearing.
+  var fb=new THREE.Group(); g.add(fb);
   var paintCol=kind==='taxi'?0xf2b21b:(kind==='cop'?0xe8e9ea:color);
   var paint=paintMat(paintCol);
   /* Slice 3: blank NPC bodies — unbranded, plain, varied silhouettes
@@ -6957,7 +7026,7 @@ function buildTrafficCar(kind,color){
     s.lineTo(-1.08,0.30); s.absarc(-1.48,0.30,0.40,0,Math.PI,false);
     s.lineTo(-2.36,0.30); s.closePath();
   }
-  g.add(extrudeProfile(s,bodyW,paint));
+  fb.add(extrudeProfile(s,bodyW,paint));
   var glassMatT=new THREE.MeshStandardMaterial({color:0x11161d,roughness:0.08,metalness:0.4,transparent:true,opacity:0.62,envMapIntensity:1.2});
   var c=new THREE.Shape();
   if(kind==='suv'){
@@ -6984,32 +7053,32 @@ function buildTrafficCar(kind,color){
     c.quadraticCurveTo(0.45,1.14,1.05,0.9);
     c.lineTo(1.55,0.84); c.lineTo(1.55,0.86); c.lineTo(-1.9,0.86); c.closePath();
   }
-  g.add(extrudeProfile(c,kind==='suv'?1.62:bodyW-0.32,glassMatT));
+  fb.add(extrudeProfile(c,kind==='suv'?1.62:bodyW-0.32,glassMatT));
   if(kind==='pickup'){
     // the open bed: floor + side rails, cab glass only over the cab
-    box(1.6,0.05,1.8,blackTrim,0,0.99,-1.45,g,false);
-    box(0.07,0.17,1.8,paint, 0.82,1.07,-1.45,g,false);
-    box(0.07,0.17,1.8,paint,-0.82,1.07,-1.45,g,false);
-    box(1.66,0.17,0.07,paint,0,1.07,-2.36,g,false);
+    box(1.6,0.05,1.8,blackTrim,0,0.99,-1.45,fb,false);
+    box(0.07,0.17,1.8,paint, 0.82,1.07,-1.45,fb,false);
+    box(0.07,0.17,1.8,paint,-0.82,1.07,-1.45,fb,false);
+    box(1.66,0.17,0.07,paint,0,1.07,-2.36,fb,false);
   }
   if(kind==='cop'){
     // black doors over the white body + the light bar
     var doorMat=new THREE.MeshStandardMaterial({color:0x14161a,roughness:0.35,metalness:0.15});
-    box(0.02,0.52,1.7,doorMat, 0.845,0.62,0.1,g,false);
-    box(0.02,0.52,1.7,doorMat,-0.845,0.62,0.1,g,false);
-    box(1.0,0.07,0.34,new THREE.MeshStandardMaterial({color:0x1a1c20,roughness:0.4}),0,1.32,0.1,g,false);
+    box(0.02,0.52,1.7,doorMat, 0.845,0.62,0.1,fb,false);
+    box(0.02,0.52,1.7,doorMat,-0.845,0.62,0.1,fb,false);
+    box(1.0,0.07,0.34,new THREE.MeshStandardMaterial({color:0x1a1c20,roughness:0.4}),0,1.32,0.1,fb,false);
   }
   var lightMats=null;
   if(kind==='cop'){
     var lmR=new THREE.MeshStandardMaterial({color:0x220a0a,emissive:0xff2a20,emissiveIntensity:2.6});
     var lmB=new THREE.MeshStandardMaterial({color:0x0a0a22,emissive:0x2a5cff,emissiveIntensity:2.6});
-    box(0.44,0.09,0.3,lmR, 0.26,1.4,0.1,g,false);
-    box(0.44,0.09,0.3,lmB,-0.26,1.4,0.1,g,false);
+    box(0.44,0.09,0.3,lmR, 0.26,1.4,0.1,fb,false);
+    box(0.44,0.09,0.3,lmB,-0.26,1.4,0.1,fb,false);
     lightMats=[lmR,lmB];
   }
   if(kind==='taxi'){
     var signMat=new THREE.MeshStandardMaterial({color:0x2a2110,emissive:0xffca7a,emissiveIntensity:1.1,roughness:0.4});
-    box(0.52,0.13,0.3,signMat,0,1.3,0.05,g,false);
+    box(0.52,0.13,0.3,signMat,0,1.3,0.05,fb,false);
   }
   // the driver silhouette, same dressed nerd as the Prius
   var driver=new THREE.Group();
@@ -7027,7 +7096,7 @@ function buildTrafficCar(kind,color){
   var spinWheels=[], wheelFL=null, wheelFR=null;
   var wax=kind==='suv'?0.86:0.8, waz=kind==='suv'?1.5:1.48;
   [[wax,waz,1],[-wax,waz,1],[wax,-waz,0],[-wax,-waz,0]].forEach(function(wp){
-    var steer=new THREE.Group(); steer.position.set(wp[0],wr,wp[1]); g.add(steer);
+    var steer=new THREE.Group(); steer.position.set(wp[0],wr,wp[1]); fb.add(steer);
     var spin=new THREE.Group(); steer.add(spin);
     var tire=new THREE.Mesh(wheelGeoT,tireMatT); spin.add(tire);
     var hub=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,0.25,12),hubMatT);
@@ -7036,14 +7105,110 @@ function buildTrafficCar(kind,color){
     if(wp[2]){ if(wp[0]>0) wheelFL=steer; else wheelFR=steer; }
   });
   var headMatT=new THREE.MeshStandardMaterial({color:0xdfe9ff,emissive:0xcfe0ff,emissiveIntensity:1.6});
-  box(0.42,0.1,0.05,headMatT, 0.55,0.72,2.4,g,false);
-  box(0.42,0.1,0.05,headMatT,-0.55,0.72,2.4,g,false);
+  box(0.42,0.1,0.05,headMatT, 0.55,0.72,2.4,fb,false);
+  box(0.42,0.1,0.05,headMatT,-0.55,0.72,2.4,fb,false);
   var tailMatT=new THREE.MeshStandardMaterial({color:0x881111,emissive:0xff2a22,emissiveIntensity:0.9});
-  box(1.3,0.09,0.05,tailMatT,0,1.0,-2.4,g,false);
+  box(1.3,0.09,0.05,tailMatT,0,1.0,-2.4,fb,false);
   var pool=new THREE.Mesh(new THREE.CircleGeometry(1.6,20),
     new THREE.MeshBasicMaterial({color:0xd8e4f5,transparent:true,opacity:0.10,depthWrite:false,blending:THREE.AdditiveBlending}));
   pool.rotation.x=-Math.PI/2; pool.position.set(0,0.02,4.4); pool.renderOrder=4; g.add(pool);
-  return {group:g,driver:driver,spinWheels:spinWheels,wheelFL:wheelFL,wheelFR:wheelFR,onSwap:null,lightMats:lightMats};
+  var built={group:g,driver:driver,spinWheels:spinWheels,wheelFL:wheelFL,wheelFR:wheelFR,onSwap:null,lightMats:lightMats};
+  /* Real models for every non-Prius car on the road (Collin:
+     "not just a simple shape"). Kenney's Car Kit (CC0), one
+     modeled car per kind — taxi, hatch, SUV, wagon, sedan,
+     coupe, pickup, van, police — meshopt-compressed to ~35 KB
+     each, streamed through AssetSystem like every GLB here
+     (repeat kinds dedupe to one parse, cloned per car). The
+     procedural body above is the fallback until the model
+     lands, and stays if the load ever fails — same contract
+     as the Prius. Fit: width scaled to the drive spec, height
+     follows width, length stretched toward the spec but capped
+     at +35% over the width scale so the chunky proportions
+     read as a real car, not a toy or a limo. The model's own
+     wheels come OUT of the stretched wrap into unscaled
+     steer/spin groups (radius follows height, so they stay
+     round and keep spinning/steering); the SUV's spare stays
+     on its tailgate. Body material is cloned per car and
+     named 'paint' so the mod shop's respray shader keys on
+     it; wheels keep the shared factory material. */
+  var tm=TRAFFIC_MODELS[kind];
+  if(tm){
+    try{
+      var carLoader=new THREE.GLTFLoader();
+      if(window.MeshoptDecoder) carLoader.setMeshoptDecoder(window.MeshoptDecoder);
+      var startCarLoad=function(){ carLoader.load(tm.file,function(gltf){
+        try{
+          var model=gltf.scene;
+          model.updateMatrixWorld(true);
+          var bb=new THREE.Box3().setFromObject(model), sz=bb.getSize(new THREE.Vector3());
+          if(sz.x<0.1||sz.z<0.1) return;
+          var sx=tm.W/sz.x, sy=sx, szs=Math.min(tm.L/sz.z,sx*1.35);
+          var ctr=bb.getCenter(new THREE.Vector3());
+          var wrap=new THREE.Group(); wrap.add(model);
+          wrap.scale.set(sx,sy,szs);
+          wrap.position.set(-ctr.x*sx,-bb.min.y*sy,-ctr.z*szs);
+          // wheels out first, while their local transforms are
+          // still the file's own (top-level nodes, axle origins)
+          var wheelNodes={};
+          model.traverse(function(o){ if(/^wheel-(front|back)-(left|right)$/.test(o.name)) wheelNodes[o.name]=o; });
+          var order=['wheel-front-left','wheel-front-right','wheel-back-left','wheel-back-right'];
+          var newSpins=[], newFL=null, newFR=null;
+          order.forEach(function(wn,wi){
+            var node=wheelNodes[wn]; if(!node) return;
+            var px=node.position.x*sx+wrap.position.x;
+            var py=node.position.y*sy+wrap.position.y;
+            var pz=node.position.z*szs+wrap.position.z;
+            if(node.parent) node.parent.remove(node);
+            node.position.set(0,0,0); node.rotation.set(0,0,0);
+            // multiply, never overwrite: the meshopt/quantize
+            // pass bakes a dequantization scale into the node
+            node.scale.set(node.scale.x*sx,node.scale.y*sy,node.scale.z*sy);
+            node.traverse(function(o){ if(o.isMesh) o.castShadow=true; });
+            var steer=new THREE.Group(); steer.position.set(px,py,pz); g.add(steer);
+            var spin=new THREE.Group(); steer.add(spin); spin.add(node);
+            newSpins.push(spin);
+            if(wi===0) newFL=steer; else if(wi===1) newFR=steer;
+          });
+          model.traverse(function(o){
+            if(!o.isMesh) return;
+            o.castShadow=true;
+            var wasArr=Array.isArray(o.material);
+            var list=wasArr?o.material.slice():[o.material];
+            list.forEach(function(m,mi){
+              var cm=m.clone(); cm.name='paint';
+              cm.roughness=0.42; cm.metalness=0.05;
+              if(cm.envMapIntensity!==undefined&&cm.envMapIntensity<0.85) cm.envMapIntensity=0.85;
+              list[mi]=cm;
+            });
+            o.material=wasArr?list:list[0];
+          });
+          g.add(wrap);
+          g.remove(fb);
+          if(newSpins.length===4){
+            built.spinWheels.length=0;
+            newSpins.forEach(function(sp){ built.spinWheels.push(sp); });
+            built.wheelFL=newFL; built.wheelFR=newFR;
+          }
+          if(kind==='cop'){
+            // a flashing light bar on the real roof — the
+            // procedural one left with the fallback body
+            var roofY=bb.max.y*sy;
+            box(1.0,0.07,0.34,new THREE.MeshStandardMaterial({color:0x1a1c20,roughness:0.4}),0,roofY+0.02,-0.1,g,false);
+            var lmR=new THREE.MeshStandardMaterial({color:0x220a0a,emissive:0xff2a20,emissiveIntensity:2.6});
+            var lmB=new THREE.MeshStandardMaterial({color:0x0a0a22,emissive:0x2a5cff,emissiveIntensity:2.6});
+            box(0.44,0.09,0.3,lmR, 0.26,roofY+0.09,-0.1,g,false);
+            box(0.44,0.09,0.3,lmB,-0.26,roofY+0.09,-0.1,g,false);
+            built.lightMats=[lmR,lmB];
+          }
+          if(built.onSwap) built.onSwap();
+          renderer.shadowMap.needsUpdate=true;
+        }catch(e){ ErrorGuard.report(e,'traffic-model'); }
+      },undefined,function(){ /* load failed — the procedural fallback stays */ }); };
+      if(window.MeshoptDecoder&&window.MeshoptDecoder.ready) window.MeshoptDecoder.ready.then(startCarLoad,startCarLoad);
+      else startCarLoad();
+    }catch(e){ /* procedural fallback stays */ }
+  }
+  return built;
 }
 var TrafficSystem=(function(){
   var priuses=[], peds=[];
@@ -7198,16 +7363,19 @@ var TrafficSystem=(function(){
     {kind:'prius'},{kind:'taxi'},{kind:'hatch',color:0x8a2f2f},
     {kind:'suv',color:0x2e3438},{kind:'wagon',color:0x3d5a4a}
   ];
+  /* W/L are the fitted real-model dimensions (TRAFFIC_MODELS
+     above); wb/wr/tail are its wheelbase, wheel radius and
+     tail height, which the mod shop's bolt-on parts key on. */
   var SPECS={
     prius:{id:'prius',name:'Toyota Prius',short:'Prius',W:1.76,L:4.64,idleHz:50,crankHz:27},
-    taxi:{id:'taxi',name:'City Cab',short:'Taxi',W:1.8,L:4.7,idleHz:48,crankHz:26},
-    sedan:{id:'sedan',name:'Grey Sedan',short:'Sedan',W:1.8,L:4.72,idleHz:47,crankHz:26},
-    suv:{id:'suv',name:'Trail SUV',short:'SUV',W:1.94,L:4.86,idleHz:43,crankHz:23},
-    hatch:{id:'hatch',name:'City Hatch',short:'Hatch',W:1.74,L:4.1,idleHz:52,crankHz:28},
-    wagon:{id:'wagon',name:'Family Wagon',short:'Wagon',W:1.8,L:4.76,idleHz:46,crankHz:26},
-    van:{id:'van',name:'Work Van',short:'Van',W:1.9,L:4.76,idleHz:42,crankHz:23},
-    coupe:{id:'coupe',name:'Street Coupe',short:'Coupe',W:1.82,L:4.6,idleHz:49,crankHz:27},
-    pickup:{id:'pickup',name:'Work Pickup',short:'Pickup',W:1.86,L:4.84,idleHz:44,crankHz:24}
+    taxi:{id:'taxi',name:'City Cab',short:'Taxi',W:1.8,L:4.46,idleHz:48,crankHz:26,wb:2.46,wr:0.36,tail:1.5},
+    sedan:{id:'sedan',name:'Sedan',short:'Sedan',W:1.8,L:4.13,idleHz:47,crankHz:26,wb:2.14,wr:0.36,tail:1.3},
+    suv:{id:'suv',name:'Trail SUV',short:'SUV',W:1.94,L:4.72,idleHz:43,crankHz:23,wb:2.31,wr:0.39,tail:1.45},
+    hatch:{id:'hatch',name:'City Hatch',short:'Hatch',W:1.74,L:4.1,idleHz:52,crankHz:28,wb:2.33,wr:0.40,tail:1.15},
+    wagon:{id:'wagon',name:'Family Wagon',short:'Wagon',W:1.8,L:4.62,idleHz:46,crankHz:26,wb:2.46,wr:0.36,tail:1.35},
+    van:{id:'van',name:'Work Van',short:'Van',W:1.9,L:4.7,idleHz:42,crankHz:23,wb:2.6,wr:0.38,tail:1.55},
+    coupe:{id:'coupe',name:'Street Coupe',short:'Coupe',W:1.82,L:4.6,idleHz:49,crankHz:27,wb:2.38,wr:0.42,tail:1.25},
+    pickup:{id:'pickup',name:'Work Pickup',short:'Pickup',W:1.86,L:4.84,idleHz:44,crankHz:24,wb:2.66,wr:0.37,tail:1.15}
   };
   function makePrius(i){
     var kd=KINDS[i%KINDS.length];
@@ -7219,10 +7387,11 @@ var TrafficSystem=(function(){
       loop:loop, wp:i%loop.length, heading:0, speed:5, state:'traffic', engineOn:false, _audio:null, stealIt:null,
       blockTime:0, farT:0, col:null, driverOut:false,
       cruise:5.0+((i*13)%36)/10 }; // Slice 3: varied cruise speeds, 5.0–8.5 — no two cars pace alike
-    // when the real Prius model lands, buildPrius empties the
-    // shared spinWheels array itself; the steer refs are copied
-    // values, so it calls back here to null them on p as well
-    built.onSwap=function(){ p.wheelFL=null; p.wheelFR=null; };
+    // when a real model lands, the builder rewrites the shared
+    // spinWheels array in place; the steer refs are copied
+    // values, so it calls back here to refresh them on p as
+    // well (the Prius model has no separate wheels: nulls)
+    built.onSwap=function(){ p.wheelFL=built.wheelFL; p.wheelFR=built.wheelFR; };
     var start=loop[p.wp], next=loop[(p.wp+1)%loop.length];
     p.group.position.set(start[0],0,start[1]);
     p.heading=Math.atan2(next[0]-start[0],next[1]-start[1]);
@@ -7259,7 +7428,7 @@ var TrafficSystem=(function(){
       wheelFL:built.wheelFL, wheelFR:built.wheelFR, spec:SPECS[kind],
       loop:null, wp:0, heading:heading, speed:0, state:'parked', engineOn:false, _audio:null, stealIt:null,
       blockTime:0, col:null, driverOut:true };
-    built.onSwap=function(){ p.wheelFL=null; p.wheelFR=null; };
+    built.onSwap=function(){ p.wheelFL=built.wheelFL; p.wheelFR=built.wheelFR; };
     p.group.position.set(x,0,z); p.group.rotation.y=heading;
     scene.add(p.group);
     var padGrp=new THREE.Group(); padGrp.position.set(x,0,z); padGrp.rotation.y=heading; scene.add(padGrp);
@@ -8369,6 +8538,7 @@ var GTASystem=(function(){
     px=Math.max(-68,Math.min(68,px)); pz=Math.max(13,Math.min(96,pz));
     var c={group:built.group,spinWheels:built.spinWheels,wheelFL:built.wheelFL,wheelFR:built.wheelFR,
       lightMats:built.lightMats,heading:Math.atan2(player.x-px,player.z-pz),speed:0,offDuty:false,goneT:0,stuckT:0,lastX:px,lastZ:pz};
+    built.onSwap=function(){ c.wheelFL=built.wheelFL; c.wheelFR=built.wheelFR; c.lightMats=built.lightMats; };
     c.group.position.set(px,0,pz); c.group.rotation.y=c.heading;
     scene.add(c.group);
     cops.push(c);
@@ -8563,7 +8733,7 @@ var GTASystem=(function(){
       mg.fillStyle=flash?'#ff3524':'#2a5cff';
       mg.beginPath(); mg.arc(mx(gp.x),mz(gp.z),5.5,0,Math.PI*2); mg.fill();
     }
-    if(typeof FollowerSystem!=='undefined'&&FollowerSystem.root&&player.z>-20){
+    if(typeof FollowerSystem!=='undefined'&&FollowerSystem.takenHome&&FollowerSystem.root&&player.z>-20){
       mg.fillStyle='#ff8fc0';
       mg.beginPath(); mg.arc(mx(FollowerSystem.x),mz(FollowerSystem.z),4,0,Math.PI*2); mg.fill();
     }
@@ -8961,7 +9131,8 @@ var LoopSystem=(function(){
       }
       localStorage.setItem(SAVE_KEY,JSON.stringify({
         money:GTASystem.money(),rep:rep,unlocked:unlocked,mods:mods,
-        ownedBlanks:blanks,jobsDone:jobsDone,racesWon:racesWon,photoLast:photoLast
+        ownedBlanks:blanks,jobsDone:jobsDone,racesWon:racesWon,photoLast:photoLast,
+        alinaHome:typeof FollowerSystem!=='undefined'&&!!FollowerSystem.takenHome
       }));
     }catch(e){ /* a full or blocked store never breaks the game */ }
   }
@@ -8979,6 +9150,7 @@ var LoopSystem=(function(){
     if(typeof d.jobsDone==='number') jobsDone=d.jobsDone;
     if(typeof d.racesWon==='number') racesWon=d.racesWon;
     if(d.photoLast) photoLast=d.photoLast;
+    if(d.alinaHome){ ClubSystem.setGone(); FollowerSystem.bringHome(); }
     if(d.ownedBlanks) for(var i=0;i<d.ownedBlanks.length;i++){
       var b=d.ownedBlanks[i];
       spawnBlank(b.kind,b.color,b.x,b.z,b.heading,true);
@@ -9572,8 +9744,8 @@ var LoopSystem=(function(){
     /* a bought car gets its own id so its mods never leak onto
        traffic cars (or a stolen one) sharing the body type */
     p.spec={id:'blank'+n,name:p.spec.name,short:p.spec.short,W:p.spec.W,L:p.spec.L,idleHz:p.spec.idleHz,crankHz:p.spec.crankHz,
-      color:color,rimColor:0x9aa0a8,wb:kind==='suv'?3.0:2.96,wr:kind==='suv'?0.37:0.33,
-      tail:(kind==='van'||kind==='suv')?1.05:0.9};
+      color:color,rimColor:0x9aa0a8,wb:p.spec.wb||2.4,wr:p.spec.wr||0.36,
+      tail:p.spec.tail||1.2};
     p._loopId=p.spec.id;
     p._loopBasePaint=color;
     ownedBlanks.push({kind:kind,color:color,x:x,z:z,heading:heading,veh:p});
@@ -10043,6 +10215,7 @@ function interactButtonLabel(it){
                                                      :{main:'Return',small:'GARAGE'};
     case 'steal': return {main:it.labelFn(it),small:'CAR'};
     case 'diner': return {main:'Order burger',small:'$12'};
+    case 'club-alina': return {main:'Take Alina home',small:'STRIP CLUB'};
     default: return {main:it.labelFn(it),small:'INTERACT'};
   }
 }
@@ -10316,7 +10489,7 @@ try{ ConsoleUI=(function(){
     +'<p class="tagline" style="margin-top:12px">Find all <b>10 interactions</b>. The garage is a safe zone — the heat can\'t follow you in.</p>';
   var CREDITS='<h3>CREDITS</h3>'
     +'<p class="tagline">A DYING TO LIVE production. Built in a browser, best with the sound on.</p>'
-    +'<p class="credits">Cars: blender aboba · Socksthecat · Artem P — Shop gear: jjchalupnik · jimbogies · Sargone · dinoxwave · ZiemniaQ · farsmok · blackalder · sousinho · PILIGRIMGames · kryik1023 — all CC BY 4.0 · HDRI: Poly Haven CC0 · Apartment wall art: Van Gogh · Vermeer · Hokusai · Cézanne — public domain via Wikimedia Commons · Traffic car: "Toyota Prius 2012" by Doz3 (Sketchfab) — CC BY 4.0 · The driver: "Soldier" character by Mixamo, via the three.js examples · PBR surface textures (oak floor, concrete, diamond plate): Poly Haven — CC0</p>';
+    +'<p class="credits">Cars: blender aboba · Socksthecat · Artem P — Shop gear: jjchalupnik · jimbogies · Sargone · dinoxwave · ZiemniaQ · farsmok · blackalder · sousinho · PILIGRIMGames · kryik1023 — all CC BY 4.0 · HDRI: Poly Haven CC0 · Apartment wall art: Van Gogh · Vermeer · Hokusai · Cézanne — public domain via Wikimedia Commons · Traffic car: "Toyota Prius 2012" by Doz3 (Sketchfab) — CC BY 4.0 · Other traffic cars: Kenney Car Kit — CC0 · The driver: "Soldier" character by Mixamo, via the three.js examples · PBR surface textures (oak floor, concrete, diamond plate): Poly Haven — CC0</p>';
   function optHTML(){
     return '<h3>OPTIONS</h3>'
       +'<div class="optRow'+(optSel===0?' sel':'')+'" data-opt="0"><span>SOUND</span><span class="optVal">'+(MUTED?'OFF':'ON')+'</span></div>'
