@@ -7131,6 +7131,507 @@ var TrafficSystem=(function(){
   };
 })();
 
+/* ================= AIR TRAFFIC (AirTrafficSystem) =================
+   Ambient flyovers on final approach over the garage building:
+   two airliners and two helicopters, built in-engine like the
+   Sackboy/Pikachu walkers (no downloads, no new lights, static
+   parts merged per material, only ONE aircraft awake at a time).
+   Timing is the point: the first plane is cued a few seconds
+   after the player first steps outside, then one aircraft
+   passes every ~45-60 s, alternating plane / helicopter and
+   direction, so the sky feels alive without turning into an
+   airshow. The countdown only runs while the player is
+   outdoors - a pass is never wasted on the garage interior.
+   Every route crosses the building low (17-23 m, roof at 5.5)
+   on a descending line: airliners in full landing config
+   (gear and flaps down, landing lights on, nose held slightly
+   up while the flight path sinks at ~6 degrees), helicopters
+   nose-down and banked into a gentle curve, one sweeping a
+   searchlight. A soft blob shadow races across the street
+   under each pass, and a synthesized flyover (jet wash /
+   rotor chop, distance gain, doppler drop after the pass)
+   cues the player to look up. It obeys the HUD mute. */
+var AirTrafficSystem=(function(){
+  function std(c,rough,metal){
+    return new THREE.MeshStandardMaterial({color:c,roughness:(rough==null?0.55:rough),
+      metalness:(metal||0.08),envMapIntensity:0.65});
+  }
+  var MAT={
+    dark:std(0x1c1f24,0.6,0.3),
+    glass:new THREE.MeshStandardMaterial({color:0x10161f,roughness:0.12,metalness:0.65,envMapIntensity:1.2}),
+    tire:std(0x0c0c0e,0.95,0),
+    steel:std(0x9aa1a8,0.35,0.8),
+    intake:std(0x07080a,0.8,0.2),
+    white:std(0xe9e7e1,0.38,0.15),
+    belly:std(0x8b939e,0.5,0.25)
+  };
+  function mesh(parent,geo,mat,x,y,z,rx,ry,rz){
+    var m=new THREE.Mesh(geo,mat);
+    m.position.set(x||0,y||0,z||0);
+    if(rx||ry||rz) m.rotation.set(rx||0,ry||0,rz||0);
+    m.castShadow=false; m.receiveShadow=false;
+    parent.add(m); return m;
+  }
+  /* a cylinder stretched between two points: gear legs, skid
+     struts, pitot tubes - the cheap way to joint a model */
+  function strut(parent,ax,ay,az,bx,by,bz,r,mat){
+    var a=new THREE.Vector3(ax,ay,az), b=new THREE.Vector3(bx,by,bz);
+    var d=b.clone().sub(a), len=d.length();
+    var m=mesh(parent,new THREE.CylinderGeometry(r,r,len,7),mat,
+      (ax+bx)/2,(ay+by)/2,(az+bz)/2);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
+    return m;
+  }
+  function lightBall(parent,color,r,x,y,z){
+    var m=mesh(parent,new THREE.SphereGeometry(r,10,8),
+      new THREE.MeshBasicMaterial({color:color}),x,y,z);
+    m.userData.airLight=true; return m;
+  }
+  /* swept wing / tailplane planform, extruded thin. Shape x is
+     span (signed by side), shape y is chord with +y the leading
+     edge; rotateX lays the chord onto +z (the nose direction). */
+  function wingGeo(span,rootChord,tipChord,sweep,thick,side){
+    var s=new THREE.Shape(), x1=span*side;
+    s.moveTo(0,rootChord/2);
+    s.lineTo(x1,rootChord/2-sweep);
+    s.lineTo(x1,rootChord/2-sweep-tipChord);
+    s.lineTo(0,-rootChord/2);
+    s.closePath();
+    var g=new THREE.ExtrudeGeometry(s,{depth:thick,bevelEnabled:false});
+    g.rotateX(Math.PI/2); g.translate(0,thick/2,0);
+    return g;
+  }
+  /* vertical fin: shape x is longitudinal (+x toward the nose),
+     shape y is height; rotateY stands it up in the z/y plane */
+  function finGeo(chord,height,sweep,thick){
+    var s=new THREE.Shape();
+    s.moveTo(chord/2,0);
+    s.lineTo(chord/2-sweep,height);
+    s.lineTo(-chord/2,height*0.92);
+    s.lineTo(-chord/2,0);
+    s.closePath();
+    var g=new THREE.ExtrudeGeometry(s,{depth:thick,bevelEnabled:false});
+    g.translate(0,0,-thick/2); g.rotateY(-Math.PI/2);
+    return g;
+  }
+  /* the lit cabin-window strip down each side of the airliner:
+     one canvas, warm windows (a few dark), door outlines at
+     both ends, alpha-cut so it sits on the fuselage skin */
+  function windowStripMat(){
+    var tex=makeTex(1024,64,function(g,w,h){
+      g.clearRect(0,0,w,h);
+      for(var i=0;i<34;i++){
+        var x=70+i*26;
+        g.fillStyle=(i%7===3)?'rgba(24,30,40,0.95)':'rgba(255,216,158,0.96)';
+        g.beginPath(); g.roundRect(x,18,15,26,7); g.fill();
+      }
+      g.strokeStyle='rgba(90,98,108,0.9)'; g.lineWidth=3;
+      [26,w-58].forEach(function(x){ g.strokeRect(x,4,34,58); });
+    });
+    return new THREE.MeshBasicMaterial({map:tex,alphaTest:0.08,side:THREE.DoubleSide});
+  }
+  var stripMat=windowStripMat();
+
+  function buildPlane(accent){
+    var accentMat=std(accent,0.42,0.2);
+    var grp=new THREE.Group(); grp.userData.keepHidden=true; grp.visible=false; scene.add(grp);
+    var model=new THREE.Group(); model.rotation.order='YXZ'; grp.add(model);
+    /* fuselage: cylinder + rounded nose + upswept tail cone,
+       nose toward +z like every car in the game */
+    mesh(model,new THREE.CylinderGeometry(1.05,1.05,13,20),MAT.white,0,0,0.5,Math.PI/2);
+    var nose=mesh(model,new THREE.SphereGeometry(1.05,20,14),MAT.white,0,-0.03,7.1);
+    nose.scale.set(0.98,0.95,1.65);
+    mesh(model,new THREE.CylinderGeometry(0.98,0.36,4.6,16),MAT.white,0,0.28,-8.1,Math.PI/2+0.10);
+    var belly=mesh(model,new THREE.SphereGeometry(1.02,18,12),MAT.belly,0,-0.42,0.2);
+    belly.scale.set(0.96,0.62,3.4);
+    var hump=mesh(model,new THREE.SphereGeometry(0.62,14,10),MAT.white,0,0.92,1.8);
+    hump.scale.set(0.8,0.5,1.7); // satellite wifi hump on the crown
+    /* cockpit glass + window strips + cheatline */
+    var cockpit=mesh(model,new THREE.SphereGeometry(0.9,18,12),MAT.glass,0,0.36,7.55);
+    cockpit.scale.set(0.92,0.52,0.95);
+    [1,-1].forEach(function(side){
+      var strip=mesh(model,new THREE.PlaneGeometry(11.6,0.72),stripMat,side*1.035,0.30,0.4,0,side*Math.PI/2);
+      strip.userData.airLight=true; // keep it out of the merge (alpha-cut texture)
+      mesh(model,new THREE.BoxGeometry(0.05,0.20,12.4),accentMat,side*1.02,-0.28,0.3);
+    });
+    /* wings with dihedral, winglets, flaps and ailerons dropped
+       for landing, spoiler panels cracked up */
+    [1,-1].forEach(function(side){
+      var wing=mesh(model,wingGeo(9.6,3.1,1.15,2.15,0.17,side),MAT.white,0,-0.52,0.25);
+      wing.rotation.z=side*0.062;
+      var winglet=mesh(model,new THREE.BoxGeometry(0.09,1.05,0.85),accentMat,side*9.55,0.42,-1.05);
+      winglet.rotation.z=-side*0.28; winglet.rotation.y=side*0.22;
+      var flap=mesh(model,new THREE.BoxGeometry(3.1,0.09,0.85),MAT.belly,side*2.35,-0.86,-1.72);
+      flap.rotation.x=-0.55; flap.rotation.z=side*0.062;
+      var ail=mesh(model,new THREE.BoxGeometry(3.4,0.08,0.62),MAT.belly,side*6.9,-0.48,-1.62);
+      ail.rotation.x=-0.34; ail.rotation.z=side*0.062;
+      var spoiler=mesh(model,new THREE.BoxGeometry(2.6,0.06,0.7),MAT.belly,side*3.4,-0.28,-0.95);
+      spoiler.rotation.x=0.42; spoiler.rotation.z=side*0.062;
+      /* engine nacelle under the wing, dark intake, accent band */
+      mesh(model,new THREE.CylinderGeometry(0.62,0.55,2.7,16),MAT.white,side*3.45,-1.28,1.05,Math.PI/2);
+      mesh(model,new THREE.CylinderGeometry(0.64,0.64,0.42,16),accentMat,side*3.45,-1.28,2.02,Math.PI/2);
+      mesh(model,new THREE.CircleGeometry(0.52,16),MAT.intake,side*3.45,-1.28,2.42);
+      mesh(model,new THREE.ConeGeometry(0.16,0.4,10),MAT.steel,side*3.45,-1.28,2.45,Math.PI/2);
+      var pylon=mesh(model,new THREE.BoxGeometry(0.16,0.85,1.5),MAT.white,side*3.45,-0.78,0.72);
+      pylon.rotation.x=0.18;
+    });
+    /* tail: accent fin with a plain roundel (no airline name),
+       tailplane with dihedral */
+    mesh(model,finGeo(3.5,3.15,1.55,0.18),accentMat,0,0.62,-8.95);
+    [1,-1].forEach(function(side){
+      mesh(model,new THREE.CircleGeometry(0.56,20),MAT.white,side*0.105,2.55,-9.65,0,side*Math.PI/2);
+      mesh(model,new THREE.CircleGeometry(0.38,20),accentMat,side*0.12,2.55,-9.65,0,side*Math.PI/2);
+      var tp=mesh(model,wingGeo(3.5,1.55,0.9,1.0,0.12,side),MAT.white,0,0.72,-9.35);
+      tp.rotation.z=side*0.09;
+    });
+    /* landing gear down: nose twin-wheel, main bogies */
+    strut(model,0,-0.85,6.15,0,-1.95,6.15,0.09,MAT.steel);
+    mesh(model,new THREE.BoxGeometry(0.05,0.85,0.5),MAT.white,0.16,-1.35,6.15);
+    mesh(model,new THREE.BoxGeometry(0.05,0.85,0.5),MAT.white,-0.16,-1.35,6.15);
+    [1,-1].forEach(function(side){
+      mesh(model,new THREE.CylinderGeometry(0.27,0.27,0.20,12),MAT.tire,side*0.17,-2.08,6.15,0,0,Math.PI/2);
+      strut(model,side*1.55,-0.75,-0.45,side*1.72,-1.95,-0.45,0.13,MAT.steel);
+      mesh(model,new THREE.BoxGeometry(0.34,0.16,1.35),MAT.dark,side*1.72,-2.02,-0.45);
+      [-0.92,0.02].forEach(function(z){
+        mesh(model,new THREE.CylinderGeometry(0.37,0.37,0.30,14),MAT.tire,side*1.72,-2.28,z,0,0,Math.PI/2);
+        mesh(model,new THREE.CylinderGeometry(0.17,0.17,0.32,10),MAT.steel,side*1.72,-2.28,z,0,0,Math.PI/2);
+      });
+    });
+    /* lights: red port (+x, the pilot's left facing +z), green
+       starboard, white tail, flashing beacons and strobes, and
+       the landing lights that sell the approach */
+    lightBall(model,0xff2a22,0.11,9.62,0.06,-0.95);
+    lightBall(model,0x2aff66,0.11,-9.62,0.06,-0.95);
+    lightBall(model,0xffffff,0.10,0,0.78,-10.55);
+    var beaconT=lightBall(model,0xff2a22,0.12,0,1.10,0.6);
+    var beaconB=lightBall(model,0xff2a22,0.12,0,-1.12,0.1);
+    var strobeL=lightBall(model,0xffffff,0.13,9.66,0.06,-1.15);
+    var strobeR=lightBall(model,0xffffff,0.13,-9.66,0.06,-1.15);
+    lightBall(model,0xfff3d0,0.15,1.25,-0.62,1.72);
+    lightBall(model,0xfff3d0,0.15,-1.25,-0.62,1.72);
+    lightBall(model,0xfff3d0,0.13,0,-1.55,6.32);
+    /* one soft landing-light beam thrown ahead and down - a
+       solid cone of light, not ambient haze */
+    var beamGeo=new THREE.ConeGeometry(2.7,12,18,1,true);
+    beamGeo.translate(0,-6,0); // apex at the origin, opening along -y
+    var beam=new THREE.Mesh(beamGeo,new THREE.MeshBasicMaterial({color:0xffedb8,
+      transparent:true,opacity:0.055,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));
+    beam.position.set(0,-0.72,1.9); beam.rotation.x=-1.42; beam.renderOrder=4;
+    beam.userData.airLight=true; model.add(beam);
+    return finishCraft(grp,model,{beacons:[beaconT,beaconB],strobes:[strobeL,strobeR]},
+      21.5,8.5);
+  }
+
+  function buildHeli(bodyColor,accent){
+    var bodyMat=std(bodyColor,0.42,0.25), accentMat=std(accent,0.42,0.2);
+    var grp=new THREE.Group(); grp.userData.keepHidden=true; grp.visible=false; scene.add(grp);
+    var model=new THREE.Group(); model.rotation.order='YXZ'; grp.add(model);
+    /* cabin: rounded hull, glass canopy, engine deck */
+    var hull=mesh(model,new THREE.SphereGeometry(1.12,20,14),bodyMat,0,0,0.55);
+    hull.scale.set(1.02,0.96,1.78);
+    var lower=mesh(model,new THREE.SphereGeometry(1.02,18,12),bodyMat,0,-0.55,0.45);
+    lower.scale.set(0.95,0.72,1.62);
+    var canopy=mesh(model,new THREE.SphereGeometry(0.94,18,12),MAT.glass,0,0.28,1.78);
+    canopy.scale.set(0.96,0.88,1.12);
+    mesh(model,new THREE.BoxGeometry(1.35,0.52,2.3),bodyMat,0,1.02,0.15);
+    mesh(model,new THREE.BoxGeometry(1.0,0.34,1.1),MAT.dark,0,1.22,-0.55);
+    [1,-1].forEach(function(side){
+      mesh(model,new THREE.CylinderGeometry(0.17,0.21,0.85,10),MAT.dark,side*0.72,1.05,-0.95,Math.PI/2+0.25);
+      /* side windows + accent stripe + door outline */
+      mesh(model,new THREE.BoxGeometry(0.05,0.66,1.65),MAT.glass,side*1.10,0.42,0.75);
+      mesh(model,new THREE.BoxGeometry(0.05,0.34,3.1),accentMat,side*1.13,-0.22,0.45);
+      mesh(model,new THREE.BoxGeometry(0.04,1.25,0.06),MAT.dark,side*1.12,0.05,1.62);
+      /* skids on angled struts, tips kicked up */
+      mesh(model,new THREE.CylinderGeometry(0.07,0.07,3.7,8),MAT.dark,side*0.98,-1.62,0.55,Math.PI/2);
+      strut(model,side*0.98,-1.62,2.38,side*0.98,-1.28,2.95,0.07,MAT.dark);
+      strut(model,side*0.72,-0.78,1.55,side*0.98,-1.60,1.75,0.06,MAT.steel);
+      strut(model,side*0.72,-0.78,-0.55,side*0.98,-1.60,-0.75,0.06,MAT.steel);
+    });
+    /* tail boom, fin, tailplane */
+    mesh(model,new THREE.CylinderGeometry(0.40,0.15,5.4,12),bodyMat,0,0.38,-3.55,Math.PI/2+0.045);
+    mesh(model,new THREE.BoxGeometry(0.5,0.16,2.6),accentMat,0,0.62,-3.4);
+    mesh(model,finGeo(1.55,1.95,0.6,0.14),accentMat,0,0.30,-6.05);
+    [1,-1].forEach(function(side){
+      var tp=mesh(model,wingGeo(1.5,0.85,0.55,0.35,0.09,side),bodyMat,0,0.66,-5.35);
+      tp.rotation.z=side*0.05;
+    });
+    /* wire cutters + pitot, the little details that read at 17 m */
+    var cutter=mesh(model,new THREE.BoxGeometry(0.06,0.55,0.3),MAT.dark,0,1.28,1.95);
+    cutter.rotation.x=-0.5;
+    strut(model,0.55,-0.15,2.35,0.72,-0.22,3.05,0.03,MAT.steel);
+    /* main rotor: spinning blades over a translucent blur disc */
+    strut(model,0,1.2,0.35,0,1.66,0.35,0.11,MAT.dark);
+    var rotor=new THREE.Group(); rotor.position.set(0,1.72,0.35); model.add(rotor);
+    mesh(rotor,new THREE.SphereGeometry(0.24,12,8),MAT.dark,0,0.02,0);
+    var bladeA=mesh(rotor,new THREE.BoxGeometry(11.2,0.05,0.36),MAT.dark,0,0,0);
+    var bladeB=mesh(rotor,new THREE.BoxGeometry(0.36,0.05,11.2),MAT.dark,0,0,0);
+    bladeA.rotation.z=0.028; bladeB.rotation.x=-0.028; // coning
+    [[5.45,0],[-5.45,0],[0,5.45],[0,-5.45]].forEach(function(p){
+      mesh(rotor,new THREE.BoxGeometry(p[0]?0.55:0.38,0.06,p[1]?0.55:0.38),accentMat,p[0],0.03,p[1]);
+    });
+    var disc=mesh(model,new THREE.CircleGeometry(5.6,36),
+      new THREE.MeshBasicMaterial({color:0xd6dde6,transparent:true,opacity:0.13,
+        depthWrite:false,side:THREE.DoubleSide}),0,1.70,0.35,-Math.PI/2);
+    disc.renderOrder=3; disc.userData.airLight=true;
+    /* tail rotor + its blur disc, on the fin */
+    var tailRotor=new THREE.Group(); tailRotor.position.set(0.20,1.28,-6.12); model.add(tailRotor);
+    mesh(tailRotor,new THREE.BoxGeometry(0.05,2.05,0.24),MAT.dark,0,0,0);
+    mesh(tailRotor,new THREE.BoxGeometry(0.05,0.24,2.05),MAT.dark,0,0,0);
+    var tdisc=mesh(model,new THREE.CircleGeometry(1.05,24),
+      new THREE.MeshBasicMaterial({color:0xd6dde6,transparent:true,opacity:0.12,
+        depthWrite:false,side:THREE.DoubleSide}),0.20,1.28,-6.12,0,Math.PI/2);
+    tdisc.renderOrder=3; tdisc.userData.airLight=true;
+    /* lights + belly searchlight */
+    lightBall(model,0xff2a22,0.10,1.18,0.05,0.7);
+    lightBall(model,0x2aff66,0.10,-1.18,0.05,0.7);
+    lightBall(model,0xffffff,0.09,0,0.55,-6.85);
+    var beacon=lightBall(model,0xff2a22,0.11,0,2.32,-6.05);
+    lightBall(model,0xfff3d0,0.16,0,-1.02,1.95);
+    var craft=finishCraft(grp,model,{beacons:[beacon],strobes:[],rotor:rotor,tailRotor:tailRotor},
+      12.5,12.5);
+    /* searchlight beam + ground pool live in world space (the
+       flight group), aimed each frame at a point ahead of the
+       helicopter, sweeping gently side to side */
+    var beamGeo=new THREE.ConeGeometry(1,1,18,1,true);
+    beamGeo.translate(0,-0.5,0); // apex at origin, unit length along -y
+    var beam=new THREE.Mesh(beamGeo,new THREE.MeshBasicMaterial({color:0xfff0c0,
+      transparent:true,opacity:0.09,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));
+    beam.renderOrder=4; grp.add(beam);
+    var poolGeo=new THREE.CircleGeometry(1,26); poolGeo.rotateX(-Math.PI/2);
+    var pool=new THREE.Mesh(poolGeo,new THREE.MeshBasicMaterial({map:blobTex,color:0xffe9b0,
+      transparent:true,opacity:0.20,depthWrite:false,blending:THREE.AdditiveBlending}));
+    pool.renderOrder=3; pool.scale.set(4.2,1,4.2); grp.add(pool);
+    craft.searchBeam=beam; craft.searchPool=pool;
+    return craft;
+  }
+
+  /* shared finish: merge the static model per material (lights,
+     beams and rotor groups stay live), add the ground blob
+     shadow that races under the pass */
+  function finishCraft(grp,model,refs,blobW,blobL){
+    var exclude=[];
+    model.traverse(function(o){ if(o.userData&&o.userData.airLight) exclude.push(o); });
+    mergeStaticMeshes(model,exclude);
+    var blobGeo=new THREE.PlaneGeometry(1,1); blobGeo.rotateX(-Math.PI/2);
+    var blob=new THREE.Mesh(blobGeo,new THREE.MeshBasicMaterial({map:blobTex,
+      transparent:true,depthWrite:false,opacity:0.24}));
+    blob.position.y=0.035; blob.renderOrder=2; grp.add(blob);
+    return {grp:grp,model:model,refs:refs,blob:blob,blobW:blobW,blobL:blobL,
+      searchBeam:null,searchPool:null};
+  }
+
+  var planes=[buildPlane(0x1f7a8c),buildPlane(0xd95f43)];
+  var helis=[buildHeli(0x22304a,0xffb03a),buildHeli(0xe9e7e1,0xc22e2e)];
+  /* routes: quadratic beziers crossing the building (origin)
+     low and descending. Plane A comes over the roof toward
+     town at ~23 m, plane B crosses back lower at ~18 m; both
+     helicopters cross the roofline at ~17 m, banked. */
+  var ROUTES=[
+    {kind:'plane',craft:planes[0],speed:27,  p0:[-20,35,-112],p1:[-6,24,-8],  p2:[24,5,162]},
+    {kind:'heli', craft:helis[0], speed:14.5,p0:[-102,25,24], p1:[-8,17,-2],  p2:[104,10,-18]},
+    {kind:'plane',craft:planes[1],speed:26,  p0:[36,33,154],  p1:[4,19,6],    p2:[-22,6,-118]},
+    {kind:'heli', craft:helis[1], speed:13.5,p0:[98,24,38],   p1:[10,17,2],   p2:[-100,10,-24]}
+  ];
+  ROUTES.forEach(function(r){
+    var len=0,px=r.p0[0],py=r.p0[1],pz=r.p0[2];
+    for(var i=1;i<=40;i++){
+      var u=i/40,v=1-u;
+      var x=v*v*r.p0[0]+2*u*v*r.p1[0]+u*u*r.p2[0];
+      var y=v*v*r.p0[1]+2*u*v*r.p1[1]+u*u*r.p2[1];
+      var z=v*v*r.p0[2]+2*u*v*r.p1[2]+u*u*r.p2[2];
+      len+=Math.sqrt((x-px)*(x-px)+(y-py)*(y-py)+(z-pz)*(z-pz));
+      px=x;py=y;pz=z;
+    }
+    r.length=len;
+  });
+
+  /* ---- synthesized flyover audio: filtered noise + a turbine
+     whine for jets, chopped noise + a low thump for rotors.
+     Gain and filter follow distance to the camera, pitch drops
+     as the aircraft passes (doppler). Only ever starts on an
+     already-running context, so it can never trip autoplay. */
+  var audioNodes=null, audioClock=0;
+  function startAudio(kind){
+    stopAudio();
+    if(!AC||MUTED||AC.state!=='running') return;
+    try{
+      var ac=AC;
+      var master=ac.createGain(); master.gain.value=0; master.connect(ac.destination);
+      var src=ac.createBufferSource(); src.buffer=noiseBuffer(ac,2); src.loop=true;
+      var filter=ac.createBiquadFilter();
+      var noiseGain=ac.createGain();
+      src.connect(filter); filter.connect(noiseGain); noiseGain.connect(master);
+      var osc=ac.createOscillator(), oscGain=ac.createGain();
+      osc.connect(oscGain); oscGain.connect(master);
+      var lfo=null;
+      if(kind==='plane'){
+        filter.type='lowpass'; filter.frequency.value=420; filter.Q.value=0.4;
+        noiseGain.gain.value=0.85;
+        osc.type='sine'; osc.frequency.value=730; oscGain.gain.value=0.10;
+      }else{
+        filter.type='bandpass'; filter.frequency.value=380; filter.Q.value=0.55;
+        noiseGain.gain.value=0.55;
+        osc.type='triangle'; osc.frequency.value=58; oscGain.gain.value=0.34;
+        lfo=ac.createOscillator(); lfo.type='sine'; lfo.frequency.value=12.5;
+        var lfoGain=ac.createGain(); lfoGain.gain.value=0.45; // rotor chop
+        lfo.connect(lfoGain); lfoGain.connect(noiseGain.gain); lfo.start();
+      }
+      src.start(); osc.start();
+      audioNodes={master:master,src:src,osc:osc,filter:filter,lfo:lfo,kind:kind};
+    }catch(e){ audioNodes=null; }
+  }
+  function stopAudio(){
+    if(!audioNodes) return;
+    var n=audioNodes; audioNodes=null;
+    try{
+      var t=AC.currentTime;
+      n.master.gain.cancelScheduledValues(t);
+      n.master.gain.setValueAtTime(n.master.gain.value,t);
+      n.master.gain.linearRampToValueAtTime(0,t+0.35);
+      setTimeout(function(){
+        try{ n.src.stop(); n.osc.stop(); if(n.lfo) n.lfo.stop(); n.master.disconnect(); }catch(e){}
+      },420);
+    }catch(e){}
+  }
+  function updateAudio(kind,dist,closing,dt){
+    if(!audioNodes){ startAudio(kind); if(!audioNodes) return; }
+    audioClock+=dt; if(audioClock<0.1) return; audioClock=0;
+    var R=(kind==='plane'?98:82), max=(kind==='plane'?0.15:0.13);
+    var near=Math.max(0,Math.min(1,(R-dist)/R));
+    var target=MUTED?0:max*Math.pow(near,1.6);
+    var t=AC.currentTime;
+    audioNodes.master.gain.setTargetAtTime(target,t,0.16);
+    if(kind==='plane'){
+      audioNodes.filter.frequency.setTargetAtTime(300+750*near,t,0.2);
+      audioNodes.osc.frequency.setTargetAtTime(640+150*Math.max(-1,Math.min(1,closing)),t,0.25);
+    }else{
+      audioNodes.filter.frequency.setTargetAtTime(300+260*near,t,0.2);
+    }
+  }
+
+  var active=null, nextRoute=0, wait=4; // first pass ~4 s after stepping outside
+  function launch(index){
+    if(active) endFlight(true);
+    var r=ROUTES[(index==null?nextRoute:index)%ROUTES.length];
+    nextRoute=(ROUTES.indexOf(r)+1)%ROUTES.length;
+    active={route:r,u:0,heading:null,roll:0};
+    r.craft.grp.userData.keepHidden=false;
+    r.craft.grp.visible=true;
+    place(active,0);
+    startAudio(r.kind);
+    return r.kind;
+  }
+  function endFlight(silent){
+    if(!active) return;
+    active.route.craft.grp.visible=false;
+    active.route.craft.grp.userData.keepHidden=true;
+    active=null;
+    stopAudio();
+    if(!silent) wait=34+Math.random()*22; // 34-56 s of quiet sky between passes
+  }
+  var _pos=new THREE.Vector3(), _vel=new THREE.Vector3();
+  function place(f,tNow){
+    var r=f.route,u=f.u,v=1-u;
+    _pos.set(
+      v*v*r.p0[0]+2*u*v*r.p1[0]+u*u*r.p2[0],
+      v*v*r.p0[1]+2*u*v*r.p1[1]+u*u*r.p2[1],
+      v*v*r.p0[2]+2*u*v*r.p1[2]+u*u*r.p2[2]);
+    _vel.set(
+      2*v*(r.p1[0]-r.p0[0])+2*u*(r.p2[0]-r.p1[0]),
+      2*v*(r.p1[1]-r.p0[1])+2*u*(r.p2[1]-r.p1[1]),
+      2*v*(r.p1[2]-r.p0[2])+2*u*(r.p2[2]-r.p1[2]));
+    var craft=r.craft, model=craft.model;
+    var heading=Math.atan2(_vel.x,_vel.z);
+    /* bank into the curve: roll follows the heading change,
+       smoothed so it leans rather than snaps */
+    if(f.heading!=null&&f.dt>0){
+      var dh=((heading-f.heading+Math.PI*3)%(Math.PI*2))-Math.PI;
+      var wantRoll=Math.max(-0.30,Math.min(0.30,-(dh/f.dt)*r.speed*0.016));
+      f.roll+=(wantRoll-f.roll)*Math.min(1,f.dt*2.2);
+    }
+    f.heading=heading;
+    model.position.copy(_pos);
+    model.rotation.y=heading;
+    if(r.kind==='plane'){
+      /* flight path sinks at ~6 degrees but the nose stays
+         held up ~3 degrees - the landing-attitude read */
+      model.rotation.x=-0.055+Math.sin(tNow*0.9)*0.008;
+      model.rotation.z=f.roll+Math.sin(tNow*0.65)*0.028;
+    }else{
+      model.rotation.x=0.145+Math.sin(tNow*1.7)*0.012; // nose down, driving forward
+      model.rotation.z=f.roll*1.5+Math.sin(tNow*1.3)*0.02;
+    }
+    /* blob shadow on the street below, softer and wider the
+       higher the aircraft is */
+    var alt=_pos.y, grow=1+alt*0.014;
+    craft.blob.position.set(_pos.x,0.035,_pos.z);
+    craft.blob.rotation.y=heading;
+    craft.blob.scale.set(craft.blobW*grow,1,craft.blobL*grow);
+    craft.blob.material.opacity=Math.max(0.10,Math.min(0.30,0.34-alt*0.006));
+    /* flashing beacons (steady pulse) and double-flash strobes */
+    var beaconOn=(tNow%1.1)<0.14;
+    craft.refs.beacons.forEach(function(b){ b.visible=beaconOn; });
+    var sp=tNow%1.25;
+    var strobeOn=sp<0.05||(sp>0.14&&sp<0.19);
+    craft.refs.strobes.forEach(function(s){ s.visible=strobeOn; });
+    if(craft.refs.rotor){
+      craft.refs.rotor.rotation.y+=0.46;      // ~28 rad/s at 60 fps
+      craft.refs.tailRotor.rotation.x+=0.72;
+    }
+    /* helicopter searchlight: pool of light on the ground ahead,
+       sweeping across the street as it crosses the building */
+    if(craft.searchBeam){
+      var fx=Math.sin(heading), fz=Math.cos(heading);
+      var sway=Math.sin(tNow*0.55)*4.5;
+      var tx=_pos.x+fx*11+fz*sway, tz=_pos.z+fz*11-fx*sway;
+      craft.searchPool.position.set(tx,0.045,tz);
+      var tip=new THREE.Vector3(_pos.x+fx*1.8,_pos.y-1.05,_pos.z+fz*1.8);
+      var dir=new THREE.Vector3(tx-tip.x,0.05-tip.y,tz-tip.z);
+      var len=dir.length();
+      craft.searchBeam.position.copy(tip);
+      craft.searchBeam.scale.set(3.6,len,3.6);
+      craft.searchBeam.quaternion.setFromUnitVectors(
+        new THREE.Vector3(0,-1,0),dir.normalize());
+    }
+    return heading;
+  }
+  function update(dt,tNow){
+    var outdoors=(typeof started!=='undefined'&&started&&player&&player.z>10.6);
+    if(!active){
+      /* the countdown only runs outdoors, so a pass is never
+         spent while the player is inside the garage/apartment */
+      if(outdoors){
+        wait-=dt;
+        if(wait<=0) launch();
+      }
+      return;
+    }
+    var f=active, r=f.route;
+    f.dt=dt;
+    f.u+=r.speed*dt/r.length;
+    if(f.u>=1){ endFlight(false); return; }
+    place(f,tNow);
+    var dx=camera.position.x-_pos.x, dy=camera.position.y-_pos.y, dz=camera.position.z-_pos.z;
+    var dist=Math.sqrt(dx*dx+dy*dy+dz*dz);
+    var vlen=_vel.length()||1;
+    var closing=dist>0.01?((_vel.x*dx+_vel.y*dy+_vel.z*dz)/vlen)/dist:0;
+    updateAudio(r.kind,dist,closing,dt);
+  }
+  return {
+    update:update,
+    launch:launch,
+    crafts:function(){ return planes.concat(helis); },
+    seek:function(u){ if(active){ active.u=Math.max(0,Math.min(0.999,u)); place(active,performance.now()/1000); } },
+    state:function(){
+      return {active:active?active.route.kind:null,
+        u:active?active.u:null,
+        pos:active?[_pos.x,_pos.y,_pos.z]:null,
+        next:ROUTES[nextRoute].kind,wait:wait};
+    }
+  };
+})();
+window.__AIR__=AirTrafficSystem; // headless verification hook, same spirit as __DRIVE__
+
 /* ================= DRIVING + DRIFT (pass 1b) =================
    One module owns every drivable vehicle — the five garage
    cars and any traffic car — through one small shape:
@@ -10249,6 +10750,7 @@ function step(dt,t){
   BongSystem.update(dt,t); // v25: POV hit camera + smoke (no-op unless a hit is playing)
   HighSystem.update(dt,t); // v25: high timer, screen wash + camera sway (no-op at zero)
   SimulationSystem.guard('traffic',function(){ TrafficSystem.update(dt); }); // v38: NPC Priuses + their drivers, guarded like every actor
+  SimulationSystem.guard('air',function(){ AirTrafficSystem.update(dt,t); }); // planes + helicopters on final approach over the building
   SimulationSystem.guard('bay-doors',function(){ DriveSystem.updateDoors(dt); }); // v38: the roll-up doors breathe with proximity
   SimulationSystem.guard('driftfx',function(){ DriftFX.tick(dt); }); // 1b: smoke/skid marks settle even on foot
   SimulationSystem.guard('city',function(){ CitySystem.update(dt); }); // v45: traffic lights cycle
