@@ -29,25 +29,16 @@
     background:rgba(255,255,255,.9);box-shadow:0 0 0 2px rgba(0,0,0,.45);opacity:0;transition:opacity .3s;}
   body.playing #crosshair{opacity:1;}
 
-  #foundChip{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;background:var(--plate);
-    border:1px solid var(--line);border-radius:6px;padding:7px 12px 8px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;
-    letter-spacing:.08em;font-weight:600;text-align:right;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
-  #foundChip .objLabel{display:block;font-size:10.5px;letter-spacing:.24em;color:var(--dim);font-weight:600;margin-bottom:1px;}
-  #foundChip .objCount{font-size:17px;}
-  #foundChip b{color:var(--amber);font-weight:700;}
-  #muteBtn{position:absolute;top:calc(66px + env(safe-area-inset-top));right:12px;pointer-events:auto;background:var(--plate);
+  #muteBtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;pointer-events:auto;background:var(--plate);
     border:1px solid var(--line);border-radius:6px;color:var(--dim);padding:6px 11px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;
     font-size:12.5px;font-weight:600;letter-spacing:.14em;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
   #muteBtn:active{color:var(--ink);border-color:var(--amber);}
-  #foundChip.pulse{animation:pulse .35s ease;}
-  /* the objective chip and the sound button are gameplay HUD:
-     while the start card is up they sit behind it on narrow
-     screens and read as clutter, so they only appear in play */
-  body:not(.playing) #foundChip, body:not(.playing) #muteBtn{display:none;}
-  @keyframes pulse{40%{transform:scale(1.07);}}
+  /* the sound button is gameplay HUD: while the start card is
+     up it sits behind it on narrow screens and reads as
+     clutter, so it only appears in play */
+  body:not(.playing) #muteBtn{display:none;}
 
-  /* car info plate — sits below the REP / JOBS / SHOP stack
-     (top:118px) and clear of the transient error banner, so it
+  /* car info plate — sits below the REP / SHOP stack and clear of the transient error banner, so it
      can never cover the HUD or have its heading covered */
   #carPlate{display:none;position:absolute;left:12px;top:calc(196px + env(safe-area-inset-top));width:min(320px,72vw);
     max-height:calc(100dvh - 216px - env(safe-area-inset-top));overflow-y:auto;pointer-events:auto;touch-action:pan-y;
@@ -83,8 +74,8 @@
   @media (max-height:520px){ #hint{left:calc(50% + 90px);max-width:min(520px,58vw);} }
 
   /* toast — above the hint, below nothing it can cover: clear
-     of JOBS/SHOP, the job timer, the plate and the touch buttons.
-     z-index 20 inside #hud puts it over the JOBS/SHOP panel (8). */
+     of the SHOP button, the active-task line, the plate and the
+     touch buttons. z-index 20 inside #hud puts it over the shop panel (8). */
   #toast{position:absolute;left:50%;bottom:calc(224px + env(safe-area-inset-bottom));transform:translate(-50%,6px);background:var(--plate);border-radius:6px;
     border:1px solid var(--amber);color:var(--ink);padding:10px 18px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;
     font-size:19px;letter-spacing:.06em;font-weight:600;opacity:0;transition:opacity .3s,transform .3s;text-align:center;
@@ -93,7 +84,7 @@
   #toast.show{opacity:1;transform:translate(-50%,0);}
 
   /* ---------- v45 GTA HUD: money, wanted stars, minimap ---------- */
-  #gtaHud{position:absolute;top:calc(118px + env(safe-area-inset-top));right:12px;text-align:right;display:none;}
+  #gtaHud{position:absolute;top:calc(54px + env(safe-area-inset-top));right:12px;text-align:right;display:none;}
   body.playing #gtaHud{display:block;}
   #gtaMoney{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:24px;font-weight:700;letter-spacing:.04em;
     color:#7dd87d;text-shadow:0 1px 3px rgba(0,0,0,.8),0 0 12px rgba(0,0,0,.5);}
@@ -111,10 +102,12 @@
     text-shadow:0 0 26px rgba(200,30,30,.85),0 3px 10px rgba(0,0,0,.9);transition:opacity .25s,transform .25s;}
   #busted.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
 
-  /* ---------- SLICE 3 — purpose loop HUD (jobs / rep / shop) ----------
-     Owned by Slice 3 only. Appended right after the GTA HUD block.
-     Amber + dusk-blue, same plate style as the rest of the HUD. */
-  #loopHud{position:absolute;top:calc(118px + env(safe-area-inset-top));left:12px;text-align:left;display:none;}
+  /* ---------- purpose loop HUD (rep / shop) ----------
+     No task prompts anywhere: money work is only discovered by
+     walking up to it. This stack is just the rep count, the
+     line for a task the player already chose to start, and the
+     shop button. */
+  #loopHud{position:absolute;top:calc(10px + env(safe-area-inset-top));left:12px;text-align:left;display:none;}
   body.playing #loopHud{display:block;}
   #loopRep{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:22px;font-weight:700;letter-spacing:.05em;
     color:#8ec9ff;text-shadow:0 1px 3px rgba(0,0,0,.8);}
@@ -145,10 +138,6 @@
   #loopPanel h2{margin:0 0 2px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:26px;letter-spacing:.04em;}
   #loopPanel h2 span{color:var(--amber);}
   #loopPanel .lpSub{font-size:13px;color:var(--dim);margin-bottom:12px;line-height:1.45;}
-  #loopTabs{display:flex;gap:6px;margin-bottom:12px;}
-  #loopTabs button{flex:1;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:6px;color:var(--dim);
-    padding:7px 4px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:15px;font-weight:700;letter-spacing:.1em;}
-  #loopTabs button.sel{color:var(--ink);border-color:var(--amber);background:rgba(255,176,58,.16);}
   .lpRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 4px;border-top:1px solid rgba(255,255,255,.08);}
   .lpRow .lpInfo{flex:1 1 170px;min-width:0;}
   .lpRow .lpName{font-size:16px;font-weight:600;overflow-wrap:break-word;}
@@ -251,7 +240,7 @@
     font-size:15px;font-weight:700;letter-spacing:.08em;border-color:var(--amber);color:var(--amber);}
   #btnGas.held{background:#7dd87d;border-color:#7dd87d;color:#101410;}
   #btnBrake.held{background:var(--red);border-color:var(--red);color:#fff;}
-  /* drift chain readout — top centre, clear of the objective chip
+  /* drift chain readout — top centre, clear of the money stack
      (right), REP stack (left) and the toast line */
   #driftHud{position:absolute;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translate(-50%,-6px);
     background:var(--plate);border:1px solid var(--amber);border-radius:8px;padding:7px 16px 9px;text-align:center;
@@ -437,7 +426,6 @@
     <div class="note" id="plateNote"></div>
     <div class="states" id="plateStates"></div>
   </div>
-  <div id="foundChip"><span class="objLabel">OBJECTIVE · FIND ALL 10</span><span class="objCount">FOUND <b id="foundNum">0/10</b></span></div>
   <button id="muteBtn" aria-label="Mute sound">SOUND ON</button>
   <div id="hint"><span class="key">E</span><span class="txt" id="hintTxt">Interact</span></div>
   <div id="toast"></div>
@@ -447,17 +435,17 @@
   <div id="gtaHud"><div id="gtaStars"><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span></div><div id="gtaMoney">$200</div></div>
   <canvas id="minimap" width="296" height="296"></canvas>
   <div id="busted">BUSTED</div>
-  <!-- SLICE 3 — purpose loop HUD (jobs / rep / shop). Owned by Slice 3 only. -->
+  <!-- purpose loop HUD (rep / shop). No task list: money work
+       is discovered by walking up to it, never prompted. -->
   <div id="loopHud">
     <div id="loopRep"><small>REP</small> <span id="loopRepNum">0</span></div>
     <div id="loopJob"></div>
-    <div id="loopBtns"><button id="loopJobsBtn" type="button">JOBS</button><button id="loopShopBtn" type="button">SHOP</button></div>
+    <div id="loopBtns"><button id="loopShopBtn" type="button">SHOP</button></div>
   </div>
   <div id="loopPanel">
     <button id="loopClose" type="button" aria-label="Close">&times;</button>
-    <h2 id="loopPanelTitle">NIGHT <span>WORK</span></h2>
+    <h2 id="loopPanelTitle">MODIFICATION <span>SHOP</span></h2>
     <div class="lpSub" id="loopPanelSub"></div>
-    <div id="loopTabs"><button id="loopTabJobs" type="button" class="sel">JOBS</button><button id="loopTabShop" type="button">SHOP</button></div>
     <div id="loopBody"></div>
     <div id="loopScrollCue">&#9662; SCROLL</div>
   </div>
@@ -4998,18 +4986,16 @@ var ApartmentLux=(function(){
 /* ================= INTERACTABLES ================= */
 var interactables=[];
 var foundCount=0, TOTAL=10;
-var foundEl=document.getElementById('foundNum');
-var chipEl=document.getElementById('foundChip');
 var toastEl=document.getElementById('toast'), toastTimer=null;
 function toast(msg,ms){
   toastEl.textContent=msg; toastEl.classList.add('show');
   clearTimeout(toastTimer); toastTimer=setTimeout(function(){ toastEl.classList.remove('show'); },ms||2400);
 }
+/* No objective prompt: interactions are there to stumble on.
+   The count still ticks silently (GTASystem pays a little cash
+   per first find), but nothing on screen tracks or announces it. */
 function markFound(it){
   if(it.found)return; it.found=true; foundCount++;
-  foundEl.textContent=foundCount+'/'+TOTAL;
-  chipEl.classList.remove('pulse'); void chipEl.offsetWidth; chipEl.classList.add('pulse');
-  if(foundCount===TOTAL) toast('FULL HOUSE — all '+TOTAL+' interactions found. Garage and apartment are yours.',4200);
 }
 function addInter(car,kind,labelFn,point,apply){
   var it={car:car,kind:kind,labelFn:labelFn,point:point,apply:apply,on:false,anim:0,target:0,found:false};
@@ -6632,14 +6618,9 @@ var DriftMapSystem=(function(){
     var aa=ia*Math.PI/4;
     addCollider(RB.x+Math.cos(aa)*4.55,RB.z+Math.sin(aa)*4.55,1.6,1.6);
   }
-  var markerGrp=new THREE.Group(); markerGrp.position.set(RB.x,0,RB.z); g.add(markerGrp);
+  /* no floating marker over the roundabout — the course is
+     found by driving into the park, not by following a beacon */
   var poleMatD=new THREE.MeshStandardMaterial({color:0x24262a,roughness:0.6,metalness:0.6});
-  var cpole=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,4.4,8),poleMatD);
-  cpole.position.y=2.2; markerGrp.add(cpole);
-  var markerMatD=neonMat(PALETTE.amber,2.4);
-  var ring=new THREE.Mesh(new THREE.TorusGeometry(0.85,0.09,10,32),markerMatD); ring.position.y=5.15; markerGrp.add(ring);
-  var orbD=new THREE.Mesh(new THREE.SphereGeometry(0.24,14,10),markerMatD); orbD.position.y=5.15; markerGrp.add(orbD);
-  var cglow=glowSprite(PALETTE.amber,5.5,0.32); cglow.position.y=5.15; markerGrp.add(cglow);
   /* outer kerb ring, with mouths west (entry), north (sweepers)
      and south (pad connector); the east side is closed */
   for(var ka=0;ka<48;ka++){
@@ -6895,7 +6876,6 @@ var DriftMapSystem=(function(){
   var pulse=0;
   function update(dt){
     pulse+=dt;
-    markerGrp.rotation.y+=dt*0.35;
     if(course.cool>0) course.cool-=dt;
     var driving=(typeof DriveSystem!=='undefined'&&DriveSystem.driving&&DriveSystem.veh);
     if(!driving){
@@ -6927,7 +6907,7 @@ var DriftMapSystem=(function(){
       var gt=course.gate<GATES.length?GATES[course.gate]:START;
       return [{x:gt.x,z:gt.z,color:'#2fe07a',big:true}];
     }
-    return [{x:RB.x,z:RB.z,color:'#ffb03a',big:false}];
+    return [];
   }
   showGate();
   return { update:update, mapBlips:mapBlips,
@@ -9503,7 +9483,7 @@ var GTASystem=(function(){
     mg.strokeStyle='#ffb03a'; mg.lineWidth=2; mg.strokeRect(mx(-13),mz(-10),26*scale,20*scale);
     mg.fillStyle='#3f9e4d'; mg.fillRect(mx(47)-5,mz(63)-5,10,10); // the park on the old club lot
     mg.fillStyle='#ff7a5c'; mg.fillRect(mx(16)-4,mz(32)-4,8,8);
-    if(typeof LoopSystem!=='undefined'&&LoopSystem.mapBlips){ // Slice 3: the active job target + photo spots on the map
+    if(typeof LoopSystem!=='undefined'&&LoopSystem.mapBlips){ // only the target of a task already started
       var bl=LoopSystem.mapBlips(), bi;
       for(bi=0;bi<bl.length;bi++){
         mg.fillStyle=bl[bi].color;
@@ -9684,12 +9664,16 @@ var GTASystem=(function(){
 })();
 window.__GTA__=GTASystem; // headless verification hook, same spirit as __DRIVE__
 
-/* ================= SLICE 3: THE PURPOSE LOOP (LoopSystem) =================
-   "Run the garage by night", on top of the world that is already
-   there. Earn cash + rep, spend it in the shop, unlock cars in
-   order Civic -> S15 -> Gallardo. The loop invites, never gates:
-   walking around, stealing cars, the diner, the park and the
-   sandbox all work exactly as before with no job running.
+/* ================= THE PURPOSE LOOP (LoopSystem) =================
+   Earn cash + rep, spend it in the shop, unlock cars in
+   order Civic -> S15 -> Gallardo. Nothing here prompts: there
+   is no task list, no objective chip, no map markers for work
+   the player has not started. Every money task is discovered
+   by walking up to the place it happens — a bay, the parts
+   stack, a street corner, a scenic spot — and only then does
+   its hint appear. The loop invites, never gates: walking
+   around, stealing cars, the diner, the park and the sandbox
+   all work exactly as before with no job running.
    Cash lives in GTASystem (earn/spend/money); rep, mods, unlocks
    and bought cars live here and persist in localStorage.
    Economy: start $200, garage jobs $20-30, deliveries from $45
@@ -9719,9 +9703,6 @@ var LoopSystem=(function(){
   var bodyEl=document.getElementById('loopBody');
   var titleEl=document.getElementById('loopPanelTitle');
   var subEl=document.getElementById('loopPanelSub');
-  var tabJobs=document.getElementById('loopTabJobs');
-  var tabShop=document.getElementById('loopTabShop');
-  var curTab='jobs';
   var lastRep=-1, lastJobTxt='', rescanT=0;
 
   /* ---- destinations, checkpoints, photo spots (town coordinates) ---- */
@@ -9736,10 +9717,12 @@ var LoopSystem=(function(){
   ];
   var RACE_CP=[[28,24],[28,80],[-28,80],[-28,24]];
   var RACE_PAR=80, RACE_LIMIT=150;
+  /* photo spots sit where a person stands for the shot — the
+     park gate, the diner corner sidewalk, the north pavement */
   var SPOTS=[
-    {id:'park',name:'Park front',x:38,z:52},
-    {id:'diner',name:'Diner corner',x:30,z:26},
-    {id:'north',name:'North end',x:12,z:82}
+    {id:'park',name:'Park front',x:42.5,z:47},
+    {id:'diner',name:'Diner corner',x:23,z:27},
+    {id:'north',name:'North end',x:12,z:87}
   ];
   var GARAGE_JOBS=[
     {id:'brakes',name:'Brake job',desc:'Pads + rotors on the lift',pay:35,x:-10},
@@ -9996,9 +9979,14 @@ var LoopSystem=(function(){
     if(repEl&&rep!==lastRep){ repEl.textContent=rep; lastRep=rep; }
     var txt='';
     if(active){
+      var driving=DriveSystem.driving;
       if(active.type==='garage') txt='Wrenching: '+active.job.name+' — '+Math.max(0,Math.ceil(active.dur-active.t))+'s';
-      else if(active.type==='delivery') txt='Delivery to '+active.dest.name+' — '+Math.max(0,Math.ceil(active.limit-active.t))+'s · $'+active.pay;
-      else if(active.type==='race') txt='Race — checkpoint '+(active.cp+1)+' of 4 · '+Math.floor(active.t)+'s';
+      else if(active.type==='delivery') txt=driving
+        ? 'Delivery to '+active.dest.name+' — '+Math.max(0,Math.ceil(active.limit-active.t))+'s · $'+active.pay
+        : 'Delivery to '+active.dest.name+' — get in a car · $'+active.pay;
+      else if(active.type==='race') txt=driving
+        ? 'Race — checkpoint '+(active.cp+1)+' of 4 · '+Math.floor(active.t)+'s'
+        : 'Race — get in a car to start the clock';
       else if(active.type==='photo') txt='Photo: hold still at '+active.spot.name+'…';
     }
     if(jobEl&&txt!==lastJobTxt){
@@ -10009,7 +9997,7 @@ var LoopSystem=(function(){
   /* ---- garage jobs (walk-up hints at the bays) ---- */
   GARAGE_JOBS.forEach(function(job){
     var it=addDecor('job',
-      function(){ return 'Quick job: '+job.name+' — $'+job.pay; },
+      function(){ return job.name+' — $'+job.pay; },
       new THREE.Vector3(job.x,1.0,1.2),
       null,
       function(it2){
@@ -10039,47 +10027,67 @@ var LoopSystem=(function(){
     refreshHUD();
   }
 
-  /* ---- deliveries / races / photo spots (from the Jobs panel) ---- */
-  function needCar(){
-    if(!DriveSystem.driving){ toast('Get in a car first.',2200); return false; }
-    return true;
-  }
+  /* ---- deliveries / races / photo spots: walk-up discovery ----
+     No list anywhere. Each one lives at a place in the world
+     and its hint only appears when the player walks near:
+     deliveries at the parts stack by the bay doors, the race
+     at the Main Street bench corner, photos at the scenic
+     spots themselves. Delivery and race clocks only run while
+     driving, so taking one on foot costs nothing until the
+     player gets in a car. */
   function startDelivery(destId){
     if(active){ toast('Finish the job you are on first.',2000); return false; }
-    if(!needCar()) return false;
     var dest=null;
-    for(var i=0;i<DESTS.length;i++) if(DESTS[i].id===destId) dest=DESTS[i];
+    if(destId){ for(var i=0;i<DESTS.length;i++) if(DESTS[i].id===destId) dest=DESTS[i]; }
+    else dest=DESTS[(Math.random()*DESTS.length)|0];
     if(!dest) return false;
     var heat=GTASystem.state().wanted;
     var pay=45+15*heat;
     active={type:'delivery',dest:dest,pay:pay,t:0,limit:100};
     showBeacon(dest.x,dest.z);
-    toast('Delivery to '+dest.name+' — '+active.limit+'s. Worth $'+pay+(heat>0?' with the heat on.':'.'),3000);
-    closePanel(); refreshHUD();
+    toast('Delivery to '+dest.name+' — get in a car, '+active.limit+'s on the clock. Worth $'+pay+(heat>0?' with the heat on.':'.'),3200);
+    refreshHUD();
     return true;
   }
   function startRace(){
     if(active){ toast('Finish the job you are on first.',2000); return false; }
-    if(!needCar()) return false;
     active={type:'race',cp:0,t:0,limit:RACE_LIMIT,par:RACE_PAR};
     showBeacon(RACE_CP[0][0],RACE_CP[0][1]);
-    toast('Race — 4 checkpoints around the borough. Beat '+RACE_PAR+'s for the big payout.',3200);
-    closePanel(); refreshHUD();
+    toast('Race — get in a car. 4 checkpoints around the borough, beat '+RACE_PAR+'s for the big payout.',3200);
+    refreshHUD();
     return true;
   }
   function startPhoto(spotId){
     if(active){ toast('Finish the job you are on first.',2000); return false; }
-    if(!needCar()) return false;
     var spot=null;
     for(var i=0;i<SPOTS.length;i++) if(SPOTS[i].id===spotId) spot=SPOTS[i];
     if(!spot) return false;
     if(photoLast[spotId]&&Date.now()-photoLast[spotId]<60000){ toast('That spot needs a breather first.',2000); return false; }
     active={type:'photo',spot:spot,hold:0};
-    showBeacon(spot.x,spot.z);
-    toast('Photo spot — park at '+spot.name+' and hold still.',2600);
-    closePanel(); refreshHUD();
+    toast('Hold still for the shot…',2000);
+    refreshHUD();
     return true;
   }
+  /* the discovery points themselves — ordinary interactables,
+     so the hint machinery shows them only within arm's reach */
+  addDecor('delivery',
+    function(){ return 'Run a delivery — from $45'; },
+    new THREE.Vector3(11.2,1.0,7.7), null,
+    function(it){ it.on=false; it.target=0; startDelivery(); }, true);
+  addDecor('race',
+    function(){ return 'Street race — $60–$130'; },
+    new THREE.Vector3(24.5,1.0,15.8), null,
+    function(it){ it.on=false; it.target=0; startRace(); }, true);
+  SPOTS.forEach(function(spot){
+    addDecor('photo',
+      function(){
+        return (photoLast[spot.id]&&Date.now()-photoLast[spot.id]<60000)
+          ? 'Photo spot — come back later'
+          : 'Take a photo — $15';
+      },
+      new THREE.Vector3(spot.x,1.0,spot.z), null,
+      function(it){ it.on=false; it.target=0; startPhoto(spot.id); }, true);
+  });
   function onBusted(){
     if(!active) return;
     toast('BUSTED — the job is gone with the fine.',3200);
@@ -10561,23 +10569,6 @@ var LoopSystem=(function(){
     return '<div class="lpRow"><div class="lpInfo"><div class="lpName">'+esc(name)+'</div><div class="lpDesc">'+esc(desc)+'</div></div>'
       +(pay?'<div class="lpPay">'+esc(pay)+'</div>':'')+btn+'</div>';
   }
-  function renderJobs(){
-    var h='';
-    h+='<div class="lpRow"><div class="lpInfo"><div class="lpName">Garage jobs</div><div class="lpDesc">Walk up to a bay and press E — brake job $35, wheel swap $30, oil change $25, detail $20. About 5 seconds each.</div></div></div>';
-    DESTS.forEach(function(d){
-      h+=rowHTML('Delivery — '+d.name,'Drive a part across town in 100s. Heat pays more: $45 + $15 per wanted star.','from $45',
-        '<button type="button" data-act="delivery" data-id="'+d.id+'">START</button>');
-    });
-    h+=rowHTML('Street race','4 checkpoints around the borough. Beat '+RACE_PAR+'s for the big payout.','$60–$130',
-      '<button type="button" data-act="race">START</button>');
-    SPOTS.forEach(function(s){
-      var cool=photoLast[s.id]&&Date.now()-photoLast[s.id]<60000;
-      h+=rowHTML('Photo spot — '+s.name,'Park there in your car and hold still for 3s.','$15 + rep',
-        cool?'<button type="button" disabled>COOLING</button>':'<button type="button" data-act="photo" data-id="'+s.id+'">START</button>');
-    });
-    if(active) h+='<div class="lpRow"><div class="lpInfo"><div class="lpDesc">A job is already running — finish it or get busted first.</div></div></div>';
-    return h;
-  }
   /* ---- modification shop UI: pick a car, pick a category,
      buy once and equip anytime. One car on screen at a time,
      so the panel stays short on a phone. ---- */
@@ -10733,17 +10724,9 @@ var LoopSystem=(function(){
     return h;
   }
   function renderPanel(){
-    if(curTab==='jobs'){
-      titleEl.innerHTML='NIGHT <span>WORK</span>';
-      subEl.textContent='Cash + rep. Jobs pay out on completion — get busted and the payout is gone.';
-      tabJobs.classList.add('sel'); tabShop.classList.remove('sel');
-      bodyEl.innerHTML=renderJobs();
-    } else {
-      titleEl.innerHTML='MODIFICATION <span>SHOP</span>';
-      subEl.textContent='Pick a car, build it your way — parts are bought once per car and equip free after that. Cash: $'+GTASystem.money()+' · Rep: '+rep+'.';
-      tabShop.classList.add('sel'); tabJobs.classList.remove('sel');
-      bodyEl.innerHTML=renderShop();
-    }
+    titleEl.innerHTML='MODIFICATION <span>SHOP</span>';
+    subEl.textContent='Pick a car, build it your way — parts are bought once per car and equip free after that. Cash: $'+GTASystem.money()+' · Rep: '+rep+'.';
+    bodyEl.innerHTML=renderShop();
     if(panelEl.classList.contains('open')) requestAnimationFrame(updateScrollCue);
   }
   var cueEl=document.getElementById('loopScrollCue');
@@ -10754,8 +10737,7 @@ var LoopSystem=(function(){
     cueEl.classList.toggle('show',!!more);
   }
   panelEl.addEventListener('scroll',updateScrollCue);
-  function openPanel(tab){
-    curTab=tab||'jobs';
+  function openPanel(){
     renderPanel();
     panelEl.classList.add('open');
     document.body.classList.add('panelOpen'); /* hides touch controls + hint/plate behind it */
@@ -10768,22 +10750,16 @@ var LoopSystem=(function(){
   }
   function togglePanel(){
     if(panelEl.classList.contains('open')) closePanel();
-    else openPanel('jobs');
+    else openPanel();
   }
-  document.getElementById('loopJobsBtn').addEventListener('click',function(){ openPanel('jobs'); });
-  document.getElementById('loopShopBtn').addEventListener('click',function(){ openPanel('shop'); });
+  document.getElementById('loopShopBtn').addEventListener('click',function(){ openPanel(); });
   document.getElementById('loopClose').addEventListener('click',closePanel);
-  tabJobs.addEventListener('click',function(){ curTab='jobs'; renderPanel(); });
-  tabShop.addEventListener('click',function(){ curTab='shop'; renderPanel(); });
   bodyEl.addEventListener('click',function(e){
     var b=e.target;
     while(b&&b!==bodyEl&&!b.getAttribute('data-act')) b=b.parentNode;
     if(!b||b===bodyEl) return;
     var act=b.getAttribute('data-act'), id=b.getAttribute('data-id');
-    if(act==='delivery') startDelivery(id);
-    else if(act==='race') startRace();
-    else if(act==='photo') startPhoto(id);
-    else if(act==='unlock') buyUnlock(id);
+    if(act==='unlock') buyUnlock(id);
     else if(act==='buyblank') buyBlank(id);
     else if(act==='shopcar'){ shopCarId=id; renderPanel(); }
     else if(act==='shopcat'){ shopCat=id; renderPanel(); panelEl.scrollTop=0; }
@@ -10824,7 +10800,7 @@ var LoopSystem=(function(){
       return;
     }
     if(active.type==='delivery'){
-      active.t+=dt;
+      if(DriveSystem.driving) active.t+=dt; // clock starts in the car, not on foot
       if(distTo(active.dest.x,active.dest.z)<6){
         GTASystem.earn(active.pay); rep+=3; jobsDone++;
         toast('Delivered. +$'+active.pay+' · +3 rep',2800);
@@ -10835,7 +10811,7 @@ var LoopSystem=(function(){
       return;
     }
     if(active.type==='race'){
-      active.t+=dt;
+      if(DriveSystem.driving) active.t+=dt; // clock starts in the car, not on foot
       var cp=RACE_CP[active.cp];
       if(distTo(cp[0],cp[1])<7){
         active.cp++;
@@ -10854,9 +10830,12 @@ var LoopSystem=(function(){
       return;
     }
     if(active.type==='photo'){
-      var vp=vehPos();
-      var spd=DriveSystem.driving?DriveSystem.velMag:99; // 1b: sliding past the spot is not parked
-      if(vp&&distTo(active.spot.x,active.spot.z)<5&&spd<1){
+      /* on foot at the spot, or parked there in a car — either
+         way the shot needs stillness, not a drive-by */
+      var pdx=player.x-active.spot.x, pdz=player.z-active.spot.z;
+      var onFoot=!DriveSystem.driving&&pdx*pdx+pdz*pdz<12.25;
+      var parked=DriveSystem.driving&&distTo(active.spot.x,active.spot.z)<5&&DriveSystem.velMag<1;
+      if(onFoot||parked){
         active.hold+=dt;
         if(active.hold>=3){
           photoLast[active.spot.id]=Date.now();
@@ -10875,8 +10854,6 @@ var LoopSystem=(function(){
       else if(active.type==='race'){ var cp=RACE_CP[active.cp]; out.push({x:cp[0],z:cp[1],color:'#ffb03a',big:true}); }
       else if(active.type==='photo') out.push({x:active.spot.x,z:active.spot.z,color:'#ffb03a',big:true});
       else if(active.type==='garage') out.push({x:active.it.point.x,z:active.it.point.z,color:'#ffb03a',big:true});
-    } else {
-      SPOTS.forEach(function(s){ out.push({x:s.x,z:s.z,color:'#8ec9ff',big:false}); });
     }
     return out;
   }
@@ -11000,8 +10977,11 @@ function interactButtonLabel(it){
     case 'lights': return {main:it.on?'Lights off':'Lights on',small:short.toUpperCase()};
     case 'engine': return {main:it.on?'Kill engine':'Start engine',small:short.toUpperCase()};
     case 'drive': return {main:'Get in',small:short.toUpperCase()};
-    case 'job': return it._job?{main:it._job.name,small:'QUICK JOB · $'+it._job.pay}
-                               :{main:it.labelFn(it),small:'QUICK JOB'};
+    case 'job': return it._job?{main:it._job.name,small:'$'+it._job.pay}
+                               :{main:it.labelFn(it),small:'GARAGE'};
+    case 'delivery': return {main:'Run delivery',small:'FROM $45'};
+    case 'race': return {main:'Street race',small:'$60–$130'};
+    case 'photo': return {main:'Take photo',small:'$15'};
     case 'door': return /^Enter/.test(it.labelFn(it))?{main:'Enter',small:'APARTMENT'}
                                                      :{main:'Return',small:'GARAGE'};
     case 'steal': return {main:it.labelFn(it),small:'CAR'};
@@ -11058,7 +11038,6 @@ function doInteract(){ if(BongSystem.active) return;
 /* ---- input: keyboard ---- */
 window.addEventListener('keydown',function(e){
   if(e.code==='KeyE'&&started){ doInteract(); }
-  if(e.code==='KeyJ'&&started&&typeof LoopSystem!=='undefined'){ LoopSystem.togglePanel(); } // Slice 3: J opens the jobs / shop panel
   if(e.code==='Escape'){ if(typeof LoopSystem!=='undefined') LoopSystem.closePanel(); dismissPlate(); }
   keys[e.code]=true;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].indexOf(e.code)>=0) e.preventDefault();
@@ -11232,7 +11211,6 @@ function startGame(){
   if(started) return;
   try{ audio(); }catch(e){}
   started=true; document.body.classList.add('playing');
-  toast('Your Civic is in Bay 3 — start there.',2600);
 }
 var ConsoleUI=null;
 try{ ConsoleUI=(function(){
@@ -11262,12 +11240,12 @@ try{ ConsoleUI=(function(){
   if(isTouch&&pressEl) pressEl.textContent='TAP TO START';
   if(isTouch&&pressHint) pressHint.textContent='TAP ANYWHERE TO CONTINUE';
   var LINEUP='<h3>TONIGHT AT THE SHOP</h3>'
-    +'<p class="tagline">Three cars in the bays, ten interactions hiding in plain sight — <b>flip the lights, start the engines</b>, then take the back door into <b>the apartment</b> and make yourself at home. Or roll up a bay door, <b>drive out into town</b>, and help yourself to a passing Prius.</p>'
+    +'<p class="tagline">Three cars in the bays and a back door into <b>the apartment</b>. Roll up a bay door and the whole borough is out there — <b>do whatever you want with the night</b>.</p>'
     +'<div class="carRow"><span class="bayNo">BAY 2</span><span class="carName">Nissan Silvia S15</span><span class="carTag">drift build</span></div>'
     +'<div class="carRow"><span class="bayNo">BAY 3</span><span class="carName">1998 Honda Civic</span><span class="carTag">your car</span></div>'
     +'<div class="carRow"><span class="bayNo">BAY 4</span><span class="carName">Lamborghini Gallardo</span><span class="carTag">V10</span></div>'
-    +'<div class="carRow"><span class="bayNo">DOOR</span><span class="carName">The Apartment</span><span class="carTag">back wall · 4 more finds</span></div>'
-    +'<div class="carRow"><span class="bayNo">TOWN</span><span class="carName">The Borough Outside</span><span class="carTag">steal anything · dodge cops</span></div>';
+    +'<div class="carRow"><span class="bayNo">DOOR</span><span class="carName">The Apartment</span><span class="carTag">back wall</span></div>'
+    +'<div class="carRow"><span class="bayNo">TOWN</span><span class="carName">The Borough Outside</span><span class="carTag">open streets</span></div>';
   var CONTROLS='<h3>CONTROLS</h3>'
     +'<div class="ctlRow"><b>WASD / STICK</b><span>Walk · drive</span></div>'
     +'<div class="ctlRow"><b>SPACE / DRIFT</b><span>Handbrake — break the back loose, counter-steer to hold the slide</span></div>'
@@ -11276,7 +11254,7 @@ try{ ConsoleUI=(function(){
     +'<div class="ctlRow"><b>E / INTERACT</b><span>Use · get in &amp; out of cars</span></div>'
     +'<div class="ctlRow"><b>SHIFT / RUN</b><span>Run (handbrake while driving)</span></div>'
     +'<div class="ctlRow"><b>ARROWS / &#9664; &#9654;</b><span>Turn (touch)</span></div>'
-    +'<p class="tagline" style="margin-top:12px">Find all <b>10 interactions</b>. The garage is a safe zone — the heat can\'t follow you in.</p>';
+    +'<p class="tagline" style="margin-top:12px">The garage is a safe zone — the heat can\'t follow you in.</p>';
   var CREDITS='<h3>CREDITS</h3>'
     +'<p class="tagline">An AUTO DREAM production. Built in a browser, best with the sound on.</p>'
     +'<p class="credits">Cars: blender aboba · Socksthecat · Artem P — Shop gear: jjchalupnik · jimbogies · Sargone · dinoxwave · ZiemniaQ · farsmok · blackalder · sousinho · PILIGRIMGames · kryik1023 — all CC BY 4.0 · HDRI: Poly Haven CC0 · Apartment wall art: Van Gogh · Vermeer · Hokusai · Cézanne — public domain via Wikimedia Commons · Traffic car: "Toyota Prius 2012" by Doz3 (Sketchfab) — CC BY 4.0 · Other traffic cars: Kenney Car Kit — CC0 · The driver: "Soldier" character by Mixamo, via the three.js examples · PBR surface textures (oak floor, concrete, diamond plate): Poly Haven — CC0</p>';
