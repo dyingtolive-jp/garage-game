@@ -2536,6 +2536,105 @@ var CAR_SPECS=[
    keeps the names the modification system keys on
    (PaletteMaterial003-body for paint, PaletteMaterial003 for
    rim tint), so CarX-style parts keep bolting on per slot. */
+/* ---- Dent fix (Collin, 2026-12-15: "fix the dents all over
+   the car"). The Civic file's authored vertex normals are wavy
+   across flat panels and disagree at the split vertices along
+   panel seams, so the doors, quarters and bumpers shade like
+   dented sheet metal even though the geometry itself is
+   straight. Rebuild each mesh's normals from its own faces:
+   corners weld back together by position (+UV/colour, so
+   palette cells and trim stay split), and a welded vertex
+   averages the area-weighted normals of its faces that lie
+   within the crease angle of each other — panels go smooth,
+   real hard edges (window frames, bumper lips, arch lips)
+   stay hard. Indexed in, indexed out, same triangles and
+   draw calls; vertex count rises ~30% on the shell. Runs
+   once in the load callback, before the paint clone and the
+   lens/taillight triangle split below, which both key on the
+   indexed geometry and UVs this preserves. ---- */
+function smoothCreaseNormals(mesh,creaseDeg){
+  var geo=mesh.geometry;
+  if(!geo||!geo.index||!geo.attributes.position) return 0;
+  var posA=geo.attributes.position, uvA=geo.attributes.uv, colA=geo.attributes.color;
+  var colN=colA?colA.itemSize:0;
+  var idx=geo.index.array, triCount=idx.length/3, vIn=posA.count;
+  var cosLim=Math.cos(creaseDeg*Math.PI/180);
+  /* Weld key per original vertex, cached once (95k on the
+     shell) instead of per corner (350k): positions sit on the
+     file's int16 quantization grid, so pack the rounded grid
+     triple into one exact integer (<2^48); UV/colour ride
+     along as a second packed integer in a nested map. */
+  var px=new Float32Array(vIn),py=new Float32Array(vIn),pz=new Float32Array(vIn);
+  var pKey=new Float64Array(vIn), sKey=new Float64Array(vIn);
+  for(var i=0;i<vIn;i++){
+    px[i]=posA.getX(i); py[i]=posA.getY(i); pz[i]=posA.getZ(i);
+    pKey[i]=(Math.round(px[i]*32767)+32768)*4294967296
+           +(Math.round(py[i]*32767)+32768)*65536
+           +(Math.round(pz[i]*32767)+32768);
+    var s=0;
+    if(uvA) s=Math.round(uvA.getX(i)*65535)*65536+Math.round(uvA.getY(i)*65535);
+    if(colA){
+      s=s*16777216+Math.round(colA.getX(i)*255)*65536
+        +Math.round(colA.getY(i)*255)*256+Math.round(colA.getZ(i)*255);
+      if(colN>3) s=s*256+Math.round(colA.getW(i)*255);
+    }
+    sKey[i]=s;
+  }
+  var faceN=new Float32Array(triCount*3), faceW=new Float32Array(triCount);
+  for(var t=0;t<triCount;t++){
+    var ia=idx[t*3],ib=idx[t*3+1],ic=idx[t*3+2];
+    var ux=px[ib]-px[ia],uy=py[ib]-py[ia],uz=pz[ib]-pz[ia];
+    var vx=px[ic]-px[ia],vy=py[ic]-py[ia],vz=pz[ic]-pz[ia];
+    var nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+    var l=Math.sqrt(nx*nx+ny*ny+nz*nz);
+    faceW[t]=l;
+    if(l>0){faceN[t*3]=nx/l;faceN[t*3+1]=ny/l;faceN[t*3+2]=nz/l;}
+  }
+  var byPos=new Map(), allClusters=[];
+  var outPos=[],outUv=[],outCol=[],outNor=[],outIdx=new Uint32Array(idx.length);
+  var vCount=0;
+  for(var t2=0;t2<triCount;t2++){
+    var fx=faceN[t2*3],fy=faceN[t2*3+1],fz=faceN[t2*3+2],w=faceW[t2];
+    for(var k=0;k<3;k++){
+      var vi=idx[t2*3+k];
+      var bySub=byPos.get(pKey[vi]);
+      if(!bySub){bySub=new Map();byPos.set(pKey[vi],bySub);}
+      var list=bySub.get(sKey[vi]);
+      if(!list){list=[];bySub.set(sKey[vi],list);}
+      var found=null;
+      for(var q=0;q<list.length;q++){
+        var c=list[q];
+        if(c.rx*fx+c.ry*fy+c.rz*fz>=cosLim){found=c;break;}
+      }
+      if(!found){
+        found={id:vCount++,rx:fx,ry:fy,rz:fz,sx:0,sy:0,sz:0};
+        list.push(found); allClusters.push(found);
+        outPos.push(px[vi],py[vi],pz[vi]);
+        if(uvA) outUv.push(uvA.getX(vi),uvA.getY(vi));
+        if(colA){
+          outCol.push(colA.getX(vi),colA.getY(vi),colA.getZ(vi));
+          if(colN>3) outCol.push(colA.getW(vi));
+        }
+        outNor.push(0,0,0);
+      }
+      found.sx+=fx*w; found.sy+=fy*w; found.sz+=fz*w;
+      outIdx[t2*3+k]=found.id;
+    }
+  }
+  for(var q2=0;q2<allClusters.length;q2++){
+    var c2=allClusters[q2],ll=Math.sqrt(c2.sx*c2.sx+c2.sy*c2.sy+c2.sz*c2.sz)||1;
+    outNor[c2.id*3]=c2.sx/ll;outNor[c2.id*3+1]=c2.sy/ll;outNor[c2.id*3+2]=c2.sz/ll;
+  }
+  var ng=new THREE.BufferGeometry();
+  ng.setAttribute('position',new THREE.BufferAttribute(new Float32Array(outPos),3));
+  if(uvA) ng.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(outUv),2));
+  if(colA) ng.setAttribute('color',new THREE.BufferAttribute(new Float32Array(outCol),colN));
+  ng.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(outNor),3));
+  ng.setIndex(new THREE.BufferAttribute(outIdx,1));
+  mesh.geometry=ng;
+  geo.dispose();
+  return vCount;
+}
 function buildRealCar(spec){
   var g=new THREE.Group();
   var blob=new THREE.Mesh(new THREE.PlaneGeometry(spec.W+0.85,spec.L+0.85),
@@ -2595,6 +2694,10 @@ function buildRealCar(spec){
       var ctr=bb.getCenter(new THREE.Vector3());
       holder.position.x+=spec.x-ctr.x; holder.position.y+=-bb.min.y; holder.position.z+=-2-ctr.z;
       g.updateMatrixWorld(true);
+      /* dent fix: rebuild every mesh's normals with 45° crease
+         smoothing (see smoothCreaseNormals above) so the white
+         panels shade straight instead of dented */
+      model.traverse(function(o){ if(o.isMesh) smoothCreaseNormals(o,45); });
       /* ---- Civic texture cleanup. The palette file ships four
          material roles, and three of them were reading wrong:
          · body panels sample palette cells whose metallic-
