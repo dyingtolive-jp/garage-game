@@ -1649,7 +1649,7 @@ var darkMetal=new THREE.MeshStandardMaterial({color:0x2b2e33,roughness:0.5,metal
    One palette everywhere: warm amber garage light against cool
    dusk-blue town (the fog slate family). One shared procedural
    texture atlas — a single 1024x512 canvas, 8 tiles of 256px —
-   reused by the garage, apartment, town, borough, club and
+   reused by the garage, apartment, town, borough, park and
    diner, so the whole game reads as one indie game instead of
    separate scenes. No new photo textures, no new downloads:
    every tile is drawn here at boot. atlasTile() crops one tile
@@ -3598,7 +3598,7 @@ function buildApartment(){
   // blocked". The slot is now ~0.6 m of centre travel, and the
   // bedside corridor between the partition's east face (2.36)
   // and the bed's west edge (3.7) is a real 1.34 m walkway for
-  // the player (r 0.34) and for Alina (r 0.30) alike.
+  // player (r 0.34).
   box(1.7,0.28,2.2,darkWood,4.55,0.14,-31.55);
   box(1.7,1.0,0.08,darkWood,4.55,0.5,-32.68); // headboard runs floor -> 1.0 m: the old slab stopped 0.125 short of the floor and floated on the frame's end grain
   box(1.6,0.2,2.1,new THREE.MeshStandardMaterial({color:0xf0ece2,roughness:0.95}),4.55,0.38,-31.5);
@@ -4156,24 +4156,8 @@ addDecor('apt-lamp',function(it){ return 'Turn the lamp '+(it.on?'off':'on'); },
 var bongInter=addDecor('apt-bong',function(it){ return 'Take a hit from the bong'; },
   new THREE.Vector3(-3.62,1.15,-30.35), null,
   function(it){ BongSystem.startHit(it); });
-/* the bed: lay Alina down / help her up. Not an objective find
-   (noCount, like the doors) — the objective stays FIND ALL 10.
-   FollowerSystem owns the state: layDown() moves her onto the
-   bed in the bedroom and poses her there — reclined on her
-   back, head at the pillows, one knee bent up, one arm thrown
-   over her head — and her clothes come off as part of it (her GLB
-   builds the camisole, denim shorts and shoes as their own
-   meshes over the body — layDown hides exactly those, getUp
-   restores them). If she isn't in the apartment with you, the
-   toggle politely refuses and resets itself. */
-var bedInter=addDecor('apt-bed',function(it){ return FollowerSystem.laidDown?'Help Alina up':'Lay Alina down on the bed'; },
-  new THREE.Vector3(3.95,0.9,-31.5), null,
-  function(it){
-    if(it.on){
-      if(!FollowerSystem.layDown()){ it.on=false; it.target=0; toast(FollowerSystem.takenHome?'Alina needs to be here in the apartment for that.':'Alina is dancing at the strip club.',2200); }
-      else toast('Alina lies down on the bed.',2000);
-    } else FollowerSystem.getUp();
-  }, true);
+/* the bed is plain furniture now — no girl, no bed prompt
+   (see the removal note at FollowerSystem's old home). */
 function teleport(x,z,yaw,msg){
   clunk(.4,300);
   player.x=x; player.z=z; player.yaw=yaw; player.pitch=-0.02;
@@ -4510,898 +4494,11 @@ var WaveSystem={
 };
 window.__WAVE_SYS__=WaveSystem;
 
-/* ================= v44: THE LEG REBUILD (shared) =================
-   Collin's verdict on v43: "her legs are glitched everywhere" —
-   walking, getting in the car, on the bed, and the club dancer
-   too. One shared cause, measured headlessly on the real rig
-   (three.js + the shipped alina.glb, FK-sampled): her standing
-   clip is NOT leg-neutral. Its thigh tracks swing 47°/67° off
-   bind, its knees bend to ~50°, its feet travel half a metre —
-   it is a gesturing full-body motion whose LEGS step, cross
-   and scissor on their own. Every leg system in the game
-   composes its own bounded angles ON TOP of that base (gait
-   ±37° of thigh and 49° of knee, the bed poses, the dancer's
-   sway), so the stack regularly folded her knees to a measured
-   178° — a full kick-out — in all four places at once. The bed
-   froze whatever scissor the clip was mid-way through, and the
-   car had no leg pose at all: clip legs, dipped under the car.
-   THE FIX, at the root: the legs no longer come from the clip
-   at all. Both characters filter every leg-chain track out of
-   the clip (thighs, calves, feet, toes and their twist/share
-   helpers), so a leg's base pose is its BIND pose — straight,
-   still, known — and every leg motion is the game's own
-   procedural work composed on bind: the walk gait (retuned to
-   a natural ±31° thigh / ≤43° knee, flexion peaking just after
-   the leg starts forward instead of while it is still planted
-   back), the bed poses, the dancer's sway, and a NEW seated
-   pose for the car (thigh 1.45 / calf -0.29 / foot -0.80,
-   FK-solved so her ankles rest at floorboard height, feet
-   forward and flat, instead of straight legs under the car).
-   The torso, arms and head keep the clip — its waist/spine
-   motion is calm (5–15°) and it is her standing life. Because
-   the mixer no longer resets the legs, the two systems pin
-   leg baseQ to bind forever (the refresh loops skip leg keys)
-   and explicitly reset the legs to bind whenever no leg pose
-   is active, so a composed pose can never stick or stack. */
-var LEG_TRACK_RE=/^CC_Base_[LR]_(Thigh|ThighTwist|Calf|CalfTwist|Foot|ToeBase|ToeBaseShareBone|KneeShareBone|PinkyToe1|RingToe1|MidToe1|IndexToe1|BigToe1)/;
-/* v46: the clip ALSO loses its Hip and BoneRoot rotation
-   tracks — the two tracks at the very root of the leg chain.
-   With them playing, the whole pelvis (and both legs hanging
-   off it) inherits whatever pitch the captured motion puts
-   through the hips, while the waist/spine tracks counter-
-   pitch the chest back upright — legs kicked out behind a
-   straight-looking torso, feet off the floor: exactly the
-   pose in Collin's screenshot. The pelvis itself has no
-   track in the clip, so with Hip/BoneRoot stripped the legs
-   hang from a BIND pelvis and no clip frame can pitch the
-   leg chain at all. The torso keeps its life from the
-   Waist/Spine/Neck/Head tracks above the pelvis. */
-var ROOT_TRACK_RE=/^CC_Base_(Hip|BoneRoot)_/;
-var LEG_KEYS={lThigh:1,rThigh:1,lCalf:1,rCalf:1,lFoot:1,rFoot:1};
-/* v47: POSE_HELD_KEYS — the bones whose baseQ must stay at BIND
-   forever: the six leg bones (v44) AND the pelvis. The pelvis
-   has no track in the filtered clip (v46 verified: its channels
-   are Hip/BoneRoot, both stripped, and Pelvis itself has none),
-   so the mixer never resets it — but the baseQ refresh loops
-   below copy the pelvis's CURRENT quaternion into baseQ on every
-   mixer step, and _applyGait composes its hip sway ON TOP of
-   baseQ. The refresh therefore fed the gait's own output back
-   as the next frame's base: the sway COMPOUNDED, step after
-   step, winding her pelvis further and further over — and both
-   legs hang off the pelvis, so they swung out sideways together,
-   feet off the floor, while the clip's waist/spine tracks kept
-   her torso looking upright. Exactly the pose in Collin's
-   screenshot: it appears after she walks and stops (the frozen
-   gait phase keeps the compounding one-signed), and it never
-   unwinds, because nothing ever wrote the pelvis back to bind.
-   Holding the pelvis's baseQ at bind — the same treatment the
-   legs already had — makes the sway a bounded offset on a known
-   base again: ±0.08 rad while she walks, zero when she stops. */
-var POSE_HELD_KEYS={lThigh:1,rThigh:1,lCalf:1,rCalf:1,lFoot:1,rFoot:1,pelvis:1};
-function girlClipTracks(src){
-  return src.tracks.filter(function(t){
-    if(!(/\.quaternion$/.test(t.name)||/\.weights$/.test(t.name))) return false;
-    if(LEG_TRACK_RE.test(t.name)) return false; // v44: legs are procedural — see the rebuild note above
-    if(/\.quaternion$/.test(t.name)&&ROOT_TRACK_RE.test(t.name)) return false; // v46: the leg chain's root stays bind too
-    return true;
-  });
-}
-
-/* ================= v30: FollowerSystem (Alina) =================
-   The game's ONLY girl. v30 fixes the v29 phone verdict — "she
-   shouldn't be attached to the camera like that. it should be
-   like she follows me around but once i stop she stops until i
-   walk far enough and then she never gets too close. and
-   doesn't react to where i look only where im standing" — by
-   removing the camera from her logic entirely. v29 pinned her
-   target to his facing (camYaw), clamped it by the camera
-   frustum, clamped her bearing in a cone around his view axis,
-   and turned her to face his heading when settled — so turning
-   his head alone dragged her around. None of that survives:
-   this module never reads camYaw, player.yaw/pitch, or
-   camera.fov/aspect. It reads ONLY player.x / player.z.
-   - POSITION ONLY: every decision below is a function of the
-     distance between her (x,z) and the player's (x,z). Turning
-     the camera with the player standing still changes no input
-     to this system, so she cannot move, turn, or shuffle.
-   - STOP MEANS STOP (hysteresis state machine): she has two
-     states. IDLE: she does not move at all — no target, no
-     drift, no re-facing; her yaw stays wherever her last walk
-     left it. FOLLOWING: she walks straight toward the player's
-     current position. She leaves IDLE only when the distance
-     exceeds FOLLOW_START (3.2 m) — he has to actually walk far
-     enough away. She leaves FOLLOWING only when the distance
-     closes to STOP_DIST (1.9 m) — then she stops where she is
-     and stays IDLE until the threshold is crossed again. The
-     1.3 m dead band between the two thresholds is what kills
-     the shuffle: small steps, turns in place, and backing up a
-     step never wake her.
-   - NEVER TOO CLOSE: FOLLOWING ends at STOP_DIST (1.9 m), a
-     comfortable gap, and a hard floor MINSEP (1.5 m) pushes her
-     out along the player->her axis if he walks straight into
-     her — the only motion allowed while IDLE, and it is pure
-     position push-out, never a chase. Her step is also clamped
-     so a single step can never overshoot inside STOP_DIST.
-   - SPEED: while FOLLOWING her pace grows with the gap she has
-     to close and is floored by the player's own position-derived
-     speed (x1.15, cap 6.0 m/s), so she catches up at his walk
-     (3.1 m/s) and his run (5.1 m/s) — then stops. She walks
-     every metre — no teleporting except the door re-place.
-   - FACING: while walking she faces her walk direction; while
-     idle she keeps that yaw. She never faces the player and
-     never faces his heading.
-   Retained from v28, untouched:
-   - THE REAL WALK GAIT: her GLB ships exactly ONE clip, a 22.6 s
-     standing motion — there is no walk cycle in the asset. The
-     gait is PROCEDURAL on her own CC_Base rig: thigh / calf /
-     foot / upperarm / forearm bones get a swing rotation about
-     their local X axis composed on top of the standing clip's
-     pose every step (the swing axis and sign were measured
-     in-game on this rig: thigh rotateX +0.6 moves the foot
-     +0.47 m forward in root space, rotateZ moves it sideways).
-     v44 CORRECTION: that clip's pose is only a safe base for
-     the TORSO — its own leg tracks swing the thighs 47–67°
-     and bend the knees ~50°, which is why her legs kicked in
-     every system that composed on it. The legs now compose
-     on BIND, with the clip's leg tracks filtered out — see
-     the leg rebuild note above this module.
-     The phase advances by the distance she actually travels, so
-     her feet match the ground — no slide. Amplitude envelopes to
-     zero when she stops, leaving the pure standing clip: she
-     idles only when settled. NO borrowed clip is used (the v24
-     retarget laid her flat); the gait is arithmetic on her own
-     bones and the hard upright lock below is untouched.
-   - UPRIGHT, ALWAYS: the wrapper root's rotation is written by
-     this module only, every step, as (0, yaw, 0) — pitch and
-     roll are forced to zero and nothing else ever touches them.
-     The gait writes bone-local rotations and a small vertical
-     bob on the inner model only; it cannot tilt the root.
-   - DOORS: the apartment doors teleport; when her zone differs
-     from the player's she is re-placed STOP_DIST from him along
-     her preserved approach direction (world position only —
-     falling back to a fixed world-east offset when no direction
-     exists), in his zone (she never paths through walls).
-   - COLLISION: the same zone clamps + collider push-out the
-     player gets, at her own radius.
-   She is NOT an interactable and never touches the objective.
-   - NOT A FOLLOWER BY DEFAULT (Collin): Alina dances at the
-     strip club (ClubSystem). Until he takes her home from
-     there, takenHome is false, her root is hidden, and this
-     system does not simulate at all — no following, no riding,
-     no bed. ClubSystem's stage prompt calls bringHome(), and
-     from then on everything above works as it always has.
-     The choice persists in the LoopSystem save. */
-var FollowerSystem={
-  takenHome:false, // she is the club dancer until he takes her home (ClubSystem)
-  ready:false, root:null, model:null, mixer:null,
-  laidDown:false, clothing:[], blob:null, _saved:null, BED_Y:0.63, BED_PITCH:0.125, _bedT:0,
-  x:2.4, z:7.6, yaw:-Math.PI/2,
-  FOLLOW_START:3.2, STOP_DIST:1.9, MINSEP:1.5,
-  bones:null, baseQ:null, baseY:0, baseAnkleY:0.08, gaitPhase:0, gaitAmp:0, moving:false, following:false, speedNow:0, tx:0, tz:0,
-  _ppx:null, _ppz:0, _pSpd:0, _pvx:0, _pvz:0, _placed:false,
-  rideVeh:null, rideMode:null, seatBlend:0, // v39: 'walk' (heading for the passenger door) | 'riding' (seated) | null; v44: seatBlend eases the seated leg pose in
-  load:function(){
-    var self=this;
-    try{
-      var loader=new THREE.GLTFLoader();
-      if(window.MeshoptDecoder) loader.setMeshoptDecoder(window.MeshoptDecoder);
-      var startLoad=function(){
-        loader.load('assets/alina.glb',function(gltf){
-          try{ self._build(gltf); }catch(e){ ErrorGuard.report(e,'alina-build'); }
-        },undefined,function(err){ ErrorGuard.report(err,'alina-load'); });
-      };
-      if(window.MeshoptDecoder&&window.MeshoptDecoder.ready) window.MeshoptDecoder.ready.then(startLoad,startLoad);
-      else startLoad();
-    }catch(e){ ErrorGuard.report(e,'alina-load'); }
-  },
-  _build:function(gltf){
-    var fs=this;
-    var model=gltf.scene;
-    var root=new THREE.Group();
-    root.add(model);
-    // auto-fit like the GLB cars: measure the bind pose, scale to
-    // a real height, ground her feet, centre her on the wrapper
-    root.updateMatrixWorld(true);
-    var bb=new THREE.Box3().setFromObject(model);
-    var sz=bb.getSize(new THREE.Vector3());
-    if(sz.y>0.01) model.scale.multiplyScalar(1.66/sz.y);
-    root.updateMatrixWorld(true);
-    bb=new THREE.Box3().setFromObject(model);
-    var ctr=bb.getCenter(new THREE.Vector3());
-    model.position.x-=ctr.x; model.position.z-=ctr.z; model.position.y-=bb.min.y;
-    model.traverse(function(o){
-      if(o.isMesh){ o.castShadow=true; o.frustumCulled=false;
-        /* her clothes are their own meshes over the body (the
-           GLB's materials name them: Camisole, Denim_shorts,
-           Canvas_shoes). Collected here so layDown() can take
-           them off and getUp() can put them back — nothing
-           else ever touches their visibility. */
-        var mm=Array.isArray(o.material)?o.material:[o.material];
-        for(var mi=0;mi<mm.length;mi++){ var mn=mm[mi]&&mm[mi].name;
-          if(mn==='Camisole'||mn==='Denim_shorts'||mn==='Canvas_shoes') fs.clothing.push(o); }
-      }
-      if(o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){
-        if(m.envMapIntensity!==undefined&&m.envMapIntensity<0.85) m.envMapIntensity=0.85;
-      }); }
-    });
-    // her own standing clip — rotation + morph tracks ONLY
-    var src=null;
-    (gltf.animations||[]).forEach(function(a){ if(a.name==='5359960820992_TempMotion') src=a; });
-    if(src){
-      var tracks=girlClipTracks(src); // v44: leg tracks dropped — her legs are 100% procedural on bind (see the leg rebuild note)
-      if(tracks.length){
-        var clip=new THREE.AnimationClip('alina-standing',src.duration,tracks);
-        this.mixer=new THREE.AnimationMixer(model);
-        var act=this.mixer.clipAction(clip);
-        act.setLoop(THREE.LoopRepeat); act.play();
-      }
-    }
-    /* v28 gait rig: find her limb bones by name prefix (the GLB
-       names carry numeric suffixes — CC_Base_L_Thigh_04 — and the
-       twist helpers share the stem, so the match demands the
-       trailing _<digits>). baseQ holds each bone's quaternion as
-       the standing clip leaves it, refreshed on every mixer step;
-       _applyGait composes the swing on top of it, so the gait can
-       never accumulate or fight the clip. baseY is her grounded
-       model offset, the anchor for the walk bob. */
-    this.bones={}; this.baseQ={};
-    var wanted={lThigh:/^CC_Base_L_Thigh_\d/,rThigh:/^CC_Base_R_Thigh_\d/,
-      lCalf:/^CC_Base_L_Calf_\d/,rCalf:/^CC_Base_R_Calf_\d/,
-      lFoot:/^CC_Base_L_Foot_\d/,rFoot:/^CC_Base_R_Foot_\d/,
-      lArm:/^CC_Base_L_Upperarm_\d/,rArm:/^CC_Base_R_Upperarm_\d/,
-      lFore:/^CC_Base_L_Forearm_\d/,rFore:/^CC_Base_R_Forearm_\d/,
-      /* torso + head, captured for the bed pose (_applyBedPose):
-         the gait never touches these keys */
-      pelvis:/^CC_Base_Pelvis_\d/,waist:/^CC_Base_Waist_\d/,
-      spine2:/^CC_Base_Spine02_\d/,neck:/^CC_Base_NeckTwist01_\d/,
-      head:/^CC_Base_Head_\d/};
-    var self=this;
-    model.traverse(function(o){
-      if(!o.isBone) return;
-      for(var k in wanted){ if(!self.bones[k]&&wanted[k].test(o.name)){ self.bones[k]=o; self.baseQ[k]=o.quaternion.clone(); } }
-    });
-    this.baseY=model.position.y;
-    // soft blob shadow, same trick as the GLB cars (the shadow
-    // map is static, so a real cast shadow would freeze mid-air)
-    var blob=new THREE.Mesh(new THREE.PlaneGeometry(0.62,0.62),
-      new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false,opacity:0.85}));
-    blob.rotation.x=-Math.PI/2; blob.position.y=0.013; blob.renderOrder=1; root.add(blob);
-    this.blob=blob; // hidden while she is laid down (it would tilt with the root)
-    root.position.set(this.x,0,this.z);
-    root.rotation.set(0,this.yaw,0);
-    scene.add(root);
-    /* v46: her bind ankle height, measured on the real rig —
-       the ground snap's target. Whatever the pose stack does
-       above her, the lower ankle is held to this height over
-       the floor, so her feet can never float or sink. */
-    root.updateMatrixWorld(true);
-    if(this.bones.lFoot){ var _aw=new THREE.Vector3(); this.bones.lFoot.getWorldPosition(_aw); this.baseAnkleY=_aw.y; }
-    root.visible=this.takenHome; root.userData.keepHidden=!this.takenHome; // hidden until taken home from the club (WorldSystem respects keepHidden)
-    this.root=root; this.model=model; this.ready=true;
-    renderer.shadowMap.needsUpdate=true;
-  },
-  /* ClubSystem's stage prompt (or the save restore) calls
-     this: from here on she is the follower this module has
-     always been. She starts beside the player, idle, wherever
-     he is standing when he takes her home. */
-  bringHome:function(){
-    if(this.takenHome) return;
-    this.takenHome=true;
-    if(this.root){ this.root.visible=true; this.root.userData.keepHidden=false; }
-    // the save restore calls this during boot, before the
-    // player object exists — then she keeps her spawn spot and
-    // the first update's re-place puts her beside him
-    if(typeof player!=='undefined'&&player){ this.x=player.x+this.STOP_DIST; this.z=player.z; }
-    this._placed=false; // first update re-places her properly beside him
-    this.following=false; this.moving=false; this.speedNow=0;
-  },
-  _placeNear:function(px,pz){
-    // Door / first placement ONLY (never called during normal
-    // play): put her STOP_DIST from the player along the direction
-    // she already sits from him — a pure world-position vector,
-    // no facing involved. Degenerate / cross-zone cases (no usable
-    // direction, or the preserved direction would land in the
-    // other zone) fall back to a fixed world-east offset. She
-    // ends IDLE: she will not move again until he walks
-    // FOLLOW_START away from this spot.
-    var ox=this.x-px, oz=this.z-pz;
-    var d=Math.sqrt(ox*ox+oz*oz);
-    var ux=1, uz=0;
-    if(d>0.001&&(this.z<-20)===(pz<-20)){ ux=ox/d; uz=oz/d; }
-    this.x=px+ux*this.STOP_DIST; this.z=pz+uz*this.STOP_DIST;
-    this.tx=this.x; this.tz=this.z;
-    this.following=false;
-    this._collide();
-    // if a collider shoved her back across the gap, accept the
-    // shove — she stays idle wherever collision leaves her
-    this.tx=this.x; this.tz=this.z;
-  },
-  /* ---- the bed (the bedroom in the apartment) ----
-     layDown() is called by the bed interactable, and only
-     succeeds while she is here in the apartment zone. She is
-     placed on the bed in the bedroom: root at her feet
-     (4.55, -30.73 — the bed's centre line, just inside its
-     foot), tipped back about X so her body runs south
-     along the bed with her head at the pillows (z ≈ -32.3)
-     and her front facing up.
-     RESTING ON TOP, MEASURED (this build): the old root
-     height (0.53) treated her body as a weightless plane at
-     the blanket's top (0.535) — but her body has thickness.
-     Vertex-sampling the posed, skinned model in the running
-     game showed her back running 0.12–0.17 BELOW the root
-     plane (legs at world y 0.412, torso 0.363, skull 0.358),
-     i.e. sunk clean through the blanket into the mattress,
-     and her head end 0.23–0.26 below the pillow tops
-     (0.585), with the skull joint at the pillows' south
-     edge drooped to mattress level — the "head hanging off
-     the bed" look. The fix is a recline, not just a lift,
-     because the bed's surfaces step along her length
-     (blanket 0.535 under her legs/hips, bare mattress 0.48
-     under her torso, pillows 0.585 under her head): the
-     root now sits at BED_Y 0.63 with BED_PITCH 0.125 rad
-     tipping her head end up (rotation.x -PI/2 + BED_PITCH,
-     pivoting at her feet), so every station of her back
-     lands ON its own surface — re-sampled in-game after the
-     fix, her clearance over the bed is positive everywhere
-     and no vertex sits inside any bed box — and the root
-     moved 0.10 toward the headboard so her skull centres
-     on the pillow run instead of teetering on its edge.
-     Her head turn is a gentle one (neck -0.09
-     / head -0.17, halved from the first pass): the old -0.30
-     wrench, combined with her head landing in the crack
-     between the two pillows, read as strained, not seductive.
-     Her clothes come
-     off as part of laying her down: the garment meshes
-     collected in _build are hidden, and getUp() restores
-     them exactly. While laidDown, update() holds this pose
-     and nothing else runs — no follow, no gait, no mixer, so
-     the standing clip can't writhe under her — and the hard
-     upright lock resumes the frame she gets up. Her spot is
-     saved and restored, so getting up puts her back where
-     she was standing, following as before. */
-  /* The pose itself: she does NOT lie there like a plank.
-     _applyBedPose composes a reclined pose on top of the
-     standing clip's base pose (the same baseQ * rotation
-     arithmetic _applyGait uses, on the same measured rig
-     axes: local X pitches a limb fore/aft, Z sways it
-     sideways, Y twists it). The root also lies at a slight
-     diagonal with a whisper of roll, and the bones do the
-     rest: her room-side arm is thrown up over her head onto
-     the pillow with the forearm folded down beside her
-     head, her other forearm rests folded across her
-     stomach, one knee is bent up with the foot tucked in
-     flat on the bed, the other leg lies long with a soft
-     knee and a pointed foot, her hips roll a touch, her
-     back arches a fraction, and her head turns toward the
-     room. Angles are [pitch X, twist Y, sway Z] in radians;
-     applied in layDown() and re-asserted every frame by
-     update()'s laidDown branch, so the pose holds exactly
-     until getUp() hands her back to the clip.
-     THE IDLE: she is NOT a statue on the bed. _applyBedPose(t)
-     layers a slow, languid idle over the static pose, built
-     around one rule — the breath is a LIFT, never a swing.
-     _breathLift(t) runs 0..1 over the ~4.6 s breath cycle
-     (0 = the static pose exactly, 1 = full inhale, with the
-     depth itself breathing on a ~17 s wave), and every
-     breath-coupled term is lift × a positive amplitude:
-     waist +0.030 and spine02 +0.042 of flexion raise her
-     chest off the bed, the forearm resting on her stomach
-     rides the rise (+0.038), her pelvis tips a touch
-     (+0.008), and the root bob in _bedFrame adds up to
-     9 mm at the inhale peak. Because lift never goes
-     negative, the exhale returns her to the measured static
-     pose and no phase of the cycle can dip her below it —
-     the clearances in the bed header above hold at every
-     moment of the idle, not just on average. Layered over
-     the breath on incommensurate periods (6–14 s) so it
-     never reads as a mechanical loop: her head drifts
-     slowly as if half-dreaming, the bent knee sways, the
-     long leg's foot lazily points and flexes, the arm
-     thrown over her head settles and shifts, her hips
-     roll a whisper. */
-  /* v41: she does not strike the same pose twice in a row.
-     layDown() advances _bedIdx through _bedPoses, so every
-     time she gets on the bed she settles into the NEXT one —
-     three reclined poses, cycled in order. Every pose keeps
-     her pelvis / waist / spine within a whisper of pose 1's
-     measured values, because those are the bones that set how
-     her back meets the bed (see the clearance measurements in
-     the bed header above): the variety lives in her arms,
-     legs, head turn and the root's diagonal, all inside the
-     pose-1 envelope, so no pose can sink her into the bed.
-     Each pose also names which forearm rides the breath
-     (fore), which knee sways (kneeT/kneeC) and which foot
-     lazily points and flexes (foot) for the idle layer. */
-  _bedIdx:-1,
-  _bedPoses:[
-    { // 1 — the original: arm over her head, one knee bent up
-      yaw:0.10, roll:0.05, dz:0, fore:'lFore', kneeT:'lThigh', kneeC:'lCalf', foot:'rFoot',
-      pose:{
-        pelvis:[-0.03,0,0.05], waist:[-0.05,0,0], spine2:[-0.04,-0.05,0],
-        neck:[0,-0.09,-0.03], head:[0,-0.17,-0.05],
-        rArm:[2.55,0,-0.28], rFore:[1.15,0,0],
-        lArm:[0.48,0,0.16], lFore:[1.30,0,0],
-        lThigh:[0.95,0,0.12], lCalf:[-2.05,0,0], lFoot:[0.45,0,0],
-        rThigh:[0.02,0,-0.09], rCalf:[-0.14,0,0], rFoot:[0.22,0,0] // v44: the long leg, settled — on bind legs the old angles held its skin 15 cm over the blanket (lowest vertex 0.682 vs blanket 0.535); flattened, it rests at 0.609
-      }
-    },
-    { // 2 — legs long and swept together to one side, one hand
-      // resting on her stomach, the other arm up over her head,
-      // head turned further toward the room
-      yaw:-0.07, roll:0.10, dz:0.02, fore:'rFore', kneeT:'rThigh', kneeC:'rCalf', foot:'lFoot',
-      pose:{
-        pelvis:[-0.03,0.06,0.09], waist:[-0.05,0.03,0], spine2:[-0.04,-0.02,0],
-        neck:[0,-0.13,-0.04], head:[0,-0.26,-0.07],
-        rArm:[0.55,0,-0.14], rFore:[1.15,0,0],
-        lArm:[2.45,0,0.24], lFore:[1.05,0,0],
-        lThigh:[0.06,0,0.20], lCalf:[-0.20,0,0], lFoot:[0.28,0,0], // v44: both legs long here — settled flatter onto the bed like pose 1's long leg (the sweep to one side, in the Z angles, is untouched)
-        rThigh:[0.10,0,0.24], rCalf:[-0.28,0,0], rFoot:[0.30,0,0]
-      }
-    },
-    { // 3 — both knees bent up with her feet tucked in, both
-      // arms thrown up over her head
-      yaw:0.03, roll:0.02, dz:-0.02, fore:'lFore', kneeT:'lThigh', kneeC:'lCalf', foot:'rFoot',
-      pose:{
-        pelvis:[-0.02,0,0.03], waist:[-0.06,0,0], spine2:[-0.05,0,0],
-        neck:[0,-0.05,-0.02], head:[0,-0.10,-0.03],
-        rArm:[2.55,0,-0.30], rFore:[1.10,0,0],
-        lArm:[2.40,0,0.30], lFore:[1.00,0,0],
-        lThigh:[0.95,0,0.12], lCalf:[-2.05,0,0], lFoot:[0.45,0,0],
-        rThigh:[0.88,0,-0.12], rCalf:[-1.95,0,0], rFoot:[0.45,0,0]
-      }
-    }
-  ],
-  _activePose:function(){
-    var i=this._bedIdx; if(i<0) i=0;
-    return this._bedPoses[i%this._bedPoses.length];
-  },
-  _q2:new THREE.Quaternion(), _yAxis:new THREE.Vector3(0,1,0), _zAxis:new THREE.Vector3(0,0,1),
-  /* the breath envelope: 0 at the bottom of the exhale (the
-     static pose, exactly), 1 at the inhale peak, ~4.6 s
-     period, depth modulated ±14% on a ~17 s wave so no two
-     breaths are quite the same depth. Never negative — see
-     the idle header above _bedPose for why that matters. */
-  _breathLift:function(t){
-    return (0.5-0.5*Math.cos(t*1.366))*(0.86+0.14*Math.sin(t*0.371+0.7));
-  },
-  _applyBedPose:function(t){
-    if(!this.bones||!this.baseQ) return;
-    if(t===undefined) t=this._bedT||0;
-    var B=this.bones, Q=this.baseQ, sq=this._swingQ, q2=this._q2;
-    /* the idle layer: dynamic offsets added to the static
-       pose (see the header above _bedPose). The breath terms
-       are lift × positive amplitudes — they only ever raise
-       her; the drifts are slow sines on incommensurate
-       periods that wander against the breath. */
-    var lift=this._breathLift(t);
-    var drift=Math.sin(t*0.571+1.3); // ~11 s head drift
-    var kneeSway=Math.sin(t*0.722+0.6); // ~8.7 s
-    var P=this._activePose(); // v41: whichever pose this lay-down cycled to
-    var dyn={
-      pelvis:[0.008*lift,0,Math.sin(t*0.458)*0.010],
-      waist:[0.030*lift,0,0], spine2:[0.042*lift,0,0],
-      neck:[0.010*lift,drift*0.020,0],
-      head:[0.006*lift,drift*0.048,Math.sin(t*0.862)*0.014]
-    };
-    // the idle follows the pose: the forearm resting on her
-    // stomach (P.fore) rides the breath, the other forearm
-    // settles and shifts, the named knee sways, the named
-    // foot lazily points and flexes
-    dyn[P.fore]=[0.038*lift+Math.sin(t*0.648+4.0)*0.020,0,0];
-    dyn[P.fore==='lFore'?'rFore':'lFore']=[Math.sin(t*0.648+4.0)*0.030,0,0];
-    if(P.kneeT){ dyn[P.kneeT]=[0,0,kneeSway*0.022]; dyn[P.kneeC]=[kneeSway*0.014,0,0]; }
-    dyn[P.foot]=[Math.sin(t*1.030+2.1)*0.070,0,0];
-    for(var k in P.pose){
-      var b=B[k], base=Q[k]; if(!b||!base) continue;
-      var a=P.pose[k], d=dyn[k];
-      var ax=a[0]+(d?d[0]:0), ay=a[1]+(d?d[1]:0), az=a[2]+(d?d[2]:0);
-      b.quaternion.copy(base);
-      if(ax){ sq.setFromAxisAngle(this._xAxis,ax); b.quaternion.multiply(sq); }
-      if(ay){ q2.setFromAxisAngle(this._yAxis,ay); b.quaternion.multiply(q2); }
-      if(az){ q2.setFromAxisAngle(this._zAxis,az); b.quaternion.multiply(q2); }
-    }
-  },
-  layDown:function(){
-    if(!this.takenHome||!this.ready||!this.root||this.laidDown) return false;
-    if(this.z>=-20) return false; // she has to be in the apartment
-    this._saved={x:this.x,z:this.z,yaw:this.yaw};
-    this.laidDown=true; this.following=false; this.moving=false;
-    this.gaitAmp=0; this.speedNow=0;
-    this.x=4.55; this.z=-30.73;
-    this._bedT=0;
-    this._bedIdx=(this._bedIdx+1)%this._bedPoses.length; // v41: the next pose in the cycle, every single time
-    var rp=this._activePose();
-    for(var i=0;i<this.clothing.length;i++) this.clothing[i].visible=false;
-    if(this.blob) this.blob.visible=false;
-    this.root.position.set(this.x,this.BED_Y,this.z+(rp.dz||0));
-    this.root.rotation.set(-Math.PI/2+this.BED_PITCH,rp.yaw,rp.roll); // reclined up onto the pillows + this pose's diagonal and roll — posed, not planked
-    this._applyBedPose(0);
-    return true;
-  },
-  /* one frame of the bed scene: advance the idle clock, set
-     the root (recline + the breath bob, which only ever adds
-     height — 2 mm at the exhale bottom, up to 9 mm at the
-     inhale peak), and compose the pose. update()'s laidDown
-     branch is the only caller in play. */
-  _bedFrame:function(dt){
-    this._bedT+=dt;
-    var bob=0.002+0.007*this._breathLift(this._bedT);
-    var rp=this._activePose();
-    this.root.position.set(this.x,this.BED_Y+bob,this.z+(rp.dz||0));
-    this.root.rotation.set(-Math.PI/2+this.BED_PITCH,rp.yaw,rp.roll);
-    this._applyBedPose(this._bedT);
-  },
-  getUp:function(){
-    if(!this.laidDown) return;
-    this.laidDown=false;
-    this._resetLegs(); // v44: bind legs from the first standing frame — the bed pose never lingers on her legs
-    for(var i=0;i<this.clothing.length;i++) this.clothing[i].visible=true;
-    if(this.blob) this.blob.visible=true;
-    if(this._saved){ this.x=this._saved.x; this.z=this._saved.z; this.yaw=this._saved.yaw; this._saved=null; }
-    this.tx=this.x; this.tz=this.z;
-  },
-  /* ---- riding along (v39) ----
-     When he gets in a car, she walks to the PASSENGER door
-     (local -X — the driver's side is +X everywhere in this
-     game), gets in, and rides in the passenger seat; when he
-     gets out, she gets out on her side and follows as before.
-     Seated, her root is pinned to the seat point each frame,
-     dipped 0.58 so her legs sit below the door line (hidden by
-     the bodywork) and her torso and head ride above it, facing
-     the way the car faces. If the car pulls away before she
-     reaches the door, she gives it up and waits as she always
-     has. She never rides from the apartment or from the bed —
-     beginRide refuses both, and the ordinary door re-place
-     picks her up again when he is back on foot. */
-  _passengerDoor:function(veh){
-    var gp=veh.group.position, h=veh.group.rotation.y;
-    var ch=Math.cos(h), sh=Math.sin(h);
-    return { x:gp.x-ch*1.55+sh*0.35, z:gp.z+sh*1.55+ch*0.35, h:h };
-  },
-  _seatPos:function(veh){
-    var gp=veh.group.position, h=veh.group.rotation.y;
-    var ch=Math.cos(h), sh=Math.sin(h);
-    var sz=(veh.doorFront!=null?veh.doorFront-0.35:0.15);
-    return { x:gp.x-ch*0.38+sh*sz, z:gp.z+sh*0.38+ch*sz, h:h };
-  },
-  beginRide:function(veh){
-    if(!this.takenHome||!this.ready||!this.root||this.laidDown||!veh) return;
-    this.seatBlend=0; // v44: the seat pose blends in fresh each ride
-    if(this.z<-20) return; // she's in the apartment; the door re-place handles her when he is back
-    var ddx=veh.group.position.x-this.x, ddz=veh.group.position.z-this.z;
-    if(ddx*ddx+ddz*ddz>900) this._placeNear(player.x,player.z); // the long-drive catch-up, same as on foot
-    this.rideVeh=veh; this.rideMode='walk'; this.following=false;
-  },
-  endRide:function(veh){
-    if(!this.rideMode) return;
-    var wasRiding=(this.rideMode==='riding');
-    this.rideMode=null; this.rideVeh=null;
-    this.seatBlend=0; this._resetLegs(); // v44: she steps out onto bind legs, not the seat pose
-    if(this.blob) this.blob.visible=true;
-    if(wasRiding&&veh){
-      var d=this._passengerDoor(veh);
-      this.x=d.x; this.z=d.z; this.yaw=d.h;
-      this._collide();
-      this.tx=this.x; this.tz=this.z;
-      if(this.root) this.root.position.set(this.x,0,this.z);
-    }
-    this.following=false; this.moving=false; this.speedNow=0;
-  },
-  _turnToward:function(target,dt){
-    var d=((target-this.yaw+Math.PI*3)%(Math.PI*2))-Math.PI;
-    var maxTurn=5.5*dt;
-    if(d>maxTurn)d=maxTurn; else if(d<-maxTurn)d=-maxTurn;
-    this.yaw+=d;
-  },
-  _collide:function(){
-    // the same two-zone clamps collide() gives the player
-    if(this.z<-20){
-      this.x=Math.max(-5.08,Math.min(5.08,this.x));
-      this.z=Math.max(-32.42,Math.min(-25.38,this.z));
-    } else {
-      // v38: same town bounds as the player; the garage wall
-      // colliders in the shared list keep her from crossing a
-      // wall, and the bay-door gaps are how she gets outside
-      this.x=Math.max(-71,Math.min(130.5,this.x)); // pass 1c: east bound is the drift-park fence now
-      this.z=Math.max(-9.45,Math.min(99,this.z));
-    }
-    var r=0.30;
-    for(var i=0;i<colliders.length;i++){
-      var b=colliders[i];
-      if(this.x>b.minX-r&&this.x<b.maxX+r&&this.z>b.minZ-r&&this.z<b.maxZ+r){
-        var pl=this.x-(b.minX-r), pr=(b.maxX+r)-this.x, pb=this.z-(b.minZ-r), pf=(b.maxZ+r)-this.z;
-        var m=Math.min(pl,pr,pb,pf);
-        if(m===pl)this.x=b.minX-r; else if(m===pr)this.x=b.maxX+r;
-        else if(m===pb)this.z=b.minZ-r; else this.z=b.maxZ+r;
-      }
-    }
-  },
-  _swingQ:new THREE.Quaternion(), _xAxis:new THREE.Vector3(1,0,0),
-  /* v44: with the clip's leg tracks gone, nothing resets her
-     legs each frame any more — so whenever no leg pose is
-     active (not walking, not seated, not in bed) the legs are
-     put back to bind explicitly. A composed pose can never
-     stick to her legs or stack under the next one.
-     v47: the pelvis is reset here too — it carries the gait's
-     hip sway, the clip never writes it, and baseQ now holds it
-     at bind (POSE_HELD_KEYS), so copying baseQ back leaves her
-     standing on a level, bind pelvis the moment she stops. */
-  _resetLegs:function(){
-    if(!this.bones||!this.baseQ) return;
-    for(var k in POSE_HELD_KEYS){ var b=this.bones[k]; if(b&&this.baseQ[k]) b.quaternion.copy(this.baseQ[k]); }
-  },
-  /* v46: THE GROUND SNAP — the closed loop the old stack
-     never had. Every earlier fix reasoned open-loop about
-     angles; this one MEASURES the posed ankles in world
-     space (the same matrices the renderer skins from) and
-     shifts the model so the lower ankle rests exactly at
-     its bind height over the floor. Standing, the offset is
-     zero and nothing changes. Walking, the stance foot is
-     pinned to the floor every frame while the swing foot
-     lifts — feet plant, never float, never sink, whatever
-     the clip or the gait does above them. The correction is
-     clamped so it can only ever be a grounding, never a
-     launch. Standing/walking branches only: the bed and
-     the car seat own her height explicitly. */
-  _v1:new THREE.Vector3(), _v2:new THREE.Vector3(),
-  _groundSnap:function(){
-    if(!this.bones||!this.model||!this.bones.lFoot||!this.bones.rFoot) return;
-    this.bones.lFoot.getWorldPosition(this._v1);
-    this.bones.rFoot.getWorldPosition(this._v2);
-    var low=Math.min(this._v1.y,this._v2.y);
-    var dy=this.baseAnkleY-low;
-    if(dy>0.12) dy=0.12; else if(dy<-0.30) dy=-0.30;
-    if(dy>0.0005||dy<-0.0005) this.model.position.y+=dy;
-  },
-  /* v44: the seated leg pose she never had. Until now she rode
-     with standing legs dipped under the car — straight, and at
-     the mercy of the clip. Composed on bind like everything
-     else now: thighs pitched forward 1.45, calves folded back
-     -0.29, feet -0.80 — FK-solved on her real rig so her knees
-     sit at seat height, her ankles land at floorboard height
-     (y 0.72 in root space = ~0.14 over the road at the -0.58
-     seat dip) and her feet point forward, flat. b is the
-     blend: the pose eases in over ~0.35 s as she gets in, so
-     there is no snap at the door. */
-  _applySeatPose:function(b){
-    if(!this.bones||!this.baseQ||b<=0) return;
-    var B=this.bones, Q=this.baseQ, sq=this._swingQ, XA=this._xAxis, ZA=this._zAxis;
-    function set(k,ax,az){
-      var bn=B[k]; if(!bn||!Q[k]) return;
-      bn.quaternion.copy(Q[k]);
-      if(ax){ sq.setFromAxisAngle(XA,ax); bn.quaternion.multiply(sq); }
-      if(az){ sq.setFromAxisAngle(ZA,az); bn.quaternion.multiply(sq); }
-    }
-    set('lThigh',1.45*b,-0.05*b); set('rThigh',1.45*b,0.05*b);
-    set('lCalf',-0.29*b,0); set('rCalf',-0.29*b,0);
-    set('lFoot',-0.80*b,0); set('rFoot',-0.80*b,0);
-  },
-  _applyGait:function(){
-    // compose the walk swing on top of the standing clip's pose:
-    // bone.quaternion = clipPose * rotX(angle). Local X is this
-    // rig's fore/aft axis (measured in-game, see the header), and
-    // +X pitches a limb FORWARD — so thighs/arms take the signed
-    // sine directly, calves take only the negative (a knee folds
-    // the foot backward, never forward), feet partly counter the
-    // leg so they stay near level. amp 0 => the pure clip pose.
-    // v41 — the casual, sexy layer: a walk is not just legs. Her
-    // PELVIS now rolls (local Z) and twists (local Y) with the
-    // stride — the hip sway — while the waist and spine
-    // counter-rotate against it and the head counter-rolls to
-    // stay level, the way a relaxed catwalk actually moves. The
-    // thighs pick up a whisper of inward roll as they swing
-    // through (feet landing near her centre line), her elbows
-    // carry a soft permanent bend, and her arms hang a touch
-    // looser from the shoulder. Every term is × amp and in
-    // phase with the same gaitPhase that drives the legs, so
-    // the sway lands exactly on each step and still envelopes
-    // to zero when she stops — the upright lock is untouched
-    // (all of this is bone-local, under the root).
-    if(!this.bones) return;
-    var amp=this.gaitAmp; if(amp<0.003) return;
-    var p=this.gaitPhase, B=this.bones, Q=this.baseQ, sq=this._swingQ;
-    var XA=this._xAxis, YA=this._yAxis, ZA=this._zAxis;
-    var thighAmp=(0.29+0.09*Math.min(1,this.speedNow/3.2))*amp; // v46 retune: a natural short stride — ±17° of thigh at a walk, ±22° hurrying (the v44 ±31° split her legs fore/aft and, with the old bob, floated both feet through the passing pose)
-    var sL=Math.sin(p), sR=Math.sin(p+Math.PI);
-    var sway=Math.sin(p)*amp; // one sway cycle per full stride, peaking as each foot lands
-    function set(k,ax,ay,az){
-      var b=B[k]; if(!b||!Q[k]) return;
-      b.quaternion.copy(Q[k]);
-      if(ax){ sq.setFromAxisAngle(XA,ax); b.quaternion.multiply(sq); }
-      if(ay){ sq.setFromAxisAngle(YA,ay); b.quaternion.multiply(sq); }
-      if(az){ sq.setFromAxisAngle(ZA,az); b.quaternion.multiply(sq); }
-    }
-    var bendL=Math.pow(Math.max(0,Math.cos(p-0.45)),1.4)*0.52*amp; // v46: peak flexion 30°, still phased mid-swing — a relaxed knee, not a kick
-    var bendR=Math.pow(Math.max(0,Math.cos(p+Math.PI-0.45)),1.4)*0.52*amp;
-    // the hips lead: roll + twist on the pelvis, countered up the spine
-    set('pelvis',0,sway*0.075,sway*0.080);
-    set('waist',0,-sway*0.050,-sway*0.048);
-    set('spine2',0,-sway*0.035,-sway*0.022);
-    set('neck',0,0,-sway*0.018);
-    set('head',0,sway*0.012,-sway*0.030); // head stays near level while the hips move under it
-    set('lThigh',sL*thighAmp,0,-0.045*amp); set('rThigh',sR*thighAmp,0,0.045*amp);
-    set('lCalf',-bendL,0,0); set('rCalf',-bendR,0,0);
-    set('lFoot',-(sL*thighAmp-bendL)*0.85+Math.sin(p-0.6)*0.08*amp,0,0); // v46: the foot counter-rotates 85% of the leg's net pitch, so the stance foot lands flat instead of toe-first
-    set('rFoot',-(sR*thighAmp-bendR)*0.85+Math.sin(p+Math.PI-0.6)*0.08*amp,0,0);
-    set('lArm',sR*0.30*amp,0,0.07*amp); set('rArm',sL*0.30*amp,0,-0.07*amp); // arms counter-swing the legs, hanging loose
-    set('lFore',0.18*amp+sR*0.13*amp,0,0); set('rFore',0.18*amp+sL*0.13*amp,0,0); // a soft, relaxed elbow bend
-  },
-  update:function(dt){
-    if(!this.takenHome) return; // still dancing at the club — not a follower yet
-    if(!this.ready||!this.root) return;
-    if(this.laidDown){
-      // in bed: hold the reclined pose and breathe — the idle
-      // layered in _applyBedPose (via _bedFrame) is the only
-      // motion; nothing else simulates (no follow, no gait,
-      // no mixer)
-      this._bedFrame(dt);
-      if(this.model) this.model.position.y=this.baseY;
-      return;
-    }
-    var px=player.x, pz=player.z;
-    /* v39: while he is DRIVING she rides along (see beginRide):
-       she walks to the passenger door, gets in, and sits in the
-       passenger seat until he gets out. If she is not riding
-       along — she was in the apartment or in bed when he left,
-       or the car pulled away before she reached the door — she
-       waits where she stands, idling on her standing clip (the
-       gait envelope closes, the mixer keeps stepping so she
-       breathes), and the speed tracker is kept fed with his
-       position so the frame he gets out doesn't read as a
-       teleport spike. Following resumes the moment he is back
-       on foot. */
-    if(typeof DriveSystem!=='undefined'&&DriveSystem.driving){
-      var veh=DriveSystem.veh;
-      if(this.rideMode==='riding'&&veh&&veh===this.rideVeh){
-        var sp=this._seatPos(veh);
-        this.x=sp.x; this.z=sp.z; this.yaw=sp.h;
-        this.root.position.set(sp.x,-0.58,sp.z); // seated dip: legs below the door line, torso above it
-        this.root.rotation.set(0,sp.h,0); // the hard upright lock, facing the way the car faces
-        if(this.mixer) SimulationSystem.mixerStep(this.mixer,this.root,player,dt,3);
-        if(this.model) this.model.position.y=this.baseY;
-        this.seatBlend=Math.min(1,this.seatBlend+dt/0.35); // v44: her legs fold into the seat over ~0.35 s, no snap at the door
-        this._applySeatPose(this.seatBlend);
-        this._ppx=px; this._ppz=pz;
-        return;
-      }
-      if(this.rideMode==='walk'&&veh&&veh===this.rideVeh&&DriveSystem.velMag<0.6){
-        var dp=this._passengerDoor(veh);
-        var wdx=dp.x-this.x, wdz=dp.z-this.z, wdist=Math.sqrt(wdx*wdx+wdz*wdz);
-        if(wdist<0.55){
-          this.rideMode='riding';
-          if(this.blob) this.blob.visible=false;
-          this.moving=false; this.speedNow=0; this.gaitAmp=0;
-          this._ppx=px; this._ppz=pz;
-          return;
-        }
-        var wspd=Math.min(4.6,2.4+wdist*1.2);
-        var wstep=Math.min(wdist,wspd*dt), wmoved=0;
-        if(wstep>0&&wdist>0.0001){
-          var wmx=wdx/wdist, wmz=wdz/wdist;
-          this.x+=wmx*wstep; this.z+=wmz*wstep; wmoved=wstep;
-          this._turnToward(Math.atan2(wmx,wmz),dt);
-        }
-        this._collide();
-        this.moving=wmoved>0.0005;
-        this.speedNow=dt>0?this.speedNow+(wmoved/dt-this.speedNow)*Math.min(1,dt*7):0;
-        this.root.position.set(this.x,0,this.z);
-        this.root.rotation.set(0,this.yaw,0);
-        var wstepped=this.mixer?SimulationSystem.mixerStep(this.mixer,this.root,player,dt,3):0;
-        if(wmoved>0){
-          var wstride=Math.max(0.42,Math.min(0.72,0.34+0.10*this.speedNow)); // v46: stride matched to the shorter swing so her feet track the ground
-          this.gaitPhase+=wmoved/wstride*Math.PI;
-        }
-        var wampT=this.moving?1:0;
-        this.gaitAmp+=(wampT-this.gaitAmp)*Math.min(1,dt*(wampT>this.gaitAmp?5:4));
-        if(this.gaitAmp<0.003&&!this.moving) this.gaitAmp=0;
-        if(wstepped&&this.bones){ for(var wk in this.bones){ if(this.bones[wk]&&!POSE_HELD_KEYS[wk]) this.baseQ[wk].copy(this.bones[wk].quaternion); } } // v44/v47: leg + pelvis baseQ stays bind forever (see POSE_HELD_KEYS)
-        if(this.model) this.model.position.y=this.baseY; // v46: no bob — the ground snap owns her height now
-        if(this.gaitAmp>=0.003) this._applyGait(); else this._resetLegs(); // v44: legs are procedural — an idle girl gets bind legs, not a frozen stride
-        this._groundSnap(); // v46: feet on the floor, measured, every frame
-        this._ppx=px; this._ppz=pz;
-        return;
-      }
-      if(this.rideMode==='walk'){ this.rideMode=null; this.rideVeh=null; } // the car pulled away without her
-      this.following=false; this.moving=false; this.speedNow=0;
-      this.gaitAmp+=(0-this.gaitAmp)*Math.min(1,dt*4);
-      if(this.gaitAmp<0.003) this.gaitAmp=0;
-      this._ppx=px; this._ppz=pz;
-      this.root.position.set(this.x,0,this.z);
-      this.root.rotation.set(0,this.yaw,0); // the hard upright lock holds while she waits, too
-      var wst2=this.mixer?SimulationSystem.mixerStep(this.mixer,this.root,player,dt,3):0;
-      if(wst2&&this.bones){ for(var k2 in this.bones){ if(this.bones[k2]&&!POSE_HELD_KEYS[k2]) this.baseQ[k2].copy(this.bones[k2].quaternion); } } // v47: pelvis baseQ held at bind here too
-      if(this.gaitAmp>=0.003) this._applyGait(); else this._resetLegs(); // v44: this branch never composed the gait before — the clip used to clear her legs for it. Now the legs are procedural, so the envelope closes here explicitly and bind legs take over when it shuts
-      if(this.model) this.model.position.y=this.baseY;
-      this._groundSnap(); // v46
-      return;
-    }
-    /* the player's own speed, measured from his real movement
-       (a door teleport reads as a spike and is discarded): her
-       pace floor below is built from it, so she matches his walk
-       and his run instead of decaying into a trail behind him */
-    if(this._ppx===null){ this._ppx=px; this._ppz=pz; }
-    var pvx=px-this._ppx, pvz=pz-this._ppz;
-    var pInst=dt>0?Math.sqrt(pvx*pvx+pvz*pvz)/dt:0;
-    if(pInst>8){ pvx=0; pvz=0; pInst=0; }
-    var vk=Math.min(1,dt*12);
-    this._pvx+=((dt>0?pvx/dt:0)-this._pvx)*vk;
-    this._pvz+=((dt>0?pvz/dt:0)-this._pvz)*vk;
-    this._pSpd+=(pInst-this._pSpd)*vk;
-    this._ppx=px; this._ppz=pz;
-    if((pz<-20)!==(this.z<-20)||!this._placed){ this._placeNear(px,pz); this._placed=true; } // door re-place + first placement: near him, then idle
-    /* v38: the long-drive catch-up. If he drove off and got out
-       across town (>30 m away, same open zone), she re-places
-       near him the same way she does at a door — she was never
-       going to path through the bay door and half the town's
-       walls to reach him, and a 30 m walk at her capped pace
-       would strand her behind traffic for half a minute. Under
-       30 m she walks every metre, exactly as before. */
-    else if(pz>=-20&&this.z>=-20){
-      var cdx=px-this.x, cdz=pz-this.z;
-      if(cdx*cdx+cdz*cdz>900) this._placeNear(px,pz);
-    }
-    /* v30 state machine — position only. dist is the ONLY input:
-       IDLE -> FOLLOWING when dist > FOLLOW_START; FOLLOWING ->
-       IDLE when dist <= STOP_DIST. While IDLE nothing below moves
-       or turns her (the MINSEP push-out excepted). While FOLLOWING
-       her target is the player's standing position itself, and
-       her step is clamped to the STOP_DIST ring so she can never
-       overshoot into his space. */
-    var dx=px-this.x, dz=pz-this.z, dist=Math.sqrt(dx*dx+dz*dz);
-    this.tx=px; this.tz=pz;
-    if(!this.following&&dist>this.FOLLOW_START) this.following=true;
-    else if(this.following&&dist<=this.STOP_DIST) this.following=false;
-    var moved=0;
-    if(this.following&&dist>this.STOP_DIST){
-      // pace: grows with the gap she has to close, floored by the
-      // player's own position-derived speed so she catches him at
-      // a walk and at a run, then stops at the ring
-      var spd=Math.min(6.0,Math.max(2.2+(dist-this.STOP_DIST)*1.4,this._pSpd*1.15));
-      var step=Math.min(dist-this.STOP_DIST,spd*dt);
-      if(step>0&&dist>0.0001){
-        var mx=dx/dist, mz=dz/dist;
-        this.x+=mx*step; this.z+=mz*step; moved=step;
-        this._turnToward(Math.atan2(mx,mz),dt); // face where she walks — and only while she walks
-      }
-      // re-check after the step: arriving at the ring ends the follow now
-      var ndx=px-this.x, ndz=pz-this.z;
-      if(Math.sqrt(ndx*ndx+ndz*ndz)<=this.STOP_DIST+0.001) this.following=false;
-    }
-    this.moving=moved>0.0005;
-    this.speedNow=dt>0?this.speedNow+(moved/dt-this.speedNow)*Math.min(1,dt*7):0;
-    // never touch, never crowd: hard minimum separation. If he
-    // walks straight into her while she is idle, she is pushed
-    // out along the player->her axis to MINSEP — position only.
-    var sx=this.x-px, sz=this.z-pz, sd=Math.sqrt(sx*sx+sz*sz);
-    if(sd<this.MINSEP){
-      if(sd>0.0001){ this.x=px+sx/sd*this.MINSEP; this.z=pz+sz/sd*this.MINSEP; }
-      else { this.x=px+this.MINSEP; this.z=pz; }
-    }
-    this._collide();
-    this.root.position.set(this.x,0,this.z);
-    this.root.rotation.set(0,this.yaw,0); // HARD UPRIGHT LOCK — pitch/roll forced to zero, every step
-    var stepped=this.mixer?SimulationSystem.mixerStep(this.mixer,this.root,player,dt,3):0;
-    /* gait bookkeeping (v28, kept in v30): the phase advances by the distance
-       she really travelled this step — stride length grows with
-       speed, so her feet track the ground at a walk and at a
-       hurry. The amplitude envelope opens while she moves and
-       closes when she settles; when it is shut the standing clip
-       owns the pose outright. The base-pose snapshot refreshes on
-       every mixer step, before the gait is composed on top. */
-    if(moved>0){
-      var stride=Math.max(0.42,Math.min(0.72,0.34+0.10*this.speedNow)); // v46: stride matched to the shorter swing so her feet track the ground
-      this.gaitPhase+=moved/stride*Math.PI;
-    }
-    var ampT=this.moving?1:0;
-    this.gaitAmp+=(ampT-this.gaitAmp)*Math.min(1,dt*(ampT>this.gaitAmp?5:4));
-    if(this.gaitAmp<0.003&&!this.moving) this.gaitAmp=0;
-    if(stepped&&this.bones){ for(var k in this.bones){ if(this.bones[k]&&!POSE_HELD_KEYS[k]) this.baseQ[k].copy(this.bones[k].quaternion); } } // v44/v47: leg + pelvis baseQ stays bind forever (see POSE_HELD_KEYS)
-    if(this.model) this.model.position.y=this.baseY; // v46: no bob — the ground snap owns her height now
-    if(this.gaitAmp>=0.003) this._applyGait(); else this._resetLegs(); // v44: legs are procedural — an idle girl gets bind legs, not a frozen stride
-    this._groundSnap(); // v46: feet on the floor, measured, every frame
-  }
-};
-FollowerSystem.load();
+/* REMOVED 2026-12-16 at Collin's word: "remove the strip club
+   and that girl. no more nudity for now." Alina (follower, bed,
+   passenger, club dancer), the strip club building and
+   assets/alina.glb are gone for good — do not re-add any of it
+   unless he asks. The old club lot is a park now (FoliageSystem). */
 
 /* ================= v38: THE TOWN (TownSystem) =================
    The outside world: a sealed little town wrapped around the
@@ -5417,11 +4514,14 @@ FollowerSystem.load();
    at the main intersections. No shadows are cast out here —
    the garage's static shadow map never covered the street,
    and blob shadows ground the cars instead. */
-/* v41: the strip club's moving pieces (disco ball, stage
-   light, neon trim) are built inside TownSystem's club builder
-   but animated by ClubSystem — this little registry is the
-   hand-off, so neither system reaches into the other. */
-var CLUB_FX={ball:null,stageLight:null,trimMats:[]};
+/* Optimization: static town/city/foliage meshes never move, so
+   freeze their local matrices — the renderer skips recomposing
+   hundreds of matrices every frame. Sprites are left alone. */
+function freezeStatic(root){
+  root.traverse(function(o){
+    if(o.isMesh){ o.updateMatrix(); o.matrixAutoUpdate=false; }
+  });
+}
 var TownSystem=(function(){
   function build(){
     var g=new THREE.Group(); g.name='town'; scene.add(g);
@@ -5663,154 +4763,9 @@ var TownSystem=(function(){
       tbox(0.62,1.15,0.42,pumpMat,p[0],0.58,p[1]);
       addCollider(p[0],p[1],0.34,0.24); // v41: the pump body is 0.62×0.42 (was 0.45/0.35 — a phantom box around it)
     });
-    /* ---- the strip club: a real little building you can walk
-       into, not a facade — four walls with a doorway gap in the
-       front face, both doors fixed OPEN against the inside walls,
-       a stage with a pole, booths along the walls, and pink neon
-       over the door. Colliders match the walls exactly, with NO
-       collider in the doorway: the gap is the way in, on foot or
-       she follows you in. It faces the z=52 street like the shops
-       face Main. ---- */
-    (function(){
-      var cx=47, cz=63, W=11, D=9, H=3.6, front=cz-D/2, back=cz+D/2;
-      var clubMat=new THREE.MeshStandardMaterial({color:0x2b1d2e,roughness:0.85});
-      var clubTrim=new THREE.MeshStandardMaterial({color:0x191019,roughness:0.9});
-      // front wall: two segments + the doorway gap (1.7 m, centred)
-      tbox(4.65,H,0.3,clubMat,cx-3.175,H/2,front);
-      tbox(4.65,H,0.3,clubMat,cx+3.175,H/2,front);
-      tbox(W,0.9,0.3,clubMat,cx,H-0.45,front); // header above the door
-      tbox(W,H,0.3,clubMat,cx,H/2,back);
-      tbox(0.3,H,D,clubMat,cx-W/2,H/2,cz); tbox(0.3,H,D,clubMat,cx+W/2,H/2,cz);
-      tbox(W+0.5,0.25,D+0.5,clubTrim,cx,H+0.12,cz); // roof slab — its underside is the ceiling
-      addCollider(cx-3.175,front,2.33,0.22); addCollider(cx+3.175,front,2.33,0.22);
-      addCollider(cx,back,W/2,0.22);
-      addCollider(cx-W/2,cz,0.22,D/2); addCollider(cx+W/2,cz,0.22,D/2);
-      // the doors, fixed open: hinged at the gap edges, swung
-      // inward flat toward the side walls
-      var doorMatC=new THREE.MeshStandardMaterial({color:0x3d2438,roughness:0.5,metalness:0.3});
-      [-1,1].forEach(function(side){
-        var hinge=new THREE.Group(); hinge.position.set(cx+side*0.85,0,front); g.add(hinge);
-        var panel=new THREE.Mesh(new THREE.BoxGeometry(0.84,2.3,0.055),doorMatC);
-        panel.position.set(-side*0.42,1.15,0); hinge.add(panel);
-        hinge.rotation.y=side*1.82; // ~104° in — reads unmistakably as held open
-      });
-      // carpet, stage + pole, booths
-      tplane(W-0.6,D-0.6,new THREE.MeshStandardMaterial({color:0x1d1220,roughness:1}),cx,0.012,cz);
-      tplane(2.6,1.7,pathMat,cx,0.013,front-0.95); // the path from the sidewalk to the door
-      var stageMat=new THREE.MeshStandardMaterial({color:0x241428,roughness:0.6});
-      tbox(4.6,0.45,1.9,stageMat,cx,0.225,back-1.15);
-      addCollider(cx,back-1.15,2.3,0.95);
-      var poleMatC=new THREE.MeshStandardMaterial({color:0xc8ccd4,roughness:0.25,metalness:0.9});
-      var poleC=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,H-0.45,10),poleMatC);
-      poleC.position.set(cx,(H+0.45)/2,back-1.15); g.add(poleC);
-      var boothMat=new THREE.MeshStandardMaterial({color:0x4a1f33,roughness:0.8});
-      var tableMat=new THREE.MeshStandardMaterial({color:0x14100f,roughness:0.4,metalness:0.3});
-      [[cx-W/2+0.75,cz-1.6],[cx-W/2+0.75,cz+1.6],[cx+W/2-0.75,cz-1.6],[cx+W/2-0.75,cz+1.6]].forEach(function(bp){
-        tbox(0.55,0.95,1.7,boothMat,bp[0],0.475,bp[1]);
-        addCollider(bp[0],bp[1],0.3,0.88);
-      });
-      [[cx-3.4,cz],[cx+3.4,cz]].forEach(function(tp){
-        var tbl=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.34,0.55,12),tableMat);
-        tbl.position.set(tp[0],0.28,tp[1]); g.add(tbl);
-        addCollider(tp[0],tp[1],0.36,0.36);
-      });
-      // signage: the big pink name over the door + a small neon inside
-      var clubSignTex=makeTex(512,96,function(g2,tw,th){
-        g2.fillStyle='#12060e'; g2.fillRect(0,0,tw,th);
-        g2.font='700 54px "Barlow Condensed","Arial Narrow",sans-serif';
-        g2.textAlign='center'; g2.textBaseline='middle';
-        g2.fillStyle='#ff5ca8'; g2.fillText('STRIP CLUB',tw/2,th/2+3);
-      });
-      var clubSign=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.2),new THREE.MeshBasicMaterial({map:clubSignTex}));
-      clubSign.position.set(cx,H-0.75,front-0.18); clubSign.rotation.y=Math.PI; g.add(clubSign);
-      var clubGlow=glowSprite(0xff5ca8,4.6,0.30); clubGlow.position.set(cx,H-0.75,front-0.5); g.add(clubGlow);
-      var innerSignTex=makeTex(512,96,function(g2,tw,th){
-        g2.fillStyle='#0d050a'; g2.fillRect(0,0,tw,th);
-        g2.font='700 50px "Barlow Condensed","Arial Narrow",sans-serif';
-        g2.textAlign='center'; g2.textBaseline='middle';
-        g2.fillStyle='#ff8fc0'; g2.fillText('VELVET ROOM',tw/2,th/2+3);
-      });
-      var innerSign=new THREE.Mesh(new THREE.PlaneGeometry(3.6,0.68),new THREE.MeshBasicMaterial({map:innerSignTex}));
-      innerSign.position.set(cx,2.7,back-0.17); innerSign.rotation.y=Math.PI; g.add(innerSign); // faces -Z, into the room
-      var clubLight=new THREE.PointLight(0xff7ab8,42,13,1.9); clubLight.position.set(cx,2.9,cz); g.add(clubLight);
-      /* ---- v41 decor: the room dressed like a club, not an
-         empty box — neon trim on the stage edge, a lit runway
-         from the door to the stage, a mirror behind the stage,
-         a disco ball, two spot cones (additive shells — no
-         light cost), a bar with stools and backlit bottles,
-         neon posters, string lights, and a stage light of its
-         own. The moving pieces register in CLUB_FX for
-         ClubSystem to animate. ---- */
-      var neonMat=new THREE.MeshStandardMaterial({color:0x2a0e1e,emissive:0xff5ca8,emissiveIntensity:2.1,roughness:0.4});
-      var neonMatV=new THREE.MeshStandardMaterial({color:0x170e2a,emissive:0xb46bff,emissiveIntensity:1.5,roughness:0.4});
-      CLUB_FX.trimMats.push(neonMat); CLUB_FX.trimMats.push(neonMatV);
-      tbox(4.7,0.05,0.06,neonMat,cx,0.44,back-2.08); // stage front edge
-      tbox(0.06,0.05,1.95,neonMat,cx-2.32,0.44,back-1.15);
-      tbox(0.06,0.05,1.95,neonMat,cx+2.32,0.44,back-1.15);
-      tplane(1.5,6.2,new THREE.MeshStandardMaterial({color:0x33101f,roughness:1}),cx,0.016,62.1); // the runway carpet
-      tbox(0.05,0.015,6.2,neonMatV,cx-0.78,0.02,62.1);
-      tbox(0.05,0.015,6.2,neonMatV,cx+0.78,0.02,62.1);
-      var mirror=new THREE.Mesh(new THREE.PlaneGeometry(4.4,1.6),
-        new THREE.MeshStandardMaterial({color:0x9aa4b8,metalness:1,roughness:0.08,envMapIntensity:1.5}));
-      mirror.position.set(cx,1.55,back-0.16); mirror.rotation.y=Math.PI; g.add(mirror);
-      var ball=new THREE.Mesh(new THREE.SphereGeometry(0.26,18,12),
-        new THREE.MeshStandardMaterial({color:0xe8edf5,metalness:1,roughness:0.15,envMapIntensity:1.6}));
-      ball.position.set(cx,3.02,cz-0.5); g.add(ball); CLUB_FX.ball=ball;
-      var stem=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.34,6),clubTrim);
-      stem.position.set(cx,3.32,cz-0.5); g.add(stem);
-      var ballGlow=glowSprite(0xff8fc0,1.7,0.30); ballGlow.position.set(cx,3.02,cz-0.5); g.add(ballGlow);
-      [[-1.7,0xff5ca8],[1.7,0x59d8ff]].forEach(function(sc){
-        var cone=new THREE.Mesh(new THREE.ConeGeometry(1.35,3.1,20,1,true),
-          new THREE.MeshBasicMaterial({color:sc[1],transparent:true,opacity:0.055,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
-        cone.position.set(cx+sc[0],2.0,back-2.6); cone.rotation.x=-0.15; cone.visible=false; g.add(cone); // light cones off with the rest of the haze
-      });
-      var stageLight=new THREE.PointLight(0xff4fa0,30,10,1.9);
-      stageLight.position.set(cx,2.7,back-1.6); g.add(stageLight); CLUB_FX.stageLight=stageLight;
-      // the bar, along the west wall: counter, shelf, bottles, stools
-      var barMat=atlasWoodMat;
-      tbox(0.62,1.04,3.6,barMat,cx-W/2+1.5,0.52,cz);
-      tbox(0.78,0.05,3.8,tableMat,cx-W/2+1.5,1.06,cz);
-      tbox(0.24,0.05,3.2,barMat,cx-W/2+0.27,1.75,cz);
-      addCollider(cx-W/2+1.5,cz,0.35,1.85);
-      var bottleCols=[0x7fe08a,0xffc37a,0xff8fc0,0x7fd4ff,0x7fe08a,0xffc37a];
-      for(var bi=0;bi<6;bi++){
-        var bottle=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.28,0.09),
-          new THREE.MeshStandardMaterial({color:0x141a14,emissive:bottleCols[bi],emissiveIntensity:0.65,roughness:0.2}));
-        bottle.position.set(cx-W/2+0.27,1.92,cz-1.3+bi*0.52); g.add(bottle);
-      }
-      for(var si=0;si<3;si++){
-        var stoolZ=cz-1.2+si*1.2;
-        var seat=new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.19,0.07,12),boothMat);
-        seat.position.set(cx-W/2+2.65,0.64,stoolZ); g.add(seat);
-        var leg=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.6,8),tableMat);
-        leg.position.set(cx-W/2+2.65,0.3,stoolZ); g.add(leg);
-        addCollider(cx-W/2+2.65,stoolZ,0.21,0.21);
-      }
-      // neon posters on the east wall
-      [['VELVET',0],[ 'DANCERS',1]].forEach(function(pd){
-        var pTex=makeTex(256,340,function(g2,tw,th){
-          g2.fillStyle='#0d060b'; g2.fillRect(0,0,tw,th);
-          g2.strokeStyle=pd[1]?'#59d8ff':'#ff5ca8'; g2.lineWidth=7;
-          g2.beginPath(); g2.arc(tw/2,128,74,0,Math.PI*2); g2.stroke();
-          g2.fillStyle=pd[1]?'#59d8ff':'#ff5ca8';
-          g2.font='700 44px "Barlow Condensed","Arial Narrow",sans-serif';
-          g2.textAlign='center'; g2.textBaseline='middle';
-          g2.fillText(pd[0],tw/2,272);
-        });
-        var poster=new THREE.Mesh(new THREE.PlaneGeometry(1.05,1.4),new THREE.MeshBasicMaterial({map:pTex}));
-        poster.position.set(cx+W/2-0.16,1.95,cz+(pd[1]?1.8:-1.8)); poster.rotation.y=-Math.PI/2; g.add(poster);
-      });
-      // string lights around the ceiling edges
-      var bulbGeo=new THREE.SphereGeometry(0.035,8,6);
-      var bulbMats=[new THREE.MeshStandardMaterial({color:0x1a0d12,emissive:0xff8fc0,emissiveIntensity:2.4}),
-                    new THREE.MeshStandardMaterial({color:0x1a1408,emissive:0xffc37a,emissiveIntensity:2.4})];
-      for(var li=0;li<8;li++){
-        [-1,1].forEach(function(sd){
-          var bulb=new THREE.Mesh(bulbGeo,bulbMats[(li+(sd>0?1:0))%2]);
-          bulb.position.set(cx+sd*(W/2-0.4),3.25,front+0.7+li*1.14); g.add(bulb);
-        });
-      }
-    })();
+    /* the old club lot (47,63) is a park now — FoliageSystem
+       plants it after CitySystem, so the lot stays open grass
+       here with no walls or colliders of its own. */
     /* ---- streetlights: emissive heads + glow sprites, with
        four real point lights at the main intersections ---- */
     var poleMat=new THREE.MeshStandardMaterial({color:0x24262a,roughness:0.7,metalness:0.6});
@@ -5821,18 +4776,28 @@ var TownSystem=(function(){
        along the sidewalk), had no arm at all so every head
        floated disconnected beside its pole, and put one pole
        (28,56.8) standing in the x=30 street. */
-    [[-56,26.8,0,-1],[-34.6,17.2,0,1],[-8,26.8,0,-1],[16,17.2,0,1],[40,26.8,0,-1],[64,17.0,0,1],
-     [-44,57.05,0,-1],[35.8,56.8,0,-1],[-20,86.8,0,-1],[16,86.8,0,-1],[4.95,40,-1,0],[-35.05,68,1,0]].forEach(function(L){
-      var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.09,4.6,8),poleMat);
-      pole.position.set(L[0],2.3,L[1]); g.add(pole);
-      addCollider(L[0],L[1],0.10,0.10); // v41: the pole is r=0.09 (was 0.15)
-      var arm=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.07,0.95),poleMat);
-      arm.position.set(L[0]+L[2]*0.4,4.62,L[1]+L[3]*0.4);
-      arm.rotation.y=Math.atan2(L[2],L[3]); g.add(arm);
-      var head=new THREE.Mesh(L[2]?new THREE.BoxGeometry(0.85,0.1,0.3):new THREE.BoxGeometry(0.3,0.1,0.85),lampHeadMat);
-      head.position.set(L[0]+L[2]*0.8,4.6,L[1]+L[3]*0.8); g.add(head);
-      var glow=glowSprite(0xffc37a,2.8,0.32); glow.position.set(L[0]+L[2]*0.85,4.52,L[1]+L[3]*0.85); g.add(glow);
-    });
+    var lampSpots=[[-56,26.8,0,-1],[-34.6,17.2,0,1],[-8,26.8,0,-1],[16,17.2,0,1],[40,26.8,0,-1],[64,17.0,0,1],
+     [-44,57.05,0,-1],[35.8,56.8,0,-1],[-20,86.8,0,-1],[16,86.8,0,-1],[4.95,40,-1,0],[-35.05,68,1,0]];
+    /* instanced: 12 lamps were 36 meshes + 12 invisible glow
+       sprites; now 3 draw calls, same silhouettes */
+    (function(){
+      var M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),
+          V=new THREE.Vector3(),SC=new THREE.Vector3();
+      function inst(geo,mat,place){
+        var im=new THREE.InstancedMesh(geo,mat,lampSpots.length);
+        lampSpots.forEach(function(L,i){ place(L); M.compose(V,Q,SC); im.setMatrixAt(i,M); });
+        im.instanceMatrix.needsUpdate=true; g.add(im);
+      }
+      inst(new THREE.CylinderGeometry(0.06,0.09,4.6,8),poleMat,function(L){
+        V.set(L[0],2.3,L[1]); Q.identity(); SC.set(1,1,1); });
+      inst(new THREE.BoxGeometry(0.07,0.07,0.95),poleMat,function(L){
+        V.set(L[0]+L[2]*0.4,4.62,L[1]+L[3]*0.4);
+        E.set(0,Math.atan2(L[2],L[3]),0); Q.setFromEuler(E); SC.set(1,1,1); });
+      inst(new THREE.BoxGeometry(1,1,1),lampHeadMat,function(L){
+        V.set(L[0]+L[2]*0.8,4.6,L[1]+L[3]*0.8); Q.identity();
+        if(L[2]) SC.set(0.85,0.1,0.3); else SC.set(0.3,0.1,0.85); });
+      lampSpots.forEach(function(L){ addCollider(L[0],L[1],0.10,0.10); });
+    })();
     [[0,22],[-30,52],[30,52],[0,82]].forEach(function(P){
       var pl=new THREE.PointLight(0xffbe78,55,30,1.9); pl.position.set(P[0],4.6,P[1]); g.add(pl);
     });
@@ -5847,19 +4812,26 @@ var TownSystem=(function(){
        collider so nobody walks or drives through the foliage. ---- */
     var pineMat=new THREE.MeshStandardMaterial({color:0x152419,roughness:1});
     var trunkMat=new THREE.MeshStandardMaterial({color:0x2c2119,roughness:1});
-    [[-24,28],[-6,44],[24,28],[8,44],[-23,57.45],[24,74],[-6,92],[63,44],[-56.6,74],[36,58],[-36,92],[58,92],[-60,28],[24,92],[-64,58],[62,39]].forEach(function(T,i){
-      var cone=new THREE.Mesh(new THREE.ConeGeometry(1.5+((i*31)%10)/10*0.5,4.6,7),pineMat);
-      cone.position.set(T[0],2.3,T[1]); g.add(cone);
-      /* layered silhouette: a second smaller cone + a real trunk
-         — the old single cones read as bare spikes at dusk */
-      var cone2=new THREE.Mesh(new THREE.ConeGeometry(1.0+((i*31)%10)/10*0.35,2.6,7),pineMat);
-      cone2.position.set(T[0],4.3,T[1]); g.add(cone2);
-      var trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,0.7,7),trunkMat);
-      trunk.position.set(T[0],0.35,T[1]); g.add(trunk);
-      addCollider(T[0],T[1],0.3,0.3); // v41: trunk-sized (was 0.4 — the foliage's edge is not a wall)
-    });
+    /* instanced: 16 pines were 48 meshes; now 3 draw calls */
+    (function(){
+      var spots=[[-24,28],[-6,44],[24,28],[8,44],[-23,57.45],[24,74],[-6,92],[63,44],[-56.6,74],[36,58],[-36,92],[58,92],[-60,28],[24,92],[-64,58],[62,39]];
+      var M=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),SC=new THREE.Vector3();
+      function inst(geo,mat,place){
+        var im=new THREE.InstancedMesh(geo,mat,spots.length);
+        spots.forEach(function(T,i){ place(T,i); M.compose(V,Q,SC); im.setMatrixAt(i,M); });
+        im.instanceMatrix.needsUpdate=true; g.add(im);
+      }
+      Q.identity();
+      inst(new THREE.ConeGeometry(1,4.6,7),pineMat,function(T,i){
+        V.set(T[0],2.3,T[1]); var r=1.5+((i*31)%10)/10*0.5; SC.set(r,1,r); });
+      inst(new THREE.ConeGeometry(1,2.6,7),pineMat,function(T,i){
+        V.set(T[0],4.3,T[1]); var r=1.0+((i*31)%10)/10*0.35; SC.set(r,1,r); });
+      inst(new THREE.CylinderGeometry(0.09,0.13,0.7,7),trunkMat,function(T){
+        V.set(T[0],0.35,T[1]); SC.set(1,1,1); });
+      spots.forEach(function(T){ addCollider(T[0],T[1],0.3,0.3); });
+    })();
     /* ---- the edge of town: a fence line on all four sides.
-       The player/car/Alina clamps sit just inside it, so the
+       The player/car clamps sit just inside it, so the
        town is sealed — you can see the fence, you can't leave. ---- */
     var fenceMat=new THREE.MeshStandardMaterial({color:0x27232b,roughness:1});
     tbox(146,2.1,0.35,fenceMat,0,1.05,100.6);
@@ -5879,6 +4851,7 @@ var TownSystem=(function(){
     addCollider(72.5,28.35,0.3,18.35); addCollider(72.5,79.05,0.3,21.75); // east fence, drift-park gap at z 46.5–57.5
     addCollider(-72.5,55,0.3,45.7);
     addCollider(-42.8,10.2,29.7,0.3); addCollider(42.8,10.2,29.7,0.3);
+    freezeStatic(g); // nothing in the town ever moves
   }
   return { build:build };
 })();
@@ -5892,7 +4865,7 @@ TownSystem.build();
    a hazy skyline ring stands beyond the fence, billboards and
    traffic lights dress the streets, crosswalks/hydrants/bins/
    mailboxes fill the sidewalks, and the DINER on Main Street is
-   rebuilt as a real enterable interior like the club. All of it
+   rebuilt as a real enterable interior. All of it
    is cheap night geometry in the TownSystem spirit: canvas
    facades (diffuse + an emissive pass that carries only the lit
    windows), flat boxes, no shadows cast, colliders hugging the
@@ -5900,6 +4873,7 @@ TownSystem.build();
    and colliders to the shared list, and its only per-frame job
    is cycling the traffic lights. */
 var CitySystem=(function(){
+  var _cityStart=scene.children.length; // for the static freeze at the end
   var lightHeads=[]; // {mats:[r,y,g]} — traffic light heads to cycle
   function cbox(w,h,d,mat,x,y,z,parent){
     var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
@@ -5957,7 +4931,7 @@ var CitySystem=(function(){
     return m;
   }
   /* the in-town towers: every spot is a free lot checked
-     against the houses, shops, club, gas station and street
+     against the houses, shops, park, gas station and street
      grid TownSystem already placed */
   tower(-60,37,11,10,17,0);   // NW block, west of the market
   tower(44,13.55,16,6,12,1);  // south strip, east of the garage (13.55: front wall clears the Main St sidewalk)
@@ -5968,8 +4942,8 @@ var CitySystem=(function(){
   tower(-65,92,8,9,14,1);     // SW corner
   tower(65,92,9,9,21,3);      // NE corner glass
   tower(39,92,7,9,11,2);      // N edge
-  tower(64,63,9,10,16,1);     // E block, east of the club
-  tower(39,72.1,7,9,12,0);    // E block, behind the club (72.1: clears both the club's back wall and the z=82 sidewalk)
+  tower(64,63,9,10,16,1);     // E block, east of the park
+  tower(39,72.1,7,9,12,0);    // E block, behind the park (72.1: clears both the park lot and the z=82 sidewalk)
   /* rooftop glow: warm halos over the two south-strip towers
      and a cool one on the glass corner tower — the borough's
      roofline glows amber/blue against the dusk sky */
@@ -6103,7 +5077,7 @@ var CitySystem=(function(){
   /* ---- street props: hydrants, bins, mailboxes, news boxes,
      a bus stop — the sidewalk furniture of a real borough.
      Every spot is on a sidewalk band or grass verge, clear of
-     the roads, buildings, driveway, club path and doorways.
+     the roads, buildings, driveway, park path and doorways.
      (They were not: five of six hydrants stood in a street,
      a mailbox stood in the x=30 road, four bins and a mailbox
      were inside houses, and the bus bench was half-buried in
@@ -6253,13 +5227,284 @@ var CitySystem=(function(){
       lh.mats[2].emissiveIntensity=green?2.4:0.06;
     }
   }
+  scene.children.slice(_cityStart).forEach(freezeStatic); // borough geometry never moves; traffic lights only change emissive
   return { update:update };
 })();
 CitySystem.update(0);
 
+/* ================= FOLIAGE + SIDEWALK DETAIL (FoliageSystem) =================
+   Collin, 2026-12-16: after the strip club came out, "add more
+   foliage and details to the city and side walks, then optimize
+   the whole game." So: the old club lot is a little park (lawn,
+   paths, fountain, benches, flower ring, DTL PARK sign), street
+   trees in soil pits line every sidewalk, hedges and flower beds
+   dress the house fronts, and planters, benches, manholes, leaf
+   litter and grass tufts fill the verges. Performance is the
+   design constraint: EVERYTHING here is an InstancedMesh with a
+   shared low-poly geometry and one of a handful of materials —
+   roughly 700 plants/props for about a dozen draw calls, no new
+   lights, no shadows, frozen matrices. Placement is seeded and
+   rule-checked against the street grid (roads x -30/0/30,
+   z 22/52/82, 8 m wide, sidewalk band to ±5.3 m), the driveway
+   apron, doorways, the gas forecourt and building footprints,
+   so nothing grows in asphalt or blocks a walkway. */
+var FoliageSystem=(function(){
+  var g=new THREE.Group(); g.name='foliage'; scene.add(g);
+  var seed=20261216;
+  function rnd(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+  /* transform lists, one per instanced mesh */
+  var trunks=[],canopy=[],bushes=[],flowers=[],tufts=[],pits=[],
+      planters=[],planterSoil=[],benchSeat=[],benchLegs=[],manholes=[],leaves=[],racks=[];
+  var GREENS=[0x1d3a24,0x24492c,0x2a5433,0x1a3320,0x315c38];
+  var BLOOMS=[0xd65a7a,0xe8b13a,0xc94f4f,0xe6e0d0,0x9a6bc9,0xe07a3a];
+  function tree(x,z,s){
+    s=s||1;
+    trunks.push([x,0,z,s,0]);
+    canopy.push([x,2.55*s,z,1.25*s,rnd()*6.28,GREENS[(rnd()*GREENS.length)|0]]);
+    canopy.push([x+(rnd()-0.5)*0.9*s,3.35*s,z+(rnd()-0.5)*0.9*s,0.9*s,rnd()*6.28,GREENS[(rnd()*GREENS.length)|0]]);
+    canopy.push([x+(rnd()-0.5)*1.3*s,2.0*s,z+(rnd()-0.5)*1.3*s,0.75*s,rnd()*6.28,GREENS[(rnd()*GREENS.length)|0]]);
+    pits.push([x,0.02,z,1,rnd()*6.28]);
+    leaves.push([x+(rnd()-0.5)*1.6,0.025,z+(rnd()-0.5)*1.6,0.8+rnd()*0.7,rnd()*6.28]);
+    addCollider(x,z,0.24,0.24);
+  }
+  function bush(x,z,s){
+    bushes.push([x,0.32*s,z,s,rnd()*6.28,GREENS[(rnd()*GREENS.length)|0]]);
+    if(rnd()<0.45) flowers.push([x+(rnd()-0.5)*0.5*s,0.55*s,z+(rnd()-0.5)*0.5*s,0.8+rnd()*0.5,BLOOMS[(rnd()*BLOOMS.length)|0]]);
+  }
+  function bench(x,z,ry){
+    benchSeat.push([x,0.48,z,1,ry]);
+    var dx=Math.cos(ry),dz=-Math.sin(ry);
+    benchLegs.push([x-dx*0.8,0.23,z-dz*0.8,1,ry]);
+    benchLegs.push([x+dx*0.8,0.23,z+dz*0.8,1,ry]);
+    addCollider(x,z,Math.abs(dx)*0.95+0.25,Math.abs(dz)*0.95+0.25);
+  }
+  function planter(x,z,ry){
+    planters.push([x,0.23,z,1,ry]);
+    planterSoil.push([x,0.47,z,1,ry]);
+    var dx=Math.cos(ry),dz=-Math.sin(ry);
+    for(var i=-1;i<=1;i++){
+      var bx=x+dx*i*0.42,bz=z+dz*i*0.42;
+      bushes.push([bx,0.62,bz,0.62,rnd()*6.28,GREENS[(rnd()*GREENS.length)|0]]);
+      flowers.push([bx+(rnd()-0.5)*0.3,0.85,bz+(rnd()-0.5)*0.3,0.9,BLOOMS[(rnd()*BLOOMS.length)|0]]);
+    }
+    addCollider(x,z,Math.abs(dx)*0.72+0.3,Math.abs(dz)*0.72+0.3);
+  }
+  /* ---- street trees: both sidewalk edges of every street ---- */
+  var lampNear=[[-56,26.8],[-34.6,17.2],[-8,26.8],[16,17.2],[40,26.8],[64,17],[-44,57.05],[35.8,56.8],[-20,86.8],[16,86.8],[4.95,40],[-35.05,68]];
+  function clearOfLamps(x,z){
+    for(var i=0;i<lampNear.length;i++){
+      var dx=x-lampNear[i][0],dz=z-lampNear[i][1];
+      if(dx*dx+dz*dz<3.2) return false;
+    }
+    return true;
+  }
+  [22,52,82].forEach(function(sz,row){
+    [-4.65,4.65].forEach(function(off,side){
+      for(var x=-66+((row+side)%2)*6;x<=66;x+=12){
+        var z=sz+off;
+        if(Math.abs(x+30)<7.5||Math.abs(x)<7.5||Math.abs(x-30)<7.5) continue; // intersections
+        if(sz===22&&off<0&&Math.abs(x)<15) continue;      // garage driveway apron
+        if(sz===22&&off>0&&(Math.abs(x-16)<3.5||Math.abs(x+15)<4||Math.abs(x+47)<4||Math.abs(x-47)<7.5)) continue; // diner/shop doors + gas forecourt
+        if(sz===52&&off<0&&Math.abs(x-47)<4) continue;    // park entrance
+        if(!clearOfLamps(x,z)) continue;
+        tree(x,z,0.9+rnd()*0.35);
+      }
+    });
+  });
+  [-30,0,30].forEach(function(sx,col){
+    [-4.65,4.65].forEach(function(off,side){
+      for(var z=28+((col+side)%2)*6;z<=76;z+=12){
+        var x=sx+off;
+        if(Math.abs(z-52)<7.5) continue;                  // the z=52 crossing
+        if(!clearOfLamps(x,z)) continue;
+        tree(x,z,0.9+rnd()*0.35);
+      }
+    });
+  });
+  /* ---- hedges + flower beds along every house front ---- */
+  [[-15,42.5,1],[16,42.5,1],[-20,63,-1],[-9.8,63,-1],[-15,72.6,1],[10,63,-1],[20.2,63,-1],[16,72.6,1],
+   [-40,42.5,1],[56,42.5,1],[-52,63,-1],[56,72.6,1],[-40,72.6,1],
+   [-15,92,-1],[16,92,-1],[-52,92,-1],[52,92,-1]].forEach(function(lot){
+    var hz=lot[1]+lot[2]*4.35, doorX=lot[0]-2.6;
+    for(var x=lot[0]-3.6;x<=lot[0]+3.6;x+=1.15){
+      if(Math.abs(x-doorX)<1.0) continue;                 // keep the front path clear
+      bush(x+(rnd()-0.5)*0.15,hz+(rnd()-0.5)*0.15,0.85+rnd()*0.3);
+    }
+  });
+  /* ---- planters + benches dressing the Main St sidewalks ---- */
+  [-58,-44,-22,22,36,58].forEach(function(x){ planter(x,17.35,0); });
+  [-36,-6,6,28,58].forEach(function(x){ planter(x,26.65,0); });
+  [-52,-18,18,52].forEach(function(x){ planter(x,47.35,0); planter(x,56.65,0); });
+  bench(-24.5,17.35,0); bench(24.5,17.35,0); bench(12.5,26.65,0); bench(-11,47.35,0); bench(41,56.65,0);
+  /* bike racks by the diner and the park gate */
+  [[21.5,26.65],[42.5,47.35],[51.5,47.35]].forEach(function(P){
+    for(var i=0;i<3;i++) racks.push([P[0]+i*0.55-0.55,0.34,P[1],1,0]);
+    addCollider(P[0],P[1],0.85,0.3);
+  });
+  /* ---- manholes in the lanes, leaf litter on the sidewalks ---- */
+  [[-2,32],[2,42],[-32,37],[28,67],[2,72],[-28,72],[12,24],[-18,50],[18,80],[-44,54],[44,20],[-2,62]].forEach(function(P){
+    manholes.push([P[0],0.03,P[1],1,rnd()*6.28]);
+  });
+  for(var li=0;li<46;li++){
+    var lz=[17.35,26.65,47.35,56.65,77.35,86.65][(rnd()*6)|0];
+    leaves.push([-68+rnd()*136,0.025,lz+(rnd()-0.5)*0.7,0.6+rnd()*0.9,rnd()*6.28]);
+  }
+  /* ---- grass tufts + stray bushes on the verges, rule-checked
+     clear of roads, sidewalks, driveway and building lots ---- */
+  function onGrass(x,z){
+    if(Math.abs(x+30)<6.2||Math.abs(x)<6.2||Math.abs(x-30)<6.2) return false;
+    if(Math.abs(z-22)<6.2||Math.abs(z-52)<6.2||Math.abs(z-82)<6.2) return false;
+    if(Math.abs(x)<14&&z<21) return false;               // driveway apron
+    return true;
+  }
+  function inLot(x,z){
+    /* explicit rect test against house/shop/tower/park boxes */
+    var rects=[[-14,14,-11,11],[-22,-8,27,37],[9,23,27,37],[-54,-40,27,37],[40,54,26,38],
+      [-66,-54,31,43],[35,53,9,18],[58,70,9,18],[-53,-35,9,18],[-70,-58,9,18],
+      [-68,-58,63,77],[-70,-61,86,98],[60,71,86,98],[35,43,86,98],[58,70,57,69],[35,43,66,78],
+      [40,54,57,69]];
+    for(var i=0;i<rects.length;i++){ var r=rects[i];
+      if(x>r[0]&&x<r[1]&&z>r[2]&&z<r[3]) return true; }
+    return false;
+  }
+  var placed=0,guard=0;
+  while(placed<300&&guard++<4000){
+    var gx=-70+rnd()*140, gz=12+rnd()*86;
+    if(!onGrass(gx,gz)||inLot(gx,gz)) continue;
+    tufts.push([gx,0.16,gz,0.8+rnd()*0.9,rnd()*6.28,GREENS[(rnd()*GREENS.length)|0]]);
+    placed++;
+  }
+  placed=0; guard=0;
+  while(placed<70&&guard++<3000){
+    var bx=-70+rnd()*140, bz=12+rnd()*86;
+    if(!onGrass(bx,bz)||inLot(bx,bz)) continue;
+    bush(bx,bz,0.9+rnd()*0.7);
+    placed++;
+  }
+  /* ---- THE PARK on the old club lot (47,63): lawn, cross paths,
+     a fountain plaza, benches, corner trees, a flower ring, a
+     hedge border with a south entrance gap, and the sign ---- */
+  (function(){
+    var cx=47,cz=63;
+    function flat(w,d,mat,x,y,z){
+      var m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);
+      m.rotation.x=-Math.PI/2; m.position.set(x,y,z); g.add(m); return m;
+    }
+    var lawnMat=new THREE.MeshStandardMaterial({color:0x1e3524,roughness:1});
+    var pathMat=new THREE.MeshStandardMaterial({color:0x6d6f72,roughness:0.95});
+    flat(13,11,lawnMat,cx,0.01,cz);
+    flat(2.2,11,pathMat,cx,0.02,cz);
+    flat(13,2.2,pathMat,cx,0.02,cz);
+    var plaza=new THREE.Mesh(new THREE.CircleGeometry(2.6,24),pathMat);
+    plaza.rotation.x=-Math.PI/2; plaza.position.set(cx,0.03,cz); g.add(plaza);
+    /* fountain: stone basin, glowing water, centre post */
+    var stoneMat=new THREE.MeshStandardMaterial({color:0x55565c,roughness:0.85});
+    var basin=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.35,0.55,18),stoneMat);
+    basin.position.set(cx,0.28,cz); g.add(basin);
+    var water=new THREE.Mesh(new THREE.CircleGeometry(1.08,18),
+      new THREE.MeshStandardMaterial({color:0x1c3d4d,emissive:0x2a6b8a,emissiveIntensity:0.55,roughness:0.15,metalness:0.2}));
+    water.rotation.x=-Math.PI/2; water.position.set(cx,0.52,cz); g.add(water);
+    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,0.85,10),stoneMat);
+    post.position.set(cx,0.85,cz); g.add(post);
+    var orb=new THREE.Mesh(new THREE.SphereGeometry(0.2,12,10),
+      new THREE.MeshStandardMaterial({color:0xd7dbe0,roughness:0.2,metalness:0.9,envMapIntensity:1.2}));
+    orb.position.set(cx,1.42,cz); g.add(orb);
+    addCollider(cx,cz,1.4,1.4);
+    for(var fi=0;fi<18;fi++){
+      var fa=fi/18*Math.PI*2;
+      flowers.push([cx+Math.cos(fa)*1.75,0.3,cz+Math.sin(fa)*1.75,1.1,BLOOMS[fi%BLOOMS.length]]);
+      bushes.push([cx+Math.cos(fa)*1.75,0.18,cz+Math.sin(fa)*1.75,0.55,fa,GREENS[fi%GREENS.length]]);
+    }
+    bench(cx-3.4,cz,Math.PI/2); bench(cx+3.4,cz,-Math.PI/2);
+    bench(cx,cz-3.4,0); bench(cx,cz+3.4,Math.PI);
+    tree(cx-5.2,cz-4.2,1.25); tree(cx+5.2,cz-4.2,1.15);
+    tree(cx-5.2,cz+4.2,1.15); tree(cx+5.2,cz+4.2,1.3);
+    tree(cx-5.4,cz,1.0); tree(cx+5.4,cz,1.0);
+    /* hedge border, gap at the south entrance */
+    for(var hx=cx-6;hx<=cx+6;hx+=1.1){
+      if(Math.abs(hx-cx)>1.6) bush(hx,cz-5.2,0.95);
+      bush(hx,cz+5.2,0.95);
+    }
+    for(var hz=cz-4.1;hz<=cz+4.1;hz+=1.1){ bush(cx-6.2,hz,0.95); bush(cx+6.2,hz,0.95); }
+    /* entrance sign */
+    var signMat=new THREE.MeshStandardMaterial({color:0x24262a,roughness:0.7,metalness:0.5});
+    [-1.7,1.7].forEach(function(off){
+      var p=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,2.7,8),signMat);
+      p.position.set(cx+off,1.35,cz-5.4); g.add(p);
+      addCollider(cx+off,cz-5.4,0.12,0.12);
+    });
+    var signTex=makeTex(512,110,function(g2,w,h){
+      g2.fillStyle='#101a12'; g2.fillRect(0,0,w,h);
+      g2.strokeStyle='rgba(255,176,58,0.6)'; g2.lineWidth=3; g2.strokeRect(6,6,w-12,h-12);
+      g2.textAlign='center'; g2.textBaseline='middle';
+      g2.fillStyle='#ffb03a'; g2.font='700 58px "Barlow Condensed","Arial Narrow",sans-serif';
+      g2.fillText('DTL PARK',w/2,h/2+2);
+    });
+    var board=new THREE.Mesh(new THREE.BoxGeometry(3.9,0.85,0.08),
+      new THREE.MeshStandardMaterial({color:0x14181a,roughness:0.8}));
+    board.position.set(cx,2.55,cz-5.4); g.add(board);
+    var face=new THREE.Mesh(new THREE.PlaneGeometry(3.8,0.78),
+      new THREE.MeshBasicMaterial({map:signTex}));
+    face.position.set(cx,2.55,cz-5.45); face.rotation.y=Math.PI; g.add(face);
+    /* two park lamps, emissive only — no new point lights */
+    [[cx-3.4,cz-3.4],[cx+3.4,cz+3.4]].forEach(function(P){
+      var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.07,3.1,8),signMat);
+      pole.position.set(P[0],1.55,P[1]); g.add(pole);
+      var head=new THREE.Mesh(new THREE.SphereGeometry(0.17,12,10),
+        new THREE.MeshStandardMaterial({color:0x554a33,emissive:0xffc37a,emissiveIntensity:2.6}));
+      head.position.set(P[0],3.2,P[1]); g.add(head);
+      addCollider(P[0],P[1],0.1,0.1);
+    });
+  })();
+  /* ---- build every instanced mesh ---- */
+  var barkMat=new THREE.MeshStandardMaterial({color:0x3a2a1e,roughness:1});
+  var leafMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true});
+  var soilMat=new THREE.MeshStandardMaterial({color:0x241a12,roughness:1});
+  var concMat=new THREE.MeshStandardMaterial({color:0x5c5e62,roughness:0.95});
+  var woodMat=new THREE.MeshStandardMaterial({color:0x5a4030,roughness:0.9});
+  var ironMat=new THREE.MeshStandardMaterial({color:0x2b2e33,roughness:0.6,metalness:0.6});
+  var M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),
+      V=new THREE.Vector3(),SC=new THREE.Vector3(),C=new THREE.Color();
+  function inst(geo,mat,list,sy){
+    if(!list.length) return;
+    var im=new THREE.InstancedMesh(geo,mat,list.length);
+    list.forEach(function(t,i){
+      V.set(t[0],t[1],t[2]); E.set(0,t[4]||0,0); Q.setFromEuler(E);
+      SC.set(t[3],t[3]*(sy||1),t[3]); M.compose(V,Q,SC); im.setMatrixAt(i,M);
+      if(t[5]!==undefined) im.setColorAt(i,C.setHex(t[5]));
+    });
+    im.instanceMatrix.needsUpdate=true;
+    if(im.instanceColor) im.instanceColor.needsUpdate=true;
+    g.add(im);
+  }
+  var trunkGeo=new THREE.CylinderGeometry(0.09,0.15,1.9,7); trunkGeo.translate(0,0.95,0);
+  inst(trunkGeo,barkMat,trunks);
+  inst(new THREE.IcosahedronGeometry(1,0),leafMat,canopy,0.82);
+  inst(new THREE.IcosahedronGeometry(0.55,0),leafMat,bushes,0.72);
+  inst(new THREE.IcosahedronGeometry(0.15,0),
+       new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.8,flatShading:true,emissive:0x222222}),flowers);
+  var tuftGeo=new THREE.ConeGeometry(0.17,0.4,5); tuftGeo.translate(0,0.2,0);
+  inst(tuftGeo,leafMat,tufts.map(function(t){ return [t[0],0,t[2],t[3],t[4],t[5]]; }));
+  var pitGeo=new THREE.PlaneGeometry(1.15,1.15); pitGeo.rotateX(-Math.PI/2);
+  inst(pitGeo,soilMat,pits);
+  inst(new THREE.BoxGeometry(1.45,0.46,0.55),concMat,planters);
+  inst(new THREE.BoxGeometry(1.32,0.06,0.44),soilMat,planterSoil);
+  inst(new THREE.BoxGeometry(1.9,0.08,0.5),woodMat,benchSeat);
+  inst(new THREE.BoxGeometry(0.09,0.46,0.44),ironMat,benchLegs);
+  var mhGeo=new THREE.CircleGeometry(0.36,14); mhGeo.rotateX(-Math.PI/2);
+  inst(mhGeo,ironMat,manholes);
+  var leafGeo=new THREE.CircleGeometry(0.55,7); leafGeo.rotateX(-Math.PI/2);
+  inst(leafGeo,new THREE.MeshStandardMaterial({color:0x4a3820,roughness:1}),leaves);
+  var rackGeo=new THREE.TorusGeometry(0.34,0.03,6,14,Math.PI);
+  inst(rackGeo,ironMat,racks);
+  freezeStatic(g);
+  return { group:g, counts:{trees:trunks.length,bushes:bushes.length,tufts:tufts.length,flowers:flowers.length} };
+})();
+window.__FOLIAGE__=FoliageSystem; // headless verification hook, same spirit as __DRIVE__
+
 /* ================= pass 1c: THE DRIFT PARK (DriftMapSystem) =================
    CarX-style map layout, original to this town: the sealed
-   borough grid stays exactly as it was (garage, shops, club,
+   borough grid stays exactly as it was (garage, shops, park,
    houses, traffic loops, ped loops, objective), and the z=52
    street now runs east through a gap in the fence into a
    purpose-built drift district — a wide entry straight under
@@ -6698,159 +5943,8 @@ var DriftMapSystem=(function(){
 })();
 window.__DRIFTMAP__=DriftMapSystem; // headless verification hook, same spirit as __DRIVE__
 
-/* ================= v41: THE CLUB (ClubSystem) =================
-   The strip club's life: a dancer on the stage and the room's
-   moving light. The dancer is a second instance of Alina's
-   model (assets/alina.glb, streamed through AssetSystem —
-   its dedupe hands this system a SkeletonUtils clone, so she
-   is fully independent of FollowerSystem's girl: her own
-   mixer, her own bones, clothes on). She works the pole on
-   the stage: a slow sway around it, always facing it, hips
-   rolling on a slow beat, her right hand up on the pole, the
-   dance composed bone-locally on top of her standing clip
-   with the same baseQ arithmetic FollowerSystem's gait uses —
-   so she can never tilt her root or fight the clip. Her
-   mixer steps through SimulationSystem like every actor's,
-   so she costs nothing from across town or the apartment.
-   ClubSystem also animates the decor TownSystem registered
-   in CLUB_FX: the disco ball spins, the stage light breathes,
-   the neon trim pulses. Self-contained: it reads only the
-   pole's fixed spot (stage centre, placed by TownSystem).
-   The dancer IS Alina (Collin): she is not a follower until
-   he takes her home from here. The stage prompt below does
-   that — she leaves the stage for good, FollowerSystem takes
-   over, and the LoopSystem save remembers it. */
-var ClubSystem=(function(){
-  var root=null, model=null, mixer=null, bones=null, baseQ={}, t=0, ready=false, ankleRel=0.08;
-  var gone=false, takeIt=null; // gone: taken home — the stage stays empty
-  var _sv1=new THREE.Vector3(), _sv2=new THREE.Vector3();
-  var POLE={x:47,z:66.35}, STAGE_Y=0.45;
-  var _sq=new THREE.Quaternion(), _xa=new THREE.Vector3(1,0,0), _ya=new THREE.Vector3(0,1,0), _za=new THREE.Vector3(0,0,1);
-  function build(gltf){
-    model=gltf.scene;
-    root=new THREE.Group(); root.add(model);
-    root.updateMatrixWorld(true);
-    var bb=new THREE.Box3().setFromObject(model);
-    var sz=bb.getSize(new THREE.Vector3());
-    if(sz.y>0.01) model.scale.multiplyScalar(1.66/sz.y);
-    root.updateMatrixWorld(true);
-    bb=new THREE.Box3().setFromObject(model);
-    var ctr=bb.getCenter(new THREE.Vector3());
-    model.position.x-=ctr.x; model.position.z-=ctr.z; model.position.y-=bb.min.y;
-    model.traverse(function(o){ if(o.isMesh){ o.castShadow=true; o.frustumCulled=false; } });
-    var src=null;
-    (gltf.animations||[]).forEach(function(a){ if(a.name==='5359960820992_TempMotion') src=a; });
-    if(src){
-      var tracks=girlClipTracks(src); // v44: same leg rebuild as Alina — the dancer's legs are procedural on bind too
-      if(tracks.length){
-        var clip=new THREE.AnimationClip('club-standing',src.duration,tracks);
-        mixer=new THREE.AnimationMixer(model);
-        var act=mixer.clipAction(clip); act.setLoop(THREE.LoopRepeat); act.play();
-      }
-    }
-    bones={};
-    var wanted={pelvis:/^CC_Base_Pelvis_\d/,waist:/^CC_Base_Waist_\d/,spine2:/^CC_Base_Spine02_\d/,
-      neck:/^CC_Base_NeckTwist01_\d/,head:/^CC_Base_Head_\d/,
-      lArm:/^CC_Base_L_Upperarm_\d/,rArm:/^CC_Base_R_Upperarm_\d/,
-      lFore:/^CC_Base_L_Forearm_\d/,rFore:/^CC_Base_R_Forearm_\d/,
-      lThigh:/^CC_Base_L_Thigh_\d/,rThigh:/^CC_Base_R_Thigh_\d/,
-      lCalf:/^CC_Base_L_Calf_\d/,rCalf:/^CC_Base_R_Calf_\d/,
-      lFoot:/^CC_Base_L_Foot_\d/,rFoot:/^CC_Base_R_Foot_\d/};
-    model.traverse(function(o){
-      if(!o.isBone) return;
-      for(var k in wanted){ if(!bones[k]&&wanted[k].test(o.name)){ bones[k]=o; baseQ[k]=o.quaternion.clone(); } }
-    });
-    var blob=new THREE.Mesh(new THREE.PlaneGeometry(0.62,0.62),
-      new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false,opacity:0.85}));
-    blob.rotation.x=-Math.PI/2; blob.position.y=0.013; blob.renderOrder=1; root.add(blob);
-    root.position.set(POLE.x+0.36,STAGE_Y,POLE.z);
-    root.visible=!gone; root.userData.keepHidden=gone; // a save restore may already have taken her home
-    scene.add(root);
-    /* v46: her bind ankle height over the stage — the snap
-       target, same closed loop as Alina's ground snap */
-    root.updateMatrixWorld(true);
-    if(bones.lFoot){ var _aw=new THREE.Vector3(); bones.lFoot.getWorldPosition(_aw); ankleRel=_aw.y-STAGE_Y; }
-    ready=true;
-    renderer.shadowMap.needsUpdate=true;
-  }
-  try{
-    var loader=new THREE.GLTFLoader();
-    if(window.MeshoptDecoder) loader.setMeshoptDecoder(window.MeshoptDecoder);
-    var startLoad=function(){ loader.load('assets/alina.glb',function(gltf){
-      try{ build(gltf); }catch(e){ ErrorGuard.report(e,'club-build'); }
-    },undefined,function(){ /* no dancer — the decor still dresses the room */ }); };
-    if(window.MeshoptDecoder&&window.MeshoptDecoder.ready) window.MeshoptDecoder.ready.then(startLoad,startLoad);
-    else startLoad();
-  }catch(e){ /* no dancer — the decor still dresses the room */ }
-  function setGone(){
-    gone=true;
-    if(root){ root.visible=false; root.userData.keepHidden=true; }
-    if(takeIt) takeIt.point.set(999,0,999); // prompt leaves with her
-  }
-  /* the stage prompt: stand in front of the stage, take her
-     home. Not an objective find (noCount, like the doors). */
-  takeIt=addDecor('club-alina',function(){ return 'Take Alina home'; },
-    new THREE.Vector3(POLE.x,1.2,POLE.z-1.6), null,
-    function(it){
-      it.on=false; it.target=0;
-      if(gone) return;
-      setGone();
-      FollowerSystem.bringHome();
-      if(typeof LoopSystem!=='undefined'&&LoopSystem.save) LoopSystem.save();
-      toast('Alina comes home with you — she will follow you now.',3000);
-    }, true);
-  if(gone) takeIt.point.set(999,0,999);
-  function setB(k,ax,ay,az){
-    var b=bones&&bones[k]; if(!b||!baseQ[k]) return;
-    b.quaternion.copy(baseQ[k]);
-    if(ax){ _sq.setFromAxisAngle(_xa,ax); b.quaternion.multiply(_sq); }
-    if(ay){ _sq.setFromAxisAngle(_ya,ay); b.quaternion.multiply(_sq); }
-    if(az){ _sq.setFromAxisAngle(_za,az); b.quaternion.multiply(_sq); }
-  }
-  function update(dt){
-    t+=dt;
-    // the room: ball spins, stage light breathes, neon pulses
-    if(CLUB_FX.ball) CLUB_FX.ball.rotation.y+=dt*0.9;
-    if(CLUB_FX.stageLight) CLUB_FX.stageLight.intensity=26+9*Math.sin(t*2.2)+5*Math.sin(t*5.7);
-    for(var i=0;i<CLUB_FX.trimMats.length;i++) CLUB_FX.trimMats[i].emissiveIntensity=1.8+0.5*Math.sin(t*2.2);
-    if(gone||!ready||!root) return; // taken home: the room lives on, the stage is empty
-    var stepped=mixer?SimulationSystem.mixerStep(mixer,root,player,dt,5):0;
-    if(stepped&&bones){ for(var k in bones){ if(bones[k]&&!POSE_HELD_KEYS[k]) baseQ[k].copy(bones[k].quaternion); } } // v44: leg baseQ stays bind forever — v48: pelvis held at bind too, same as Alina (POSE_HELD_KEYS). Her setB('pelvis',…) sway composed ON TOP of a baseQ this loop had just refreshed from the posed pelvis, so the roll/yaw fed back and compounded frame over frame — the identical kick-out pattern split 1 fixed on Alina. Held at bind, the sway is a bounded offset again.
-    // she works the pole: a slow sway around it, always facing
-    // it, hips rolling against the beat, one hand up on the
-    // pole, knees softening in turns
-    var th=Math.sin(t*0.24)*0.85;
-    var px=POLE.x+Math.sin(th)*0.36, pz=POLE.z+Math.cos(th)*0.36;
-    root.position.set(px,STAGE_Y+0.02+Math.abs(Math.sin(t*1.5))*0.018,pz); // v44: +2 cm — on bind legs her composed thigh pitch dipped her ankles 18 mm through the stage; the lift keeps her feet on it
-    root.rotation.set(0,Math.atan2(POLE.x-px,POLE.z-pz),0);
-    var sway=Math.sin(t*1.5);
-    setB('pelvis',0,Math.sin(t*0.75)*0.16,sway*0.11);
-    setB('waist',0,-Math.sin(t*0.75)*0.07,-sway*0.05);
-    setB('spine2',-0.06,0,-sway*0.02);
-    setB('head',0,Math.sin(t*0.5)*0.22,Math.sin(t*0.9)*0.06);
-    setB('neck',0,Math.sin(t*0.5)*0.08,0);
-    setB('rArm',2.45,0,-0.30+Math.sin(t*0.75)*0.06); // her right hand stays up on the pole
-    setB('rFore',0.30,0,0);
-    setB('lArm',0.30+sway*0.10,0,0.38);
-    setB('lFore',0.35+Math.sin(t*1.5+1.2)*0.10,0,0);
-    setB('lThigh',0.14+Math.max(0,sway)*0.16,0,0.05);
-    setB('rThigh',0.14+Math.max(0,-sway)*0.16,0,-0.05);
-    setB('lCalf',-0.22-Math.max(0,sway)*0.14,0,0);
-    setB('rCalf',-0.22-Math.max(0,-sway)*0.14,0,0);
-    /* v46: stage snap — her lower ankle is held at its bind
-       height over the stage boards, measured from the posed
-       bones, so the dance can sway but her feet stay planted
-       (replaces the old fixed +2 cm fudge) */
-    if(bones.lFoot&&bones.rFoot){
-      bones.lFoot.getWorldPosition(_sv1); bones.rFoot.getWorldPosition(_sv2);
-      var lowA=Math.min(_sv1.y,_sv2.y);
-      var dyA=(root.position.y+ankleRel)-lowA;
-      if(dyA>0.12) dyA=0.12; else if(dyA<-0.30) dyA=-0.30;
-      if(dyA>0.0005||dyA<-0.0005) root.position.y+=dyA;
-    }
-  }
-  return { update:update, dancer:function(){ return root; }, setGone:setGone, gone:function(){ return gone; } };
-})();
+/* ClubSystem removed with the strip club — see the removal
+   note above TownSystem. */
 
 /* ================= v38: TRAFFIC (TrafficSystem) =================
    NPCs driving Toyota Priuses around the street grid on
@@ -7339,7 +6433,7 @@ var TrafficSystem=(function(){
      head-local coords and his face looks toward local −Z.
      His Walk and Idle are the file's own clips, position
      tracks stripped so he walks in place and this system
-     does the travelling, exactly like Alina.
+     does the travelling.
      If the file ever fails to load, the old capsule pedestrian
      stands in so the steal still reads. One load is kicked off
      at boot (below) purely to warm AssetSystem's cache, so the
@@ -7520,7 +6614,7 @@ var TrafficSystem=(function(){
   /* v45: parked, stealable cars — they start in the 'parked'
      state with the driver long gone (driverOut set, so nobody
      ever climbs out of one), sitting on asphalt pads behind the
-     shops, by the club block and on the west verge. Same prompt
+     shops, by the park block and on the west verge. Same prompt
      machinery as a parked Prius; GTASystem never pays a steal
      bonus for them (the crime hook lives in stealPrius, which
      only runs on moving traffic). */
@@ -7886,7 +6980,7 @@ var TrafficSystem=(function(){
    the HUD and the screech. DriveSystem itself only wires
    input, collisions, camera and the rest of the game to them.
    DriveSystem.speed stays the signed forward speed and
-   velMag the true speed, so GTA/loop/follower keep reading
+   velMag the true speed, so GTA/loop keep reading
    the same small interface. The bay doors live here too. */
 /* DRIFT-PHYSICS-BEGIN — pure model, no THREE/DOM: the headless
    check extracts this block and drives it through scenarios
@@ -8335,7 +7429,6 @@ var DriveSystem={
     toast(touch
       ? 'Driving — '+veh.spec.name+'. GAS + steer, DRIFT breaks the back loose — counter-steer to hold it.'
       : 'Driving — '+veh.spec.name+'. Space = handbrake, counter-steer to hold the slide. E to get out.',3400);
-    if(typeof FollowerSystem!=='undefined'&&FollowerSystem.beginRide) FollowerSystem.beginRide(veh); // v39: Alina comes along
   },
   exit:function(){
     if(!this.driving) return false;
@@ -8358,7 +7451,6 @@ var DriveSystem={
     }
     veh.group.rotation.x=0; veh.group.rotation.z=0; // body roll/pitch is a driving-only pose
     this._parkCollider(veh);
-    if(typeof FollowerSystem!=='undefined'&&FollowerSystem.endRide) FollowerSystem.endRide(veh); // v39: she gets out too
     this.driving=false; this.veh=null; this.speed=0; this.velMag=0;
     this.drifting=false; this.slipDeg=0; this.handbrake=false; this.phys=null;
     this.score.active=false; this.score.points=0; this.score.mult=1; // chain dies with the drive, best is kept
@@ -8574,7 +7666,6 @@ cars.forEach(function(car){
 window.__DRIVE__={drive:DriveSystem,traffic:TrafficSystem};
 window.__DRIFT__={physics:DriftPhysics,score:DriftScore,fx:DriftFX,
   state:function(){ return {drive:DriveSystem.state(),fx:DriftFX.state()}; }}; // headless verification hook
-window.__CLUB__={sys:ClubSystem,fx:CLUB_FX}; // headless verification hook, same spirit as __DRIVE__
 
 /* ================= v45: THE GTA LAYER (GTASystem) =================
    Everything that makes the borough a GTA game, in one module
@@ -8779,7 +7870,7 @@ var GTASystem=(function(){
   }
   /* ---- the minimap: north-up, player-centred, GTA IV style.
      Streets are the real grid; blips are the real cars, cops,
-     Alina, the garage, the diner and the club. Redrawn at 8 Hz
+     the garage, the diner and the park. Redrawn at 8 Hz
      on a 2D canvas — a few dozen rects, nothing more. ---- */
   function drawMap(){
     if(!mg) return;
@@ -8807,7 +7898,7 @@ var GTASystem=(function(){
     mg.fillStyle='#2e3640'; mg.fillRect(mx(84),mz(16),38*scale,22*scale);
     mg.fillStyle='rgba(255,176,58,0.28)'; mg.fillRect(mx(-13),mz(-10),26*scale,20*scale);
     mg.strokeStyle='#ffb03a'; mg.lineWidth=2; mg.strokeRect(mx(-13),mz(-10),26*scale,20*scale);
-    mg.fillStyle='#ff5ca8'; mg.fillRect(mx(47)-4,mz(63)-4,8,8);
+    mg.fillStyle='#3f9e4d'; mg.fillRect(mx(47)-5,mz(63)-5,10,10); // the park on the old club lot
     mg.fillStyle='#ff7a5c'; mg.fillRect(mx(16)-4,mz(32)-4,8,8);
     if(typeof LoopSystem!=='undefined'&&LoopSystem.mapBlips){ // Slice 3: the active job target + photo spots on the map
       var bl=LoopSystem.mapBlips(), bi;
@@ -8835,10 +7926,6 @@ var GTASystem=(function(){
       gp=cops[i].group.position;
       mg.fillStyle=flash?'#ff3524':'#2a5cff';
       mg.beginPath(); mg.arc(mx(gp.x),mz(gp.z),5.5,0,Math.PI*2); mg.fill();
-    }
-    if(typeof FollowerSystem!=='undefined'&&FollowerSystem.takenHome&&FollowerSystem.root&&player.z>-20){
-      mg.fillStyle='#ff8fc0';
-      mg.beginPath(); mg.arc(mx(FollowerSystem.x),mz(FollowerSystem.z),4,0,Math.PI*2); mg.fill();
     }
     var yawA=DriveSystem.driving?DriveSystem.heading:camYaw;
     mg.translate(C,C); mg.rotate(Math.PI-yawA);
@@ -8998,7 +8085,7 @@ window.__GTA__=GTASystem; // headless verification hook, same spirit as __DRIVE_
    "Run the garage by night", on top of the world that is already
    there. Earn cash + rep, spend it in the shop, unlock cars in
    order Civic -> S15 -> Gallardo. The loop invites, never gates:
-   walking around, stealing cars, the diner, the club and the
+   walking around, stealing cars, the diner, the park and the
    sandbox all work exactly as before with no job running.
    Cash lives in GTASystem (earn/spend/money); rep, mods, unlocks
    and bought cars live here and persist in localStorage.
@@ -9040,14 +8127,14 @@ var LoopSystem=(function(){
      Streets run at x = -30 / 0 / 30 and z = 22 / 52 / 82. */
   var DESTS=[
     {id:'diner',name:'Diner',x:30,z:32},
-    {id:'club',name:'Club',x:47,z:52},
+    {id:'park',name:'The park',x:47,z:52},
     {id:'north',name:'North shops',x:0,z:82},
     {id:'west',name:'West shops',x:-30,z:50}
   ];
   var RACE_CP=[[28,24],[28,80],[-28,80],[-28,24]];
   var RACE_PAR=80, RACE_LIMIT=150;
   var SPOTS=[
-    {id:'club',name:'Club front',x:38,z:52},
+    {id:'park',name:'Park front',x:38,z:52},
     {id:'diner',name:'Diner corner',x:30,z:26},
     {id:'north',name:'North end',x:12,z:82}
   ];
@@ -9234,8 +8321,7 @@ var LoopSystem=(function(){
       }
       localStorage.setItem(SAVE_KEY,JSON.stringify({
         money:GTASystem.money(),rep:rep,unlocked:unlocked,mods:mods,
-        ownedBlanks:blanks,jobsDone:jobsDone,racesWon:racesWon,photoLast:photoLast,
-        alinaHome:typeof FollowerSystem!=='undefined'&&!!FollowerSystem.takenHome
+        ownedBlanks:blanks,jobsDone:jobsDone,racesWon:racesWon,photoLast:photoLast
       }));
     }catch(e){ /* a full or blocked store never breaks the game */ }
   }
@@ -9253,7 +8339,6 @@ var LoopSystem=(function(){
     if(typeof d.jobsDone==='number') jobsDone=d.jobsDone;
     if(typeof d.racesWon==='number') racesWon=d.racesWon;
     if(d.photoLast) photoLast=d.photoLast;
-    if(d.alinaHome){ ClubSystem.setGone(); FollowerSystem.bringHome(); }
     if(d.ownedBlanks) for(var i=0;i<d.ownedBlanks.length;i++){
       var b=d.ownedBlanks[i];
       spawnBlank(b.kind,b.color,b.x,b.z,b.heading,true);
@@ -10318,7 +9403,6 @@ function interactButtonLabel(it){
                                                      :{main:'Return',small:'GARAGE'};
     case 'steal': return {main:it.labelFn(it),small:'CAR'};
     case 'diner': return {main:'Order burger',small:'$12'};
-    case 'club-alina': return {main:'Take Alina home',small:'STRIP CLUB'};
     default: return {main:it.labelFn(it),small:'INTERACT'};
   }
 }
@@ -10746,9 +9830,6 @@ if(!ConsoleUI){
   document.body.appendChild(fb);
 }
 PROX={cars:cars,player:player,isStarted:function(){return started;}};
-/* Headless verification hook, same spirit as __GARAGE_PERF__:
-   the probe reads her real position/upright state from here. */
-window.__FOLLOWER__={sys:FollowerSystem,player:player};
 /* ---- sound mute: suspends the whole context, so every voice —
    engines, proximity idles, clunks and clicks — goes quiet at
    once, and resumes exactly where it was. ---- */
@@ -10778,7 +9859,7 @@ function clampZone(){
   } else {
     // v38: garage + town are one open zone now. The town fence
     // is the only clamp out here; the garage's own walls hold
-    // the player (and cars, and Alina) in or out via the wall
+    // the player (and cars) in or out via the wall
     // colliders, with gaps only at the three bay doors.
     player.x=Math.max(-71,Math.min(130.5,player.x)); // pass 1c: town + drift park; fence colliders guard the rest
     player.z=Math.max(-9.45,Math.min(99,player.z));
@@ -10997,8 +10078,6 @@ function step(dt,t){
   SimulationSystem.guard('traffic',function(){ TrafficSystem.update(dt); }); // v38: NPC Priuses + their drivers, guarded like every actor
   SimulationSystem.guard('bay-doors',function(){ DriveSystem.updateDoors(dt); }); // v38: the roll-up doors breathe with proximity
   SimulationSystem.guard('driftfx',function(){ DriftFX.tick(dt); }); // 1b: smoke/skid marks settle even on foot
-  SimulationSystem.guard('alina',function(){ FollowerSystem.update(dt); }); // v27: the follower steps with the player, guarded like every actor
-  SimulationSystem.guard('club',function(){ ClubSystem.update(dt); }); // v41: the club dancer + the room's moving light, guarded like every actor
   SimulationSystem.guard('city',function(){ CitySystem.update(dt); }); // v45: traffic lights cycle
   SimulationSystem.guard('driftmap',function(){ DriftMapSystem.update(dt); }); // pass 1c: drift course gates + timer
   SimulationSystem.guard('gta',function(){ GTASystem.update(dt,t); }); // v45: wanted level, police, damage, minimap, money
