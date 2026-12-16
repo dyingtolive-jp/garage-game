@@ -437,7 +437,7 @@
     <div class="note" id="plateNote"></div>
     <div class="states" id="plateStates"></div>
   </div>
-  <div id="foundChip"><span class="objLabel">OBJECTIVE · FIND ALL 14</span><span class="objCount">FOUND <b id="foundNum">0/14</b></span></div>
+  <div id="foundChip"><span class="objLabel">OBJECTIVE · FIND ALL 10</span><span class="objCount">FOUND <b id="foundNum">0/10</b></span></div>
   <button id="muteBtn" aria-label="Mute sound">SOUND ON</button>
   <div id="prompt"><span class="key">E</span><span class="txt" id="promptTxt">Interact</span></div>
   <div id="toast"></div>
@@ -891,15 +891,13 @@ function startEngineAudio(car){
      Each car gets its own stack recipe (idleHz/crankHz from its spec,
      plus a character profile by id): the Civic is a buzzy high-strung
      four, the S15 a deeper turbo four with a faint whistle on the rev,
-     the Gallardo a higher, harder V10, the R34 a deep twin-turbo six, the RX-7 a buzzy high rotary. While an engine runs it blips
+     the Gallardo a higher, harder V10. While an engine runs it blips
      the throttle every few seconds — a real rev, not a looped wobble:
      pitch, filter cutoff, exhaust noise and (S15) turbo whistle all
      sweep together, then settle back to the lopey idle. */
   var prof={ civic:{sub:.85,oct:.22,tri:.05,noise:.10,lope:.045,rev:2.5,revEvery:[4.5,7],whistle:0},
              s15:{sub:1.0,oct:.16,tri:.03,noise:.15,lope:.055,rev:2.7,revEvery:[5,8],whistle:.02},
-             lambo:{sub:.7,oct:.3,tri:.12,noise:.12,lope:.035,rev:3.2,revEvery:[3.5,6],whistle:0},
-             r34:{sub:1.0,oct:.2,tri:.04,noise:.14,lope:.04,rev:2.8,revEvery:[4,6.5],whistle:.015},
-             rx7:{sub:.55,oct:.34,tri:.1,noise:.13,lope:.03,rev:3.4,revEvery:[3.5,6],whistle:.01} }[car.id]||
+             lambo:{sub:.7,oct:.3,tri:.12,noise:.12,lope:.035,rev:3.2,revEvery:[3.5,6],whistle:0} }[car.id]||
            {sub:.85,oct:.2,tri:.05,noise:.12,lope:.045,rev:2.6,revEvery:[4.5,7],whistle:0};
   var master=ac.createGain(); master.gain.value=0;
   var shaper=ac.createWaveShaper(); var sc=new Float32Array(256);
@@ -1524,7 +1522,7 @@ function floorGlow(x,z,sx,sz,color,opacity){
 var photoLoader=new THREE.TextureLoader();
 var photoCache={};
 function photoTex(path){
-  // the same print hangs in both rooms (hero, R34, RX7) — one
+  // the same print hangs in both rooms — one
   // texture object, one GPU upload, shared by every frame
   if(photoCache[path]) return photoCache[path];
   var t=photoLoader.load(path);
@@ -1880,14 +1878,10 @@ function photoPoster(path,w,h){
   img.position.z=0.026; grp.add(img);
   scene.add(grp); return grp;
 }
-var ppR34=photoPoster('assets/poster-r34.webp',2.9,1.94);
-ppR34.position.set(-8.3,2.62,-GAR.D/2+0.06);
 var ppHero=photoPoster('assets/garage-hero.webp',4.4,2.94);
 ppHero.position.set(GAR.W/2-0.06,2.55,4.6); ppHero.rotation.y=-Math.PI/2;
-var ppRX7=photoPoster('assets/poster-rx7.webp',2.9,1.94);
-ppRX7.position.set(8.3,2.45,-GAR.D/2+0.06); // over Bay 5, clear of the shop clock above it
 /* ---- real art files as textures: framed photo portraits of the
-   five cars in their own bays, the Dying to Live chrome
+   the cars in their own bays, the Dying to Live chrome
    cross as a wall emblem and a floor medallion in the aisle.
    (v26: the Tokyo night mural that hung down the left wall is
    deleted with the rest of the Japanese decor.) ---- */
@@ -1989,8 +1983,7 @@ function box(w,h,d,mat,x,y,z,parent,shadow){
 var redCab=new THREE.MeshStandardMaterial({color:0x9e1b1e,roughness:0.4,metalness:0.4});
 var DECOR_COLLIDERS=[ // [centreX, centreZ, halfW, halfD] per prop
   [7.6,-9.3,1.65,0.32],[-11,-9.45,0.76,0.44],[4.2,-9.55,1.46,0.28],[5.5,-9.2,0.22,0.3],
-  [-8.7,-9.3,0.27,0.2],[-11.62,-2,0.2,0.3],[-8.38,-2,0.2,0.3],[-7.7,0.9,1.25,1.07],
-  [-6.4,-4.4,0.15,0.13],[-3.6,-4.4,0.15,0.13],[2.4,0.7,0.62,0.43],[12.45,-1,0.18,0.96],
+  [-8.7,-9.3,0.27,0.2],[-11.62,-2,0.2,0.3],[-8.38,-2,0.2,0.3],[12.45,-1,0.18,0.96],
   [-12.15,4.3,0.43,0.43],[12.2,-6.6,0.43,0.43],[12.25,-8.85,0.28,0.28],[11.45,-9.25,0.28,0.28],
   [-12.25,-8.9,0.76,0.63]
 ];
@@ -2001,6 +1994,18 @@ var DECOR_COLLIDERS=[ // [centreX, centreZ, halfW, halfD] per prop
     var start=function(){ loader.load('assets/decor.glb',function(gltf){
       gltf.scene.traverse(function(o){ if(o.isMesh){ o.castShadow=true; o.receiveShadow=true;
         if(o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){ if(m.envMapIntensity!==undefined&&m.envMapIntensity<0.55) m.envMapIntensity=0.55; }); } } });
+      /* Collin: clear the tight gaps around the cars. The engine
+         hoist (Bay 1/2 gap), the creeper (Civic/Gallardo gap) and
+         the jack stands behind the S15 are dropped from the model
+         on load, and their colliders are out of DECOR_COLLIDERS —
+         walking between the cars is open floor now. */
+      gltf.scene.children.slice().forEach(function(o){
+        var p=o.position;
+        if((p.x>-8.4&&p.x<-7.4&&p.z>0.6&&p.z<1.4)||    // engine hoist
+           (p.x>2.1&&p.x<2.7&&p.z>0.4&&p.z<1.0)||       // creeper
+           (p.x>-5.3&&p.x<-4.7&&p.z>-4.7&&p.z<-4.1))    // jack stands behind the S15
+          gltf.scene.remove(o);
+      });
       scene.add(gltf.scene);
       DECOR_COLLIDERS.forEach(function(c){ addCollider(c[0],c[1],c[2],c[3]); });
       renderer.shadowMap.needsUpdate=true;
@@ -2009,14 +2014,6 @@ var DECOR_COLLIDERS=[ // [centreX, centreZ, halfW, halfD] per prop
     else start();
   }catch(e){ /* corners stay empty */ }
 })();
-// cones in the aisle
-[[3.4,5.6],[-6.8,6.4],[7.5,3.4]].forEach(function(p){
-  var cone=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.5,18),
-    new THREE.MeshStandardMaterial({color:0xe85d1f,roughness:0.6}));
-  cone.position.set(p[0],0.25,p[1]); cone.castShadow=true; scene.add(cone);
-  box(0.3,0.03,0.3,blackTrim,p[0],0.015,p[1]);
-  addCollider(p[0],p[1],0.2,0.2);
-});
 /* The old lounge corner (two stools, towels, a cooler) is gone,
    and so is the Japanese chill corner that replaced it in v13 —
    benches, tatami, the dance stage, lanterns and neon all deleted
@@ -2162,7 +2159,7 @@ function buildCar(spec){
   var fin=box(0.02,0.07,0.16,paint,0,roof+0.05,cR+0.92,g,false); fin.rotation.x=-0.18;
   // grille, plate, exhaust, skirts
   box(W-0.95,0.08,0.03,blackTrim,0,0.44,L/2+0.01,g,false);
-  var plateText={s15:'S15-DRFT',civic:'TX-98CVC',lambo:'V10-LP560',r34:'R34-GTR',rx7:'FD3S-13B'}[spec.id]||'DTL-001';
+  var plateText={s15:'S15-DRFT',civic:'TX-98CVC',lambo:'V10-LP560'}[spec.id]||'DTL-001';
   var plateMat=new THREE.MeshStandardMaterial({map:plateTexFn(plateText),roughness:0.45,envMapIntensity:0.7});
   box(0.46,0.14,0.02,plateMat,spec.plateX||0.3,0.42,-L/2-0.005,g,false);
   box(0.46,0.14,0.02,plateMat,0,0.4,L/2+0.005,g,false);
@@ -2498,14 +2495,11 @@ function buildCar(spec){
     doorCenterZ:doorCenterZ,doorFront:doorFront,engineOn:false,lightsOn:false,_audio:null};
 }
 
+/* Collin (2026-12-15): the R34 and the RX-7 are OUT of the
+   garage for good — do not add them back, in the bays, the
+   shop, the unlock chain or anywhere else. Bay 1 keeps the
+   lift, Bay 5 stays empty; the three cars below are the shop. */
 var CAR_SPECS=[
- { id:'r34', bay:1, x:-10, name:'1999 Nissan Skyline GT-R R34', short:'R34', tag:'THE GODZILLA', procedural:true,
-   spec:'RB26DETT 2.6L twin-turbo six · AWD · 6-speed',
-   note:'Bay 1, between the lift posts — Bayside Blue, quad round tails, the RB26 driving all four wheels. Built in-engine for the shop, and the poster over the bay finally has the car itself under it.',
-   color:0x2456a6, valveColor:0xb01a12, duffelColor:0x22242a, rimColor:0x3a3f45, spokes:6,
-   L:4.6,W:1.82,wb:2.66,wr:0.34,belt:0.88,roof:1.38,tail:0.92,nose:0.64,cabinF:0.72,cabinR:-1.25,
-   fourDoor:false, doorFront:0.75,
-   spoiler:'wing', exhausts:[0.48], idleHz:62, crankHz:32 },
  { id:'s15', bay:2, x:-5, name:'Nissan Silvia S15', short:'S15', tag:'THE DRIFT CAR',
    spec:'SR20DET 2.0L turbo four · RWD · 5-speed',
    note:'New in Bay 2 — the IS300 is gone. A widebody S15 drift build by Socksthecat (CC BY 4.0): red paint over a black carbon hood, GT wing, deep-dish wheels with tire lettering. The SR20 under there is turbocharged and all business.',
@@ -2526,14 +2520,7 @@ var CAR_SPECS=[
    color:0xb01a12, valveColor:0x1c1d20, duffelColor:0x3a3f45, rimColor:0x1c1d20, spokes:5,
    L:4.35,W:1.9,wb:2.56,wr:0.33,belt:0.78,roof:1.12,tail:0.86,nose:0.52,cabinF:0.55,cabinR:-1.05,
    doorFront:0.6,
-   spoiler:'none', exhausts:[-0.4,0.4], plateX:-0.3, idleHz:68, crankHz:36 },
- { id:'rx7', bay:5, x:10, name:'1995 Mazda RX-7 FD', short:'RX-7', tag:'THE ROTARY', procedural:true,
-   spec:'13B-REW 1.3L twin-rotor twin-turbo · RWD · 5-speed',
-   note:'Bay 5 — Competition Yellow FD on bronze wheels, pop-up lamps and the twin-rotor 13B under the vented hood. Built in-engine for the shop; flip the lights and watch the lamps stand up.',
-   color:0xd7a021, valveColor:0x2456a6, duffelColor:0x22242a, rimColor:0x9a6a3a, spokes:5,
-   L:4.28,W:1.76,wb:2.42,wr:0.325,belt:0.84,roof:1.32,tail:0.88,nose:0.58,cabinF:0.62,cabinR:-1.12,
-   fourDoor:false, doorFront:0.65, popup:true,
-   spoiler:'wing', exhausts:[0.42], idleHz:76, crankHz:38 }
+   spoiler:'none', exhausts:[-0.4,0.4], plateX:-0.3, idleHz:68, crankHz:36 }
 ];
 /* ---- Bay 3: your Civic — a real EK-generation GLB, meshopt-
    compressed at build time. The loader is measurement-driven:
@@ -2928,7 +2915,7 @@ var cars=CAR_SPECS.map(function(spec){
     spec.glowX=0.56; spec.glowY=0.6; // the EK file already faces +Z (headlights to the aisle)
     return buildRealCar(spec);
   }
-  return buildCar(spec); // R34 + RX-7: built in-engine, no download, merged static geometry
+  return buildCar(spec); // procedural fallback if a GLB ever fails to load
 });
 
 /* ================= SHOP POLISH (v15) =================
@@ -3069,7 +3056,7 @@ function buildAtmosphere(){
    downloads, nothing to stream, nothing Victorian. Four of
    its pieces are interactable (TV, stereo, bedside lamp, and
    — v25 — the bong on the new kitchen island) and count
-   toward the objective: 10 car finds + 4 = FIND ALL 14. */
+   toward the objective: 6 car finds + 4 = FIND ALL 10. */
 var APT={tvMat:null,lampLight:null,lampShadeMat:null};
 var woodTex=makeTex(1024,512,function(g,w,h){
   /* v25 texture pass: wide-plank oak — per-plank tone jitter,
@@ -3698,7 +3685,7 @@ buildPolish(); buildApartment();
    position so WorldSystem zone culling files it correctly,
    textures are <=1024px and shared, exactly two real lights are
    added (one per zone), and no interactable is added or moved —
-   the objective stays FIND ALL 14. */
+   the objective stays FIND ALL 10. */
 (function(){
   function phTex(path,srgb,rx,ry){
     var t=photoLoader.load(path);
@@ -3824,7 +3811,7 @@ buildPolish(); buildApartment();
     var rows=[['OIL CHANGE','$89'],['TIRE ROTATION','$45'],['WHEEL BALANCE','$60'],['ALIGNMENT','$120'],['FULL DETAIL','$180']];
     rows.forEach(function(r,i){ g.fillText(r[0],44,118+i*38); g.textAlign='right'; g.fillText(r[1],w-44,118+i*38); g.textAlign='left'; });
   });
-  box(1.9,1.22,0.04,rvBlackMetal,-11.35,2.45,-9.92,scene,false); // pro-review fix: at -9.6 the board hung OVER the framed R34 print (x -9.82..-6.78, y 1.58..3.66) — its left third covered the poster. It now hangs in the free stretch west of it, over the decor shelf
+  box(1.9,1.22,0.04,rvBlackMetal,-11.35,2.45,-9.92,scene,false); // hangs in the free stretch of back wall, over the decor shelf
   var board=new THREE.Mesh(new THREE.PlaneGeometry(1.8,1.12),
     new THREE.MeshStandardMaterial({map:serviceTex,roughness:0.7,envMapIntensity:0.4}));
   board.position.set(-11.35,2.45,-9.89); scene.add(board);
@@ -3848,32 +3835,6 @@ buildPolish(); buildApartment();
   rvCyl(0.02,0.02,0.07,rvBlackMetal,8.95,1.545,-9.78,8);
   box(0.16,0.05,0.1,rvBlackMetal,8.95,1.44,-9.86,scene,false);
   // no floor collider: it hangs at head height over the bench, whose own collider already guards that strip of floor
-  // detailing cart + bucket in the aisle by the Civic's nose
-  [[-0.33,-0.23],[0.33,-0.23],[-0.33,0.23],[0.33,0.23]].forEach(function(p){
-    box(0.04,0.85,0.04,rvDarkSteel,2.65+p[0],0.425,2.0+p[1],scene,false); });
-  box(0.72,0.04,0.5,rvDarkSteel,2.65,0.3,2.0); box(0.72,0.04,0.5,rvDarkSteel,2.65,0.82,2.0);
-  [[0xd78a1e,2.45],[0x2456a6,2.65],[0xe8e6df,2.85]].forEach(function(b){
-    rvCyl(0.035,0.035,0.16,new THREE.MeshStandardMaterial({color:b[0],roughness:0.4}),b[1],0.92,2.0,10);
-    box(0.07,0.04,0.03,rvBlackMetal,b[1],1.02,2.0,scene,false);
-  });
-  rvCyl(0.17,0.14,0.3,new THREE.MeshStandardMaterial({color:0x2456a6,roughness:0.5}),3.3,0.15,2.35,18);
-  addCollider(2.65,2.0,0.42,0.32); addCollider(3.3,2.35,0.2,0.2);
-  // floor jack + a pair of stands in the gap between the S15
-  // and Civic bays — a car mid-job. Pro-review fix: the first
-  // spot (-7.7, 0.75) sat INSIDE the decor engine hoist's
-  // measured footprint (x -8.95..-6.45, z -0.17..1.97), jack
-  // and stands interpenetrating its frame. The bay gap at
-  // x -2.5 is open floor, clear of both drive lanes (car
-  // circles reach x -4.05 from the S15, -0.95 from the Civic)
-  box(0.6,0.13,0.26,darkMetal,-2.5,0.1,0.9);
-  var jackArm=box(0.4,0.05,0.08,darkMetal,-2.55,0.22,0.9,scene,false); jackArm.rotation.z=0.35;
-  var jackHandle=rvCyl(0.016,0.016,0.8,rvSteel,-2.88,0.36,0.9,8); jackHandle.rotation.z=1.1;
-  [[-1.85,0.3],[-3.15,0.35]].forEach(function(p){
-    box(0.26,0.04,0.26,redCab,p[0],0.02,p[1],scene,false);
-    box(0.12,0.3,0.12,redCab,p[0],0.19,p[1],scene,false);
-    box(0.2,0.04,0.08,rvDarkSteel,p[0],0.36,p[1],scene,false);
-  });
-  addCollider(-2.5,0.6,0.8,0.55);
   // parts corner by the bay doors: stacked boxes + spare tires
   var cb1=box(0.85,0.5,0.85,rvCardboard,12.0,0.25,7.7); cb1.rotation.y=0.12;
   var cb2=box(0.75,0.45,0.75,rvCardboard,12.0,0.72,7.7); cb2.rotation.y=0.42;
@@ -4004,7 +3965,7 @@ buildPolish(); buildApartment();
 
 /* ================= INTERACTABLES ================= */
 var interactables=[];
-var foundCount=0, TOTAL=14;
+var foundCount=0, TOTAL=10;
 var foundEl=document.getElementById('foundNum');
 var chipEl=document.getElementById('foundChip');
 var toastEl=document.getElementById('toast'), toastTimer=null;
@@ -4092,7 +4053,7 @@ var bongInter=addDecor('apt-bong',function(it){ return 'Take a hit from the bong
   new THREE.Vector3(-3.62,1.15,-30.35), null,
   function(it){ BongSystem.startHit(it); });
 /* the bed: lay Alina down / help her up. Not an objective find
-   (noCount, like the doors) — the objective stays FIND ALL 14.
+   (noCount, like the doors) — the objective stays FIND ALL 10.
    FollowerSystem owns the state: layDown() moves her onto the
    bed in the bedroom and poses her there — reclined on her
    back, head at the pillows, one knee bent up, one arm thrown
@@ -7230,16 +7191,12 @@ var TrafficSystem=(function(){
   /* v45: traffic is a mix now — the real Prius still runs its
      loops, joined by taxis, sedans and an SUV on procedural
      bodies (buildTrafficCar), each with its own drive spec */
-  /* Slice 3: the borough is a ten-car town now — the real Prius
-     still runs, joined by blank unbranded bodies in every
-     silhouette (hatch, wagon, van, coupe, pickup) so no two
-     cars on a street look alike. */
+  /* Collin: fewer cars on the road — five moving cars, one per
+     loop, still a mix of silhouettes so no two look alike. The
+     parked stealable cars below stay where they are. */
   var KINDS=[
     {kind:'prius'},{kind:'taxi'},{kind:'hatch',color:0x8a2f2f},
-    {kind:'suv',color:0x2e3438},{kind:'sedan',color:0x707880},
-    {kind:'prius'},{kind:'wagon',color:0x3d5a4a},
-    {kind:'van',color:0x9aa0a8},{kind:'coupe',color:0x2f3a5c},
-    {kind:'pickup',color:0x5c4a33}
+    {kind:'suv',color:0x2e3438},{kind:'wagon',color:0x3d5a4a}
   ];
   var SPECS={
     prius:{id:'prius',name:'Toyota Prius',short:'Prius',W:1.76,L:4.64,idleHz:50,crankHz:27},
@@ -7287,7 +7244,7 @@ var TrafficSystem=(function(){
     priuses.push(p);
     return p;
   }
-  for(var pi=0;pi<10;pi++) makePrius(pi);
+  for(var pi=0;pi<KINDS.length;pi++) makePrius(pi);
   /* v45: parked, stealable cars — they start in the 'parked'
      state with the driver long gone (driverOut set, so nobody
      ever climbs out of one), sitting on asphalt pads behind the
@@ -7670,8 +7627,6 @@ var DriftPhysics=(function(){
     civic:{driftEase:0.82,stability:1.06,recovery:1.22,handbrake:1.18,grip:1.05},   // FWD: handbrake rotates it, power won't
     s15:{driftEase:1.26,stability:1.0,recovery:0.92,handbrake:1.05,grip:0.96},     // RWD drift car
     lambo:{driftEase:0.68,stability:1.20,recovery:1.38,handbrake:0.9,grip:1.20},   // AWD grip monster
-    r34:{driftEase:0.95,stability:1.14,recovery:1.18,handbrake:1.0,grip:1.14},     // AWD GT-R: planted, slides when asked
-    rx7:{driftEase:1.18,stability:0.96,recovery:1.02,handbrake:1.08,grip:1.0},     // light rotary RWD: eager to rotate
     prius:{driftEase:0.85,stability:0.92,recovery:1.0,handbrake:1.0,grip:0.95}
   };
   var DEFAULT_CHAR={driftEase:0.95,stability:0.98,recovery:1.0,handbrake:1.0,grip:0.98};
@@ -8769,7 +8724,7 @@ window.__GTA__=GTASystem; // headless verification hook, same spirit as __DRIVE_
 /* ================= SLICE 3: THE PURPOSE LOOP (LoopSystem) =================
    "Run the garage by night", on top of the world that is already
    there. Earn cash + rep, spend it in the shop, unlock cars in
-   order Civic -> S15 -> RX-7 -> R34 -> Gallardo. The loop invites, never gates:
+   order Civic -> S15 -> Gallardo. The loop invites, never gates:
    walking around, stealing cars, the diner, the club and the
    sandbox all work exactly as before with no job running.
    Cash lives in GTASystem (earn/spend/money); rep, mods, unlocks
@@ -8789,7 +8744,7 @@ window.__GTA__=GTASystem; // headless verification hook, same spirit as __DRIVE_
 var LoopSystem=(function(){
   var SAVE_KEY='garage-loop-v1';
   var rep=0, jobsDone=0, racesWon=0;
-  var unlocked={s15:false,rx7:false,r34:false,gallardo:false};
+  var unlocked={s15:false,gallardo:false};
   var mods={}; // carId -> {paint,wheels,stance,grip,top}
   var ownedBlanks=[]; // {kind,color,x,z,heading,veh}
   var photoLast={}; // spotId -> Date.now() of last snap
@@ -8824,11 +8779,10 @@ var LoopSystem=(function(){
     {id:'north',name:'North end',x:12,z:82}
   ];
   var GARAGE_JOBS=[
-    {id:'boost',name:'Boost leak test',desc:'Pressure-test the R34',pay:40,x:-10},
-    {id:'wheels',name:'Wheel swap',desc:'Swap a set of wheels on the lift',pay:30,x:-5},
+    {id:'brakes',name:'Brake job',desc:'Pads + rotors on the lift',pay:35,x:-10},
+    {id:'wheels',name:'Wheel swap',desc:'Swap a set of wheels on the S15',pay:30,x:-5},
     {id:'oil',name:'Oil change',desc:'Oil + filter on the Civic',pay:25,x:0},
-    {id:'detail',name:'Detail the bay',desc:'Wash, wax, make it shine',pay:20,x:5},
-    {id:'rotary',name:'Rotary compression check',desc:'Compression-test the RX-7',pay:35,x:10}
+    {id:'detail',name:'Detail the bay',desc:'Wash, wax, make it shine',pay:20,x:5}
   ];
   /* ---- modification catalog (pass 1a) ----
      One data table drives the whole shop: every visual slot is
@@ -8925,9 +8879,7 @@ var LoopSystem=(function(){
   var PRICE={paint:80,wheels:90};
   var UNLOCKS={
     s15:{price:600,rep:10,name:'S15'},
-    rx7:{price:900,rep:15,name:'RX-7'},
-    r34:{price:1500,rep:25,name:'R34'},
-    gallardo:{price:2500,rep:40,name:'Gallardo'}
+    gallardo:{price:1800,rep:25,name:'Gallardo'}
   };
   var shopCarId='civic', shopCat='style';
 
@@ -9022,7 +8974,7 @@ var LoopSystem=(function(){
     if(!d) return;
     if(typeof d.money==='number') GTASystem.setMoney(d.money);
     if(typeof d.rep==='number') rep=d.rep;
-    if(d.unlocked){ unlocked.s15=!!d.unlocked.s15; unlocked.rx7=!!d.unlocked.rx7; unlocked.r34=!!d.unlocked.r34; unlocked.gallardo=!!d.unlocked.gallardo; }
+    if(d.unlocked){ unlocked.s15=!!d.unlocked.s15; unlocked.gallardo=!!d.unlocked.gallardo; }
     if(d.mods) mods=d.mods;
     if(typeof d.jobsDone==='number') jobsDone=d.jobsDone;
     if(typeof d.racesWon==='number') racesWon=d.racesWon;
@@ -9648,7 +9600,7 @@ var LoopSystem=(function(){
   }
   function renderJobs(){
     var h='';
-    h+='<div class="lpRow"><div class="lpInfo"><div class="lpName">Garage jobs</div><div class="lpDesc">Walk up to a bay and press E — boost leak test $40, rotary check $35, wheel swap $30, oil change $25, detail $20. About 5 seconds each.</div></div></div>';
+    h+='<div class="lpRow"><div class="lpInfo"><div class="lpName">Garage jobs</div><div class="lpDesc">Walk up to a bay and press E — brake job $35, wheel swap $30, oil change $25, detail $20. About 5 seconds each.</div></div></div>';
     DESTS.forEach(function(d){
       h+=rowHTML('Delivery — '+d.name,'Drive a part across town in 100s. Heat pays more: $45 + $15 per wanted star.','from $45',
         '<button type="button" data-act="delivery" data-id="'+d.id+'">START</button>');
@@ -9670,8 +9622,6 @@ var LoopSystem=(function(){
     var list=[
       {id:'civic',label:'Civic',locked:false},
       {id:'s15',label:'S15',locked:!unlocked.s15},
-      {id:'rx7',label:'RX-7',locked:!unlocked.rx7},
-      {id:'r34',label:'R34',locked:!unlocked.r34},
       {id:'lambo',label:'Gallardo',locked:!unlocked.gallardo}
     ];
     ownedBlanks.forEach(function(b){
@@ -10000,7 +9950,7 @@ var LoopSystem=(function(){
     catalog:{paints:PAINTS,finishes:FINISHES,underglow:UNDERGLOW,rims:RIMS,wheelStyles:WHEEL_STYLES,
       rideHeights:RIDE_HEIGHTS,cambers:CAMBERS,aero:AERO_PARTS,tuning:TUNING},
     state:function(){ return {rep:rep,money:GTASystem.money(),active:active?{type:active.type}:null,
-      unlocked:{s15:unlocked.s15,rx7:unlocked.rx7,r34:unlocked.r34,gallardo:unlocked.gallardo},mods:mods,
+      unlocked:{s15:unlocked.s15,gallardo:unlocked.gallardo},mods:mods,
       shopCarId:shopCarId,shopCat:shopCat,
       ownedBlanks:ownedBlanks.length,jobsDone:jobsDone,racesWon:racesWon}; }
   };
@@ -10349,12 +10299,10 @@ try{ ConsoleUI=(function(){
   if(isTouch&&pressEl) pressEl.textContent='TAP TO START';
   if(isTouch&&pressHint) pressHint.textContent='TAP ANYWHERE TO CONTINUE';
   var LINEUP='<h3>TONIGHT AT THE SHOP</h3>'
-    +'<p class="tagline">Five bays, fourteen interactions hiding in plain sight — <b>flip the lights, start the engines</b>, then take the back door into <b>the apartment</b> and make yourself at home. Or roll up a bay door, <b>drive out into town</b>, and help yourself to a passing Prius.</p>'
-    +'<div class="carRow"><span class="bayNo">BAY 1</span><span class="carName">Nissan Skyline GT-R R34</span><span class="carTag">Godzilla</span></div>'
+    +'<p class="tagline">Three cars in the bays, ten interactions hiding in plain sight — <b>flip the lights, start the engines</b>, then take the back door into <b>the apartment</b> and make yourself at home. Or roll up a bay door, <b>drive out into town</b>, and help yourself to a passing Prius.</p>'
     +'<div class="carRow"><span class="bayNo">BAY 2</span><span class="carName">Nissan Silvia S15</span><span class="carTag">drift build</span></div>'
     +'<div class="carRow"><span class="bayNo">BAY 3</span><span class="carName">1998 Honda Civic</span><span class="carTag">your car</span></div>'
     +'<div class="carRow"><span class="bayNo">BAY 4</span><span class="carName">Lamborghini Gallardo</span><span class="carTag">V10</span></div>'
-    +'<div class="carRow"><span class="bayNo">BAY 5</span><span class="carName">Mazda RX-7 FD</span><span class="carTag">rotary · pop-ups</span></div>'
     +'<div class="carRow"><span class="bayNo">DOOR</span><span class="carName">The Apartment</span><span class="carTag">back wall · 4 more finds</span></div>'
     +'<div class="carRow"><span class="bayNo">TOWN</span><span class="carName">The Borough Outside</span><span class="carTag">steal anything · dodge cops</span></div>';
   var CONTROLS='<h3>CONTROLS</h3>'
@@ -10365,10 +10313,10 @@ try{ ConsoleUI=(function(){
     +'<div class="ctlRow"><b>E / INTERACT</b><span>Use · get in &amp; out of cars</span></div>'
     +'<div class="ctlRow"><b>SHIFT / RUN</b><span>Run (handbrake while driving)</span></div>'
     +'<div class="ctlRow"><b>ARROWS / &#9664; &#9654;</b><span>Turn (touch)</span></div>'
-    +'<p class="tagline" style="margin-top:12px">Find all <b>14 interactions</b>. The garage is a safe zone — the heat can\'t follow you in.</p>';
+    +'<p class="tagline" style="margin-top:12px">Find all <b>10 interactions</b>. The garage is a safe zone — the heat can\'t follow you in.</p>';
   var CREDITS='<h3>CREDITS</h3>'
     +'<p class="tagline">A DYING TO LIVE production. Built in a browser, best with the sound on.</p>'
-    +'<p class="credits">Cars: blender aboba · Socksthecat · Artem P · R34 + RX-7 built in-engine — Shop gear: jjchalupnik · jimbogies · Sargone · dinoxwave · ZiemniaQ · farsmok · blackalder · sousinho · PILIGRIMGames · kryik1023 — all CC BY 4.0 · HDRI: Poly Haven CC0 · Apartment wall art: Van Gogh · Vermeer · Hokusai · Cézanne — public domain via Wikimedia Commons · Traffic car: "Toyota Prius 2012" by Doz3 (Sketchfab) — CC BY 4.0 · The driver: "Soldier" character by Mixamo, via the three.js examples · PBR surface textures (oak floor, concrete, diamond plate): Poly Haven — CC0</p>';
+    +'<p class="credits">Cars: blender aboba · Socksthecat · Artem P — Shop gear: jjchalupnik · jimbogies · Sargone · dinoxwave · ZiemniaQ · farsmok · blackalder · sousinho · PILIGRIMGames · kryik1023 — all CC BY 4.0 · HDRI: Poly Haven CC0 · Apartment wall art: Van Gogh · Vermeer · Hokusai · Cézanne — public domain via Wikimedia Commons · Traffic car: "Toyota Prius 2012" by Doz3 (Sketchfab) — CC BY 4.0 · The driver: "Soldier" character by Mixamo, via the three.js examples · PBR surface textures (oak floor, concrete, diamond plate): Poly Haven — CC0</p>';
   function optHTML(){
     return '<h3>OPTIONS</h3>'
       +'<div class="optRow'+(optSel===0?' sel':'')+'" data-opt="0"><span>SOUND</span><span class="optVal">'+(MUTED?'OFF':'ON')+'</span></div>'
