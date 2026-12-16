@@ -7,8 +7,8 @@
 <link rel="icon" href="data:," />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&display=swap" rel="stylesheet" />
-<title>Garage Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet" />
+<title>Auto Dream</title>
 <style>
   :root{
     --ink:#f2f0ea; --dim:#a7a49b; --amber:#ffb03a; --red:#ff4b33;
@@ -49,13 +49,13 @@
   /* car info plate — sits below the REP / JOBS / SHOP stack
      (top:118px) and clear of the transient error banner, so it
      can never cover the HUD or have its heading covered */
-  #carPlate{position:absolute;left:12px;top:calc(196px + env(safe-area-inset-top));width:min(320px,72vw);
+  #carPlate{display:none;position:absolute;left:12px;top:calc(196px + env(safe-area-inset-top));width:min(320px,72vw);
     max-height:calc(100dvh - 216px - env(safe-area-inset-top));overflow-y:auto;pointer-events:auto;touch-action:pan-y;
     background:var(--plate);border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:6px;
-    padding:10px 38px 11px 14px;opacity:0;transform:translateY(-4px);transition:opacity .25s,transform .25s;
+    padding:10px 38px 11px 14px;opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .25s,transform .25s,visibility .25s;
     backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
-  #carPlate.show{opacity:1;transform:none;}
-  body.panelOpen #carPlate,body.panelOpen #prompt{visibility:hidden;}
+  #carPlate.show{display:block;opacity:1;visibility:visible;transform:none;}
+  body.panelOpen #carPlate,body.panelOpen #hint{visibility:hidden;}
   #plateClose{position:absolute;top:4px;right:4px;width:34px;height:34px;background:none;border:0;
     color:var(--dim);font-size:22px;line-height:1;padding:4px;}
   #plateClose:active{color:var(--ink);}
@@ -69,20 +69,20 @@
   #carPlate .states span.on{color:var(--ink);}
   #carPlate .states span.on::before{background:var(--amber);}
 
-  /* interact prompt — above the touch turn/interact buttons
+  /* interact hint — above the touch turn/interact buttons
      (their tops reach 146px) so it never slides under them */
-  #prompt{position:absolute;left:50%;bottom:calc(166px + env(safe-area-inset-bottom));transform:translate(-50%,8px);
+  #hint{position:absolute;left:50%;bottom:calc(166px + env(safe-area-inset-bottom));transform:translate(-50%,8px);
     background:var(--plate);border:1px solid var(--line);border-radius:6px;padding:9px 16px;display:flex;align-items:center;gap:10px;
     opacity:0;transition:opacity .18s,transform .18s;max-width:min(520px,calc(100vw - 24px));pointer-events:none;
     backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
-  #prompt.show{opacity:1;transform:translate(-50%,0);}
-  #prompt .key{background:var(--amber);color:#141414;font-weight:700;font-family:"Barlow Condensed","Arial Narrow",sans-serif;
+  #hint.show{opacity:1;transform:translate(-50%,0);}
+  #hint .key{background:var(--amber);color:#141414;font-weight:700;font-family:"Barlow Condensed","Arial Narrow",sans-serif;
     font-size:16px;padding:2px 9px;letter-spacing:.05em;flex:0 0 auto;}
-  body.touch #prompt .key{display:none;} /* no E key on touch — the button names the action */
-  #prompt .txt{font-size:15.5px;font-weight:500;line-height:1.3;text-align:center;overflow-wrap:break-word;}
-  @media (max-height:520px){ #prompt{left:calc(50% + 90px);max-width:min(520px,58vw);} }
+  body.touch #hint .key{display:none;} /* no E key on touch — the button names the action */
+  #hint .txt{font-size:15.5px;font-weight:500;line-height:1.3;text-align:center;overflow-wrap:break-word;}
+  @media (max-height:520px){ #hint{left:calc(50% + 90px);max-width:min(520px,58vw);} }
 
-  /* toast — above the prompt, below nothing it can cover: clear
+  /* toast — above the hint, below nothing it can cover: clear
      of JOBS/SHOP, the job timer, the plate and the touch buttons.
      z-index 20 inside #hud puts it over the JOBS/SHOP panel (8). */
   #toast{position:absolute;left:50%;bottom:calc(224px + env(safe-area-inset-bottom));transform:translate(-50%,6px);background:var(--plate);border-radius:6px;
@@ -238,7 +238,7 @@
   body.touch.playing.driving .driveBtn{display:block;}
   body.touch.driving #stick,body.touch.driving #btnRun,
   body.touch.driving #btnTurnL,body.touch.driving #btnTurnR{display:none;}
-  body.touch.driving #prompt{display:none;} /* the get-out button names itself */
+  body.touch.driving #hint{display:none;} /* the get-out button names itself */
   body.touch.driving #btnInteract{width:72px;height:72px;right:18px;
     bottom:calc(150px + env(safe-area-inset-bottom));font-size:13px;}
   #btnSteerL{left:18px;bottom:calc(24px + env(safe-area-inset-bottom));width:76px;height:76px;border-radius:50%;font-size:28px;}
@@ -300,10 +300,10 @@
   #vignette{position:fixed;inset:0;z-index:4;pointer-events:none;
     background:radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(0,0,0,.38) 100%),
                linear-gradient(rgba(0,0,0,.14),transparent 18%,transparent 84%,rgba(0,0,0,.22));}
-  /* A PS3/360-era boot: black splash with the cross and a
-     loading bar, then a full-art title screen (PRESS START),
-     then the console menu. Opaque and full-screen — it IS
-     the game's front door, not a card over the page. */
+  /* GTA-style front door: black boot splash with the logo and
+     a loading bar, a title screen (PRESS START), then a
+     pause-menu screen — dark translucent panels, top tabs,
+     white selected row with black text. */
   #consoleUI{position:fixed;inset:0;z-index:30;background:transparent;color:var(--ink);
     font-family:"Barlow Condensed","Arial Narrow",sans-serif;overflow:hidden;}
   /* The menu is cinematic, not a poster: the live 3D garage renders
@@ -316,90 +316,90 @@
   #consoleUI .hidden{display:none!important;}
   /* stage 1: boot splash */
   #bootScr{position:absolute;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;}
-  #bootCross{width:92px;height:92px;object-fit:contain;opacity:0;animation:bootIn 1.1s ease .15s forwards;}
-  #bootName{font-size:15px;font-weight:600;letter-spacing:.52em;text-indent:.52em;color:#8f8c84;opacity:0;animation:bootIn 1.1s ease .35s forwards;}
-  #bootBarWrap{width:min(300px,62vw);height:3px;background:#26262a;margin-top:16px;}
-  #bootBar{height:100%;width:0%;background:var(--amber);transition:width .25s ease;}
+  .bootLogo{font-size:clamp(44px,11vw,84px);font-weight:800;font-style:italic;letter-spacing:.01em;line-height:.95;color:#fff;
+    text-shadow:-2px 0 0 #000,2px 0 0 #000,0 -2px 0 #000,0 2px 0 #000,0 6px 22px rgba(0,0,0,.9);
+    opacity:0;animation:bootIn 1.1s ease .15s forwards;}
+  .bootLogo span{color:#8ac249;}
+  #bootName{font-size:13px;font-weight:600;letter-spacing:.52em;text-indent:.52em;color:#8f8c84;opacity:0;animation:bootIn 1.1s ease .35s forwards;}
+  #bootBarWrap{width:min(300px,62vw);height:4px;background:#26262a;margin-top:16px;}
+  #bootBar{height:100%;width:0%;background:#8ac249;transition:width .25s ease;}
   #bootMsg{font-size:12.5px;letter-spacing:.34em;text-indent:.34em;color:#5d5b54;}
   @keyframes bootIn{to{opacity:1;}}
-  /* stage 2: title screen — live garage behind a dusk gradient,
-     no static hero photo. The cross emblem is the real artwork
-     (assets/emblem-cross.webp), never a redrawn logo. */
+  /* stage 2: title screen — live garage behind a dark gradient,
+     big italic logo with a hard black outline, GTA-style. */
   #titleScr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;
     background:linear-gradient(rgba(5,5,8,.42),rgba(5,5,8,.30) 40%,rgba(5,5,8,.86));animation:titleIn .6s ease both;}
   @keyframes titleIn{from{opacity:0;}to{opacity:1;}}
-  .ttlCross{width:74px;height:74px;object-fit:contain;margin-bottom:18px;filter:drop-shadow(0 4px 18px rgba(0,0,0,.8));animation:crossGlow 5s ease-in-out infinite;}
-  @keyframes crossGlow{0%,100%{filter:drop-shadow(0 4px 18px rgba(0,0,0,.8));}50%{filter:drop-shadow(0 4px 22px rgba(255,176,58,.45));}}
-  .ttlRule{width:min(300px,58vw);height:2px;margin-top:18px;background:linear-gradient(90deg,transparent,var(--amber),transparent);position:relative;overflow:hidden;}
+  .ttlRule{width:min(300px,58vw);height:3px;margin-top:18px;background:linear-gradient(90deg,transparent,#8ac249,transparent);position:relative;overflow:hidden;}
   .ttlRule::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);transform:translateX(-100%);animation:ruleSweep 4.5s ease-in-out infinite;}
   @keyframes ruleSweep{0%,55%{transform:translateX(-100%);}90%,100%{transform:translateX(100%);}}
-  .ttlLogo{margin:0;font-size:clamp(46px,10.5vw,98px);font-weight:700;letter-spacing:.02em;line-height:.92;color:#f4f1e8;max-width:980px;
-    text-shadow:0 1px 0 #9a968c,0 2px 0 #6d6a61,0 4px 6px rgba(0,0,0,.55),0 10px 34px rgba(0,0,0,.8);}
-  .ttlLogo span{color:var(--amber);text-shadow:0 1px 0 #a86e14,0 2px 0 #7a4d0c,0 4px 6px rgba(0,0,0,.55),0 10px 34px rgba(0,0,0,.8);}
+  .ttlLogo{margin:0;font-size:clamp(58px,13vw,124px);font-weight:800;font-style:italic;letter-spacing:.01em;line-height:.92;color:#fff;max-width:980px;
+    text-shadow:-3px 0 0 #000,3px 0 0 #000,0 -3px 0 #000,0 3px 0 #000,-2px -2px 0 #000,2px 2px 0 #000,0 12px 38px rgba(0,0,0,.85);}
+  .ttlLogo span{color:#8ac249;}
   .ttlSub{margin-top:16px;font-size:clamp(15px,3.4vw,25px);font-weight:600;letter-spacing:.58em;text-indent:.58em;color:#d8d4c8;text-shadow:0 2px 10px rgba(0,0,0,.9);}
   #pressStart{margin-top:9vh;font-size:clamp(19px,4.4vw,27px);font-weight:600;letter-spacing:.34em;text-indent:.34em;color:#fff;
     text-shadow:0 2px 12px rgba(0,0,0,.95);animation:pressPulse 1.7s ease-in-out infinite;}
   @keyframes pressPulse{0%,100%{opacity:1;}50%{opacity:.22;}}
   #pressHint{margin-top:14px;font-size:12.5px;font-weight:600;letter-spacing:.28em;text-indent:.28em;color:rgba(240,238,230,.74);text-shadow:0 2px 10px rgba(0,0,0,.9);}
-  @media (prefers-reduced-motion: reduce){ #pressStart{animation:none;} #bootCross,#bootName{animation-duration:.01s;} #menuScr,#menuPanel,#menuPanel.panelSwap{animation:none!important;} #loadBar.filling{animation-duration:.01s!important;} #titleScr,.ttlCross,.ttlRule::after{animation:none!important;} }
+  @media (prefers-reduced-motion: reduce){ #pressStart{animation:none;} .bootLogo,#bootName{animation-duration:.01s;} #menuScr,#menuPanel,#menuPanel.panelSwap{animation:none!important;} #loadBar.filling{animation-duration:.01s!important;} #titleScr,.ttlRule::after{animation:none!important;} }
   /* loading beat between title and menu — now a REAL loading
      screen: phase, current file, honest counts. No fake fill. */
   #loadScr{position:absolute;inset:0;background:#050506;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:6;transition:opacity .22s ease;}
   #loadScr.fading{opacity:0;pointer-events:none;}
   #loadScr .loadLabel{font-size:14px;font-weight:600;letter-spacing:.42em;text-indent:.42em;color:#d8d4c8;}
-  #loadScr .loadPhase{font-size:12px;font-weight:600;letter-spacing:.3em;text-indent:.3em;color:var(--amber);}
+  #loadScr .loadPhase{font-size:12px;font-weight:600;letter-spacing:.3em;text-indent:.3em;color:#8ac249;}
   #loadScr .loadItem{font-size:12.5px;letter-spacing:.12em;color:#8f8c84;max-width:78vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   #loadScr .loadCounts{font-size:12px;letter-spacing:.18em;color:#6d6a61;}
   #loadScr .loadPct{font-size:clamp(30px,7vw,44px);font-weight:700;letter-spacing:.04em;color:#f4f1e8;}
   #loadBarWrap{width:min(280px,62vw);height:3px;background:#26262a;overflow:hidden;}
-  #loadBar{height:100%;width:0%;background:var(--amber);transition:width .2s ease;}
+  #loadBar{height:100%;width:0%;background:#8ac249;transition:width .2s ease;}
   .ttlFoot{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;padding:0 20px;
     font-size:12px;letter-spacing:.22em;color:rgba(230,226,216,.66);}
-  /* stage 3: the menu — live garage behind a legibility gradient,
-     same treatment as the title: no static hero photo. */
-  #menuScr{position:absolute;inset:0;display:flex;flex-direction:column;padding:calc(20px + env(safe-area-inset-top)) 22px calc(14px + env(safe-area-inset-bottom));
-    background:linear-gradient(rgba(5,5,8,.62),rgba(5,5,8,.82) 55%,rgba(5,5,8,.9));animation:menuIn .38s ease both;}
+  /* stage 3: the menu — GTA pause-menu style: the live garage
+     blurred behind dark translucent panels, tabs across the
+     top, the selected tab solid white with black text. */
+  #menuScr{position:absolute;inset:0;display:flex;flex-direction:column;padding:calc(18px + env(safe-area-inset-top)) 22px calc(14px + env(safe-area-inset-bottom));
+    background:rgba(0,0,0,.68);backdrop-filter:blur(7px) saturate(.85);-webkit-backdrop-filter:blur(7px) saturate(.85);animation:menuIn .38s ease both;}
   @keyframes menuIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
   @keyframes panelIn{from{opacity:0;transform:translateX(12px);}to{opacity:1;transform:none;}}
   @keyframes panelSwap{from{opacity:.2;}to{opacity:1;}}
-  .menuHead{font-size:clamp(30px,6vw,44px);font-weight:700;letter-spacing:.03em;line-height:1;color:#f4f1e8;text-shadow:0 3px 14px rgba(0,0,0,.8);}
-  .menuHead span{color:var(--amber);}
-  .menuCols{flex:1;display:flex;gap:34px;margin-top:4.5vh;min-height:0;}
-  #menuList{list-style:none;margin:0;padding:0;min-width:218px;}
-  #menuList li{position:relative;font-size:clamp(21px,4.6vw,29px);font-weight:600;letter-spacing:.1em;line-height:1.25;
-    padding:7px 10px 7px 20px;color:#b9b5aa;cursor:pointer;white-space:nowrap;background:transparent;
-    transition:color .18s ease,background .22s ease,transform .18s ease;}
-  #menuList li::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:5px;background:var(--amber);
-    opacity:0;transform:scaleY(.35);transform-origin:center;transition:opacity .18s ease,transform .22s ease;}
-  #menuList li .mNote{display:block;font-size:11.5px;letter-spacing:.24em;color:#6d6a61;padding-top:1px;}
-  #menuList li.sel{color:#fff;background:linear-gradient(90deg,rgba(255,176,58,.32) 0%,rgba(255,176,58,.14) 58%,rgba(255,176,58,0) 88%);}
-  #menuList li.sel::before{opacity:1;transform:scaleY(1);}
-  #menuList li.disabled{color:#5d5b54;cursor:default;}
-  #menuList li.disabled.sel{color:#8f8c84;}
-  #menuPanel{flex:1;max-width:520px;overflow-y:auto;font-family:inherit;font-size:15.5px;line-height:1.55;color:#cfccc2;
-    border-left:1px solid rgba(255,255,255,.14);padding:4px 0 10px 26px;animation:panelIn .45s ease .05s both;}
+  .menuHead{font-size:clamp(34px,7vw,52px);font-weight:800;font-style:italic;letter-spacing:.01em;line-height:1;color:#fff;
+    text-shadow:-2px 0 0 #000,2px 0 0 #000,0 -2px 0 #000,0 2px 0 #000,0 6px 20px rgba(0,0,0,.85);}
+  .menuHead span{color:#8ac249;}
+  .menuCols{flex:1;display:flex;flex-direction:column;gap:0;margin-top:2.6vh;min-height:0;}
+  #menuList{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:3px;}
+  #menuList li{font-size:clamp(17px,3.6vw,23px);font-weight:700;letter-spacing:.06em;line-height:1.15;text-transform:uppercase;
+    padding:9px 16px 8px;color:#e8e8e8;cursor:pointer;white-space:nowrap;background:rgba(0,0,0,.55);
+    transition:color .12s ease,background .12s ease;}
+  #menuList li .mNote{display:block;font-size:10.5px;font-weight:600;letter-spacing:.18em;color:#9a9a9a;padding-top:1px;}
+  #menuList li.sel{color:#000;background:#fff;}
+  #menuList li.sel .mNote{color:#444;}
+  #menuList li.disabled{color:#6f6f6f;cursor:default;}
+  #menuList li.disabled.sel{color:#555;background:#d8d8d8;}
+  #menuPanel{flex:1;max-width:760px;overflow-y:auto;font-family:inherit;font-size:15.5px;line-height:1.55;color:#e2e2e2;
+    background:rgba(0,0,0,.55);padding:18px 20px 14px;margin-top:3px;animation:panelIn .45s ease .05s both;}
   #menuPanel.panelSwap{animation:panelSwap .22s ease;}
-  #menuPanel h3{margin:0 0 10px;font-size:14px;letter-spacing:.3em;color:var(--amber);font-weight:700;}
+  #menuPanel h3{margin:0 0 10px;font-size:15px;letter-spacing:.24em;color:#fff;font-weight:700;}
   #menuPanel .tagline{margin:0 0 6px;}
-  #menuPanel .tagline b{color:var(--amber);font-weight:600;}
+  #menuPanel .tagline b{color:#9ccc65;font-weight:600;}
   #menuPanel .carRow{display:flex;align-items:baseline;gap:12px;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.10);}
-  #menuPanel .bayNo{font-size:12px;font-weight:700;letter-spacing:.18em;color:var(--amber);white-space:nowrap;}
+  #menuPanel .bayNo{font-size:12px;font-weight:700;letter-spacing:.18em;color:#9ccc65;white-space:nowrap;}
   #menuPanel .carName{font-size:18.5px;font-weight:600;letter-spacing:.03em;line-height:1.1;}
   #menuPanel .carTag{margin-left:auto;font-size:12px;color:var(--dim);white-space:nowrap;}
   #menuPanel .optRow{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:9px 8px;cursor:pointer;color:#b9b5aa;}
   #menuPanel .optRow .optVal{color:#fff;font-weight:600;letter-spacing:.08em;white-space:nowrap;}
-  #menuPanel .optRow.sel{background:rgba(255,176,58,.13);color:#fff;box-shadow:inset 3px 0 0 var(--amber);}
+  #menuPanel .optRow.sel{background:#fff;color:#000;}
+  #menuPanel .optRow.sel .optVal{color:#000;}
   #menuPanel .ctlRow{display:flex;gap:14px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.07);}
   #menuPanel .ctlRow b{min-width:118px;color:#fff;font-weight:600;letter-spacing:.06em;}
   #menuPanel .credits{font-size:11px;line-height:1.6;color:#8f8c84;font-family:inherit;}
   .menuFoot{display:flex;flex-wrap:wrap;gap:10px 26px;font-size:13.5px;letter-spacing:.26em;color:#b9b5aa;padding-top:12px;}
-  .menuFoot .fb{color:var(--amber);font-weight:700;}
-  #menuStatus{margin-left:auto;color:var(--amber);font-weight:700;letter-spacing:.18em;white-space:nowrap;}
+  .menuFoot .fb{display:inline-block;background:#fff;color:#000;font-weight:800;padding:1px 7px;margin-right:2px;}
+  #menuStatus{margin-left:auto;color:#9ccc65;font-weight:700;letter-spacing:.18em;white-space:nowrap;}
   @media (max-width:640px){
-    .menuCols{flex-direction:column;gap:16px;margin-top:3vh;}
-    #menuList{min-width:0;}
-    #menuList li{padding-top:5px;padding-bottom:5px;}
-    #menuPanel{border-left:0;border-top:1px solid rgba(255,255,255,.14);padding:14px 0 6px;max-width:none;}
+    .menuCols{margin-top:2vh;}
+    #menuList li{padding:8px 11px 7px;}
+    #menuPanel{padding:14px 14px 10px;max-width:none;}
     .ttlFoot #ttlVer{display:none;}
   }
 
@@ -439,7 +439,7 @@
   </div>
   <div id="foundChip"><span class="objLabel">OBJECTIVE · FIND ALL 10</span><span class="objCount">FOUND <b id="foundNum">0/10</b></span></div>
   <button id="muteBtn" aria-label="Mute sound">SOUND ON</button>
-  <div id="prompt"><span class="key">E</span><span class="txt" id="promptTxt">Interact</span></div>
+  <div id="hint"><span class="key">E</span><span class="txt" id="hintTxt">Interact</span></div>
   <div id="toast"></div>
   <div id="driftHud"><div class="dTop"><span class="dLabel">DRIFT</span><span id="driftAngle">0&deg;</span><span id="driftMult">x1</span></div><div id="driftPts">0</div><div id="driftBarWrap"><div id="driftBar"></div></div></div>
   <div id="courseHud"></div>
@@ -480,19 +480,18 @@
 
 <div id="consoleUI">
   <div id="bootScr">
-    <img id="bootCross" src="assets/emblem-cross.webp" alt="">
-    <div id="bootName">DYING TO LIVE</div>
+    <div class="bootLogo">AUTO <span>DREAM</span></div>
+    <div id="bootName">GARAGE &middot; TOWN &middot; DRIFT PARK</div>
     <div id="bootBarWrap"><div id="bootBar"></div></div>
     <div id="bootMsg">LOADING</div>
   </div>
   <div id="titleScr" class="hidden">
-    <img class="ttlCross" src="assets/emblem-cross.webp" alt="Dying to Live cross emblem">
-    <h1 class="ttlLogo">DYING <span>TO LIVE</span></h1>
+    <h1 class="ttlLogo">AUTO <span>DREAM</span></h1>
     <div class="ttlSub">THE GARAGE</div>
     <div class="ttlRule"></div>
     <div id="pressStart">PRESS START</div>
     <div id="pressHint">PRESS ENTER &middot; TAP TO START</div>
-    <div class="ttlFoot"><span>&copy; 2026 DYING TO LIVE</span><span id="ttlVer">A GARAGE &middot; AN APARTMENT &middot; A WHOLE BOROUGH</span></div>
+    <div class="ttlFoot"><span>&copy; 2026 AUTO DREAM</span><span id="ttlVer">A GARAGE &middot; AN APARTMENT &middot; A WHOLE BOROUGH</span></div>
   </div>
   <div id="loadScr" class="hidden">
     <div class="loadLabel">LOADING</div>
@@ -503,7 +502,7 @@
     <div class="loadCounts" id="loadCounts"></div>
   </div>
   <div id="menuScr" class="hidden">
-    <div class="menuHead">THE <span>GARAGE</span></div>
+    <div class="menuHead">AUTO <span>DREAM</span></div>
     <div class="menuCols">
       <ul id="menuList">
         <li data-act="continue" class="disabled">CONTINUE<span class="mNote">NO SAVE DATA</span></li>
@@ -1426,7 +1425,7 @@ var sidewallTex=makeTex(512,512,function(g,w,h){
   g.strokeStyle='rgba(255,255,255,0.10)'; g.lineWidth=3;
   [238,206,150].forEach(function(r){ g.beginPath(); g.arc(cx,cy,r,0,7); g.stroke(); });
   g.fillStyle='rgba(230,230,230,0.55)'; g.font='700 25px Barlow Condensed, sans-serif'; g.textAlign='center';
-  var ring='DYING TO LIVE · RADIAL GT · 225/45 R17 · ';
+  var ring='AUTO DREAM · RADIAL GT · 225/45 R17 · ';
   for(var i=0;i<ring.length;i++){
     var a=i/ring.length*Math.PI*2;
     g.save(); g.translate(cx+Math.cos(a)*222,cy+Math.sin(a)*222); g.rotate(a+Math.PI/2);
@@ -1572,7 +1571,7 @@ var neonTex=makeTex(1024,192,function(g,w,h){
   g.fillStyle='#0d0e11'; g.fillRect(0,0,w,h);
   g.textAlign='center'; g.shadowColor='#ff5a2a'; g.shadowBlur=34;
   g.fillStyle='#ffb03a'; g.font='700 104px Barlow Condensed, sans-serif';
-  g.fillText('DYING TO LIVE',w/2,104);
+  g.fillText('AUTO DREAM',w/2,104);
   g.shadowBlur=18; g.fillStyle='#ff6a3a'; g.font='600 40px Barlow Condensed, sans-serif';
   g.fillText('— G A R A G E —',w/2,168);
 });
@@ -1881,91 +1880,82 @@ function photoPoster(path,w,h){
 }
 var ppHero=photoPoster('assets/garage-hero.webp',4.4,2.94);
 ppHero.position.set(GAR.W/2-0.06,2.55,4.6); ppHero.rotation.y=-Math.PI/2;
-/* ---- real art files as textures: framed photo portraits of the
-   the cars in their own bays, the Dying to Live chrome
-   cross as a wall emblem and a floor medallion in the aisle.
-   (v26: the Tokyo night mural that hung down the left wall is
-   deleted with the rest of the Japanese decor.) ---- */
+/* ---- real art files as textures: framed photo portraits of
+   the cars in their own bays. (v26: the Tokyo night mural
+   that hung down the left wall is deleted with the rest of
+   the Japanese decor.) ---- */
 var ppS15=photoPoster('assets/poster-s15.webp',2.9,1.63);
 ppS15.position.set(-4.6,2.8,-GAR.D/2+0.06);
 var ppCivic=photoPoster('assets/poster-civic.webp',2.2,1.54);
 ppCivic.position.set(0,1.98,-GAR.D/2+0.06);
 var ppGal=photoPoster('assets/poster-gallardo.webp',2.6,1.95);
 ppGal.position.set(4.6,2.85,-GAR.D/2+0.06);
-/* ---- the DTL cross as a NEON SIGN on the right wall: the chrome
-   emblem's own luminance becomes the tube mask — bright chrome turns
-   into glowing pink-white neon tube, the black backing stays dark.
-   Built on a canvas once the emblem image lands: several halo passes
-   with a big soft shadow, then a hot core pass, on an additive plane
-   over a dark panel, with its own pink light spilling into the room
-   and a bloom pass on top. Flickers gently in the render loop. ---- */
-var neonCrossMat=null, neonCrossGlowMat=null, neonCrossLight=null;
+/* ---- a NEON SIGN on the right wall: a pink tube ring around
+   AUTO / DREAM, drawn on a canvas with halo passes and a hot
+   core, on an additive plane over a dark panel, with its own
+   pink light spilling into the room. Flickers gently in the
+   render loop. ---- */
+var neonSignMat=null, neonSignGlowMat=null, neonSignLight=null;
 (function(){
   var grp=new THREE.Group();
   var back=new THREE.Mesh(new THREE.BoxGeometry(2.35,2.35,0.06),
     new THREE.MeshStandardMaterial({color:0x070708,roughness:0.55,metalness:0.35}));
   grp.add(back);
-  var img=new Image();
-  img.onload=function(){
-    try{
-      var S=512;
-      // mask: alpha = emblem luminance (chrome bright, background black)
-      var mc=document.createElement('canvas'); mc.width=mc.height=S;
-      var mg=mc.getContext('2d'); mg.drawImage(img,0,0,S,S);
-      var md=mg.getImageData(0,0,S,S), px=md.data;
-      for(var i=0;i<px.length;i+=4){
-        var lum=(px[i]*0.35+px[i+1]*0.45+px[i+2]*0.2)/255;
-        px[i]=255; px[i+1]=255; px[i+2]=255; px[i+3]=Math.pow(lum,1.35)*255;
-      }
-      mg.putImageData(md,0,0);
-      // tube-colour pass: neon pink-red, hottest chrome going white
-      var tc=document.createElement('canvas'); tc.width=tc.height=S;
-      var tg=tc.getContext('2d');
-      tg.fillStyle='#ff2e63'; tg.fillRect(0,0,S,S);
-      tg.globalCompositeOperation='destination-in'; tg.drawImage(mc,0,0);
-      tg.globalCompositeOperation='source-over';
-      var hc=document.createElement('canvas'); hc.width=hc.height=S;
-      var hg=hc.getContext('2d'); hg.drawImage(img,0,0,S,S);
-      var hd=hg.getImageData(0,0,S,S), hp=hd.data;
-      for(var j=0;j<hp.length;j+=4){
-        var lum2=(hp[j]*0.35+hp[j+1]*0.45+hp[j+2]*0.2)/255;
-        hp[j]=255; hp[j+1]=214; hp[j+2]=232; hp[j+3]=Math.max(0,(lum2-0.62)/0.38)*255;
-      }
-      hg.putImageData(hd,0,0);
-      tg.drawImage(hc,0,0);
-      // final sign texture: halo draws + core draw
-      var fc=document.createElement('canvas'); fc.width=fc.height=S;
-      var fg=fc.getContext('2d');
-      fg.shadowColor='#ff2e63'; fg.shadowBlur=30;
-      for(var k=0;k<5;k++) fg.drawImage(tc,0,0);
-      fg.shadowBlur=10; fg.drawImage(tc,0,0); fg.drawImage(tc,0,0);
-      var tex=new THREE.CanvasTexture(fc); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=4;
-      neonCrossMat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
-      neonCrossMat.color.setRGB(1.5,1.5,1.5); // push the tubes past the bloom threshold
-      var sign=new THREE.Mesh(new THREE.PlaneGeometry(2.2,2.2),neonCrossMat);
-      sign.position.z=0.045; grp.add(sign);
-      // wide soft halo washing the wall behind the sign
-      var gc=document.createElement('canvas'); gc.width=gc.height=256;
-      var gg=gc.getContext('2d');
-      var grad=gg.createRadialGradient(128,128,10,128,128,128);
-      grad.addColorStop(0,'rgba(255,46,99,0.55)'); grad.addColorStop(0.55,'rgba(255,46,99,0.16)'); grad.addColorStop(1,'rgba(255,46,99,0)');
-      gg.fillStyle=grad; gg.fillRect(0,0,256,256);
-      var gtex=new THREE.CanvasTexture(gc);
-      neonCrossGlowMat=new THREE.MeshBasicMaterial({map:gtex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0.85});
-      var glow=new THREE.Mesh(new THREE.PlaneGeometry(4.6,4.6),neonCrossGlowMat);
-      glow.position.z=0.02; glow.visible=false; grp.add(glow); // halo off with the rest of the ambient glow
-      neonCrossLight=new THREE.PointLight(0xff2e63,20,10,1.8);
-      neonCrossLight.position.set(0,0,1.1); grp.add(neonCrossLight);
-    }catch(e){ /* the framed emblem is gone either way; the wall just stays dark */ }
-  };
-  img.src='assets/emblem-cross.webp';
+  var S=512, fc=document.createElement('canvas'); fc.width=fc.height=S;
+  var fg=fc.getContext('2d');
+  function tubePass(color,blur,width){
+    fg.strokeStyle=color; fg.fillStyle=color; fg.lineWidth=width;
+    fg.shadowColor='#ff2e63'; fg.shadowBlur=blur; fg.textAlign='center';
+    fg.beginPath(); fg.arc(S/2,S/2,196,0,Math.PI*2); fg.stroke();
+    fg.font='800 104px "Barlow Condensed","Arial Narrow",sans-serif';
+    fg.fillText('AUTO',S/2,S/2-14);
+    fg.fillText('DREAM',S/2,S/2+92);
+  }
+  tubePass('#ff2e63',34,7); tubePass('#ff2e63',22,6); tubePass('#ffd7e6',8,3);
+  var tex=new THREE.CanvasTexture(fc); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=4;
+  neonSignMat=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
+  neonSignMat.color.setRGB(1.5,1.5,1.5); // push the tubes past the bloom threshold
+  var sign=new THREE.Mesh(new THREE.PlaneGeometry(2.2,2.2),neonSignMat);
+  sign.position.z=0.045; grp.add(sign);
+  if(document.fonts&&document.fonts.load){
+    document.fonts.load('800 104px "Barlow Condensed"').then(function(){
+      fg.clearRect(0,0,S,S);
+      tubePass('#ff2e63',34,7); tubePass('#ff2e63',22,6); tubePass('#ffd7e6',8,3);
+      tex.needsUpdate=true;
+    }).catch(function(){});
+  }
+  // wide soft halo washing the wall behind the sign
+  var gc=document.createElement('canvas'); gc.width=gc.height=256;
+  var gg=gc.getContext('2d');
+  var grad=gg.createRadialGradient(128,128,10,128,128,128);
+  grad.addColorStop(0,'rgba(255,46,99,0.55)'); grad.addColorStop(0.55,'rgba(255,46,99,0.16)'); grad.addColorStop(1,'rgba(255,46,99,0)');
+  gg.fillStyle=grad; gg.fillRect(0,0,256,256);
+  var gtex=new THREE.CanvasTexture(gc);
+  neonSignGlowMat=new THREE.MeshBasicMaterial({map:gtex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0.85});
+  var glow=new THREE.Mesh(new THREE.PlaneGeometry(4.6,4.6),neonSignGlowMat);
+  glow.position.z=0.02; glow.visible=false; grp.add(glow); // halo off with the rest of the ambient glow
+  neonSignLight=new THREE.PointLight(0xff2e63,20,10,1.8);
+  neonSignLight.position.set(0,0,1.1); grp.add(neonSignLight);
   grp.position.set(GAR.W/2-0.08,2.7,-5.6); grp.rotation.y=-Math.PI/2;
   scene.add(grp);
 })();
-var floorMedal=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),
-  new THREE.MeshStandardMaterial({map:photoTex('assets/emblem-cross.webp'),roughness:0.5,metalness:0.35,
-    envMapIntensity:0.9,polygonOffset:true,polygonOffsetFactor:-2}));
-floorMedal.rotation.x=-Math.PI/2; floorMedal.position.set(0,0.015,5.6); floorMedal.receiveShadow=true; scene.add(floorMedal);
+/* painted floor roundel in the aisle: dark disc, amber ring,
+   AUTO DREAM across the middle */
+var roundelTex=makeTex(512,512,function(g,w,h){
+  g.clearRect(0,0,w,h);
+  g.fillStyle='rgba(13,14,17,0.94)'; g.beginPath(); g.arc(256,256,238,0,Math.PI*2); g.fill();
+  g.strokeStyle='#ffb03a'; g.lineWidth=10; g.beginPath(); g.arc(256,256,224,0,Math.PI*2); g.stroke();
+  g.strokeStyle='rgba(255,255,255,0.35)'; g.lineWidth=3; g.beginPath(); g.arc(256,256,198,0,Math.PI*2); g.stroke();
+  g.fillStyle='#f2f0ea'; g.textAlign='center';
+  g.font='800 92px "Barlow Condensed","Arial Narrow",sans-serif';
+  g.fillText('AUTO',256,238); g.fillText('DREAM',256,332);
+  g.fillStyle='#ffb03a'; g.font='700 34px "Barlow Condensed","Arial Narrow",sans-serif';
+  g.fillText('G A R A G E',256,392);
+});
+var floorRoundel=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),
+  new THREE.MeshStandardMaterial({map:roundelTex,transparent:true,roughness:0.5,metalness:0.2,
+    envMapIntensity:0.7,polygonOffset:true,polygonOffsetFactor:-2}));
+floorRoundel.rotation.x=-Math.PI/2; floorRoundel.position.set(0,0.015,5.6); floorRoundel.receiveShadow=true; scene.add(floorRoundel);
 
 /* ---- props: REAL GLB shop gear (Sketchfab, CC BY) replaces the old
    block-built props — a proper workbench with pegboard and tools, a
@@ -2160,7 +2150,7 @@ function buildCar(spec){
   var fin=box(0.02,0.07,0.16,paint,0,roof+0.05,cR+0.92,g,false); fin.rotation.x=-0.18;
   // grille, plate, exhaust, skirts
   box(W-0.95,0.08,0.03,blackTrim,0,0.44,L/2+0.01,g,false);
-  var plateText={s15:'S15-DRFT',civic:'TX-98CVC',lambo:'V10-LP560'}[spec.id]||'DTL-001';
+  var plateText={s15:'S15-DRFT',civic:'TX-98CVC',lambo:'V10-LP560'}[spec.id]||'AUTO-001';
   var plateMat=new THREE.MeshStandardMaterial({map:plateTexFn(plateText),roughness:0.45,envMapIntensity:0.7});
   box(0.46,0.14,0.02,plateMat,spec.plateX||0.3,0.42,-L/2-0.005,g,false);
   box(0.46,0.14,0.02,plateMat,0,0.4,L/2+0.005,g,false);
@@ -3064,7 +3054,7 @@ function buildPolish(){
 /* ================= ATMOSPHERE (v17 refresh) =================
    Cheap cinematic depth that costs almost nothing on a phone:
    additive glow pools on the polished concrete under the neon
-   sign, the DTL cross and each bay's ceiling tubes —
+   sign, the neon wall sign and each bay's ceiling tubes —
    they read as faint reflections in the floor — and a dense
    field of solid white stars over the town, each twinkling on
    its own phase (one Points draw, no post pass). The old dust
@@ -3103,7 +3093,7 @@ function buildAtmosphere(){
   }
   moonSprite(0xf5ecd7,9); moonSprite(0xffffff,3.2);
   floorGlow(0,-8.3,7.5,3.2,0xff7a3a,0.10);       // main neon sign spill
-  floorGlow(11.5,-5.6,3.6,3.6,0xff2e63,0.08);    // DTL cross spill
+  floorGlow(11.5,-5.6,3.6,3.6,0xff2e63,0.08);    // neon wall sign spill
   [-10,-5,0,5,10].forEach(function(x){ floorGlow(x,-2,4.8,3.6,0xffd9a0,0.045); }); // bay light pools
   /* ---- the stars: ~1,700 solid white dots spread over the
      whole dome (down to just above the rooftops), each with
@@ -3291,7 +3281,7 @@ var aptTvTex=makeTex(1024,576,function(g,w,h){
   g.moveTo(0,h); g.lineTo(w*0.24,h*0.52); g.lineTo(w*0.44,h); g.closePath(); g.fill();
   g.beginPath(); g.moveTo(w*0.3,h); g.lineTo(w*0.58,h*0.42); g.lineTo(w*0.86,h); g.closePath(); g.fill();
   g.fillStyle='#f2f0ea'; g.font='700 74px Barlow Condensed, sans-serif'; g.textAlign='center';
-  g.fillText('DYING TO LIVE',w/2,h*0.82);
+  g.fillText('AUTO DREAM',w/2,h*0.82);
   g.fillStyle='#ffb03a'; g.font='600 34px Barlow Condensed, sans-serif';
   g.fillText('- A P A R T M E N T   T V -',w/2,h*0.82+52);
 });
@@ -3928,7 +3918,7 @@ buildPolish(); buildApartment();
     g.beginPath(); g.moveTo(128,128); g.lineTo(128+Math.cos(-2.36)*58,128+Math.sin(-2.36)*58); g.stroke();
     g.lineWidth=7; g.beginPath(); g.moveTo(128,128); g.lineTo(128+Math.cos(0.42)*88,128+Math.sin(0.42)*88); g.stroke();
     g.fillStyle='#ffb03a'; g.beginPath(); g.arc(128,128,11,0,7); g.fill();
-    g.fillStyle='#17181c'; g.font='700 25px Barlow Condensed, sans-serif'; g.fillText('DTL GARAGE',128,182);
+    g.fillStyle='#17181c'; g.font='700 25px Barlow Condensed, sans-serif'; g.font='700 23px Barlow Condensed, sans-serif'; g.fillText('AUTO DREAM',128,182);
   });
   var clockBack=rvCyl(0.4,0.4,0.04,rvBlackMetal,8.6,3.85,-9.92,28); clockBack.rotation.x=Math.PI/2;
   var clockFace=new THREE.Mesh(new THREE.CircleGeometry(0.385,28),
@@ -4087,7 +4077,7 @@ function addInter(car,kind,labelFn,point,apply){
   var it={car:car,kind:kind,labelFn:labelFn,point:point,apply:apply,on:false,anim:0,target:0,found:false};
   interactables.push(it); return it;
 }
-/* decor interactables (the apartment): same prompt / E-key / found
+/* decor interactables (the apartment): same hint / E-key / found
    machinery as the cars, but the effect lives in onToggle/apply
    instead of a car part. noCount pieces (the two doors) start
    with found=true so travelling never inflates the objective. */
@@ -4156,7 +4146,7 @@ addDecor('apt-lamp',function(it){ return 'Turn the lamp '+(it.on?'off':'on'); },
 var bongInter=addDecor('apt-bong',function(it){ return 'Take a hit from the bong'; },
   new THREE.Vector3(-3.62,1.15,-30.35), null,
   function(it){ BongSystem.startHit(it); });
-/* the bed is plain furniture now — no girl, no bed prompt
+/* the bed is plain furniture now — no girl, no bed hint
    (see the removal note at FollowerSystem's old home). */
 function teleport(x,z,yaw,msg){
   clunk(.4,300);
@@ -4287,7 +4277,7 @@ var BongSystem={
       pose(M.x+dir.x*0.45,M.y+0.17,M.z+dir.z*0.45, M.x,M.y+0.13,M.z),         // tip back, exhale
       start                                                                          // settle back
     ];
-    promptEl.classList.remove('show');
+    hintEl.classList.remove('show');
   },
   _buildSmoke:function(){
     this._smokeReady=true;
@@ -4348,7 +4338,7 @@ var BongSystem={
     if(APT.bongMilk) APT.bongMilk.material.opacity=0;
     if(APT.bongBubbles) APT.bongBubbles.forEach(function(b){ b.material.opacity=0; });
     if(this.it){ this.it.on=false; this.it.target=0; }
-    if(currentInter===this.it) promptEl.classList.add('show');
+    if(currentInter===this.it) hintEl.classList.add('show');
     toast('Every hit stacks the high higher.',2400);
   },
   update:function(dt,t){
@@ -4404,7 +4394,7 @@ var BongSystem={
       this._exhaleSnd();
       this._spawnSmoke();
     }
-    promptEl.classList.remove('show');
+    hintEl.classList.remove('show');
   }
 };
 window.__BONG_SYS__={bong:BongSystem,high:HighSystem};
@@ -4586,15 +4576,14 @@ var TownSystem=(function(){
     tbox(26.6,0.09,0.07,neonMat(PALETTE.amber,2.2),0,4.95,10.42);
     var extGlow=glowSprite(PALETTE.amber,7,0.16); extGlow.position.set(0,4.7,10.25); g.add(extGlow);
     /* ---- the shop sign on the fascia over the bay doors:
-       DTL GARAGE big, dyingtolive smaller under it, both in
-       Old English blackletter (UnifrakturMaguntia, loaded in
-       the head; the canvas redraws itself once the font lands
-       so the first paint never sticks in a fallback serif).
-       The dark panel sits proud of the amber strip, which
-       runs on either side of it. ---- */
-    var dtlCanvas=document.createElement('canvas'); dtlCanvas.width=1024; dtlCanvas.height=144;
-    function drawDtlSign(){
-      var g2=dtlCanvas.getContext('2d'), w=1024, h=144;
+       AUTO DREAM big, GARAGE smaller under it, bold condensed
+       (Barlow Condensed, loaded in the head; the canvas redraws
+       itself once the font lands so the first paint never
+       sticks in a fallback). The dark panel sits proud of the
+       amber strip, which runs on either side of it. ---- */
+    var shopCanvas=document.createElement('canvas'); shopCanvas.width=1024; shopCanvas.height=144;
+    function drawShopSign(){
+      var g2=shopCanvas.getContext('2d'), w=1024, h=144;
       g2.fillStyle='#0b0c0e'; g2.fillRect(0,0,w,h);
       g2.strokeStyle='rgba(255,176,58,0.5)'; g2.lineWidth=2; g2.strokeRect(7,7,w-14,h-14);
       g2.textAlign='center'; g2.textBaseline='alphabetic';
@@ -4608,24 +4597,24 @@ var TownSystem=(function(){
       });
       g2.shadowColor='rgba(255,176,58,0.55)'; g2.shadowBlur=12;
       g2.fillStyle='#f3e7cf';
-      g2.font='80px "UnifrakturMaguntia","Old English Text MT",serif';
-      g2.fillText('DTL GARAGE',w/2,74);
+      g2.font='800 84px "Barlow Condensed","Arial Narrow",sans-serif';
+      g2.fillText('AUTO DREAM',w/2,76);
       g2.shadowBlur=7; g2.fillStyle='#ffb03a';
-      g2.font='46px "UnifrakturMaguntia","Old English Text MT",serif';
-      g2.fillText('dyingtolive',w/2,124);
+      g2.font='700 40px "Barlow Condensed","Arial Narrow",sans-serif';
+      g2.fillText('G A R A G E',w/2,124);
     }
-    drawDtlSign();
-    var dtlTex=new THREE.CanvasTexture(dtlCanvas);
-    dtlTex.colorSpace=THREE.SRGBColorSpace; dtlTex.anisotropy=8;
+    drawShopSign();
+    var shopTex=new THREE.CanvasTexture(shopCanvas);
+    shopTex.colorSpace=THREE.SRGBColorSpace; shopTex.anisotropy=8;
     if(document.fonts&&document.fonts.load){
-      document.fonts.load('80px "UnifrakturMaguntia"').then(function(){
-        drawDtlSign(); dtlTex.needsUpdate=true;
+      document.fonts.load('800 84px "Barlow Condensed"').then(function(){
+        drawShopSign(); shopTex.needsUpdate=true;
       }).catch(function(){});
     }
     tbox(9.4,1.34,0.1,new THREE.MeshStandardMaterial({color:0x101114,roughness:0.7}),0,4.56,10.43);
-    var dtlSign=new THREE.Mesh(new THREE.PlaneGeometry(9.2,1.29),
-      new THREE.MeshBasicMaterial({map:dtlTex}));
-    dtlSign.position.set(0,4.56,10.49); g.add(dtlSign);
+    var shopSign=new THREE.Mesh(new THREE.PlaneGeometry(9.2,1.29),
+      new THREE.MeshBasicMaterial({map:shopTex}));
+    shopSign.position.set(0,4.56,10.49); g.add(shopSign);
     /* ---- houses: one box + one prism roof each, three shared
        canvas fronts (siding + a grid of windows, some lit) ---- */
     function houseTexFn(base,trim){
@@ -4806,15 +4795,18 @@ var TownSystem=(function(){
        had five cones standing in the asphalt of the horizontal
        streets and three more on their edge line; a later pass
        still had trunks inside two houses and a tower, and one
-       growing through a parked SUV's spot. The cones sit
+       growing through a parked SUV's spot; a later pass moved
+       the ones standing on sidewalks and road corners onto
+       grass and dropped the one with no grass to stand on.
+       The cones sit
        with their bases ON the ground (they shipped floating
        0.4 m up, bare cones with no trunk), and each has a small
        collider so nobody walks or drives through the foliage. ---- */
     var pineMat=new THREE.MeshStandardMaterial({color:0x152419,roughness:1});
     var trunkMat=new THREE.MeshStandardMaterial({color:0x2c2119,roughness:1});
-    /* instanced: 16 pines were 48 meshes; now 3 draw calls */
+    /* instanced: the pines were 3 meshes each; now 3 draw calls */
     (function(){
-      var spots=[[-24,28],[-6,44],[24,28],[8,44],[-23,57.45],[24,74],[-6,92],[63,44],[-56.6,74],[36,58],[-36,92],[58,92],[-60,28],[24,92],[-64,58],[62,39]];
+      var spots=[[-23.5,29.5],[-8,44],[24,29.5],[8,44],[24,74],[-8,92],[63,44],[-56.6,74],[37.5,59.5],[-37.5,92],[58,92],[-60,29.5],[24,92],[-64,59.5],[62,39]];
       var M=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),SC=new THREE.Vector3();
       function inst(geo,mat,place){
         var im=new THREE.InstancedMesh(geo,mat,spots.length);
@@ -5236,7 +5228,7 @@ CitySystem.update(0);
    Collin, 2026-12-16: after the strip club came out, "add more
    foliage and details to the city and side walks, then optimize
    the whole game." So: the old club lot is a little park (lawn,
-   paths, fountain, benches, flower ring, DTL PARK sign), street
+   paths, fountain, benches, flower ring, AUTO DREAM PARK sign), street
    trees in soil pits line every sidewalk, hedges and flower beds
    dress the house fronts, and planters, benches, manholes, leaf
    litter and grass tufts fill the verges. Performance is the
@@ -5260,9 +5252,9 @@ var FoliageSystem=(function(){
   function tree(x,z,s){
     s=s||1;
     trunks.push([x,0,z,s,0]);
-    canopy.push([x,2.55*s,z,1.25*s,rnd()*6.28,GREENS[(rnd()*GREENS.length)|0]]);
-    canopy.push([x+(rnd()-0.5)*0.9*s,3.35*s,z+(rnd()-0.5)*0.9*s,0.9*s,rnd()*6.28,GREENS[(rnd()*GREENS.length)|0]]);
-    canopy.push([x+(rnd()-0.5)*1.3*s,2.0*s,z+(rnd()-0.5)*1.3*s,0.75*s,rnd()*6.28,GREENS[(rnd()*GREENS.length)|0]]);
+    canopy.push([x,2.75*s,z,1.12*s,rnd()*6.28,GREENS[(rnd()*GREENS.length)|0]]);
+    canopy.push([x+(rnd()-0.5)*0.8*s,3.55*s,z+(rnd()-0.5)*0.8*s,0.82*s,rnd()*6.28,GREENS[(rnd()*GREENS.length)|0]]);
+    canopy.push([x+(rnd()-0.5)*0.9*s,2.4*s,z+(rnd()-0.5)*0.9*s,0.6*s,rnd()*6.28,GREENS[(rnd()*GREENS.length)|0]]);
     pits.push([x,0.02,z,1,rnd()*6.28]);
     leaves.push([x+(rnd()-0.5)*1.6,0.025,z+(rnd()-0.5)*1.6,0.8+rnd()*0.7,rnd()*6.28]);
     addCollider(x,z,0.24,0.24);
@@ -5289,7 +5281,52 @@ var FoliageSystem=(function(){
     }
     addCollider(x,z,Math.abs(dx)*0.72+0.3,Math.abs(dz)*0.72+0.3);
   }
-  /* ---- street trees: both sidewalk edges of every street ---- */
+  /* ---- placement guards. The visible sidewalk strip is only
+     ~1.3 m wide (road edge at 4 m, pavement edge at 5.3 m), so
+     street furniture sits on the OUTER edge (offset ~5.0 m),
+     never centred in the walking line — and anything that
+     would land in a road, a building footprint, a driveway or
+     a front-door path is skipped or moved. Rects are
+     [x1,x2,z1,z2]: garage, shops, diner, gas forecourt, park,
+     towers, and every house lot (same order/sizes TownSystem
+     builds, so the rects hug the real walls). ---- */
+  var HOUSE_LOTS=[[-15,42.5,1],[16,42.5,1],[-20,63,-1],[-9.8,63,-1],[-15,72.6,1],[10,63,-1],[20.2,63,-1],[16,72.6,1],
+   [-40,42.5,1],[56,42.5,1],[-52,63,-1],[56,72.6,1],[-40,72.6,1],
+   [-15,92,-1],[16,92,-1],[-52,92,-1],[52,92,-1]];
+  function houseSize(i){ return [8.2+((i*37)%10)/10*1.6, 6.8+((i*53)%10)/10*1.2]; }
+  var BUILD_RECTS=[[-13.5,13.5,-10.5,10.5],[-21.5,-8.5,28,36],[-53,-41,28,36],[10.5,21.5,28,36],
+    [41,53,26.2,34.2],[43.5,50.5,31.5,37.5],[40.5,53.5,57.5,68.5],
+    [-65.5,-54.5,32,42],[36,52,10.55,16.55],[59,69,10.55,16.55],[-52,-36,10.55,16.55],[-69,-59,10.55,16.55],
+    [-67.5,-58.5,64.5,75.5],[-69,-61,87.5,96.5],[60.5,69.5,87.5,96.5],[35.5,42.5,87.5,96.5],
+    [59.5,68.5,58,68],[35.5,42.5,67.6,76.6],[-12.5,12.5,10,19]];
+  HOUSE_LOTS.forEach(function(lot,i){
+    var sz=houseSize(i);
+    BUILD_RECTS.push([lot[0]-sz[0]/2,lot[0]+sz[0]/2,lot[1]-sz[1]/2,lot[1]+sz[1]/2]);
+  });
+  function clearOfBuildings(x,z,pad){
+    pad=pad||0;
+    for(var i=0;i<BUILD_RECTS.length;i++){ var r=BUILD_RECTS[i];
+      if(x>r[0]-pad&&x<r[1]+pad&&z>r[2]-pad&&z<r[3]+pad) return false; }
+    return true;
+  }
+  function onRoad(x,z,pad){
+    pad=pad||0;
+    if(Math.abs(x+30)<4+pad||Math.abs(x)<4+pad||Math.abs(x-30)<4+pad) return true;
+    if(Math.abs(z-22)<4+pad||Math.abs(z-52)<4+pad||Math.abs(z-82)<4+pad) return true;
+    return false;
+  }
+  /* front-door paths, extended across the sidewalk to the kerb:
+     a street tree may not plug the mouth of someone's path */
+  function clearOfPaths(x,z){
+    for(var i=0;i<HOUSE_LOTS.length;i++){
+      var lot=HOUSE_LOTS[i], sz=houseSize(i), doorX=lot[0]-sz[0]*0.295;
+      var faceZ=lot[1]+lot[2]*sz[1]/2, kerbZ=lot[1]+lot[2]*8;
+      if(Math.abs(x-doorX)<1.1&&z>Math.min(faceZ,kerbZ)&&z<Math.max(faceZ,kerbZ)) return false;
+    }
+    return true;
+  }
+  /* ---- street trees: outer edge of both sidewalks of every
+     street, clear of roads, buildings, doors and lamps ---- */
   var lampNear=[[-56,26.8],[-34.6,17.2],[-8,26.8],[16,17.2],[40,26.8],[64,17],[-44,57.05],[35.8,56.8],[-20,86.8],[16,86.8],[4.95,40],[-35.05,68]];
   function clearOfLamps(x,z){
     for(var i=0;i<lampNear.length;i++){
@@ -5299,45 +5336,54 @@ var FoliageSystem=(function(){
     return true;
   }
   [22,52,82].forEach(function(sz,row){
-    [-4.65,4.65].forEach(function(off,side){
+    [-5.02,5.02].forEach(function(off,side){
       for(var x=-66+((row+side)%2)*6;x<=66;x+=12){
         var z=sz+off;
         if(Math.abs(x+30)<7.5||Math.abs(x)<7.5||Math.abs(x-30)<7.5) continue; // intersections
         if(sz===22&&off<0&&Math.abs(x)<15) continue;      // garage driveway apron
         if(sz===22&&off>0&&(Math.abs(x-16)<3.5||Math.abs(x+15)<4||Math.abs(x+47)<4||Math.abs(x-47)<7.5)) continue; // diner/shop doors + gas forecourt
         if(sz===52&&off<0&&Math.abs(x-47)<4) continue;    // park entrance
+        if(onRoad(x,z,0.4)||!clearOfBuildings(x,z,0.55)||!clearOfPaths(x,z)) continue;
         if(!clearOfLamps(x,z)) continue;
         tree(x,z,0.9+rnd()*0.35);
       }
     });
   });
   [-30,0,30].forEach(function(sx,col){
-    [-4.65,4.65].forEach(function(off,side){
+    [-5.02,5.02].forEach(function(off,side){
       for(var z=28+((col+side)%2)*6;z<=76;z+=12){
         var x=sx+off;
         if(Math.abs(z-52)<7.5) continue;                  // the z=52 crossing
+        if(onRoad(x,z,0.4)||!clearOfBuildings(x,z,0.55)||!clearOfPaths(x,z)) continue;
         if(!clearOfLamps(x,z)) continue;
         tree(x,z,0.9+rnd()*0.35);
       }
     });
   });
-  /* ---- hedges + flower beds along every house front ---- */
-  [[-15,42.5,1],[16,42.5,1],[-20,63,-1],[-9.8,63,-1],[-15,72.6,1],[10,63,-1],[20.2,63,-1],[16,72.6,1],
-   [-40,42.5,1],[56,42.5,1],[-52,63,-1],[56,72.6,1],[-40,72.6,1],
-   [-15,92,-1],[16,92,-1],[-52,92,-1],[52,92,-1]].forEach(function(lot){
-    var hz=lot[1]+lot[2]*4.35, doorX=lot[0]-2.6;
-    for(var x=lot[0]-3.6;x<=lot[0]+3.6;x+=1.15){
-      if(Math.abs(x-doorX)<1.0) continue;                 // keep the front path clear
-      bush(x+(rnd()-0.5)*0.15,hz+(rnd()-0.5)*0.15,0.85+rnd()*0.3);
+  /* ---- hedges + flower beds along every house front: tight
+     against the front wall and kept small — the old row sat
+     4.35 m out from the lot centre, which put the 42.5 and
+     72.6 rows' flower beds out on the sidewalk. ---- */
+  HOUSE_LOTS.forEach(function(lot,i){
+    var sz=houseSize(i), hz=lot[1]+lot[2]*(sz[1]/2+0.42), doorX=lot[0]-sz[0]*0.295;
+    for(var x=lot[0]-sz[0]/2+0.5;x<=lot[0]+sz[0]/2-0.5;x+=1.05){
+      if(Math.abs(x-doorX)<1.05) continue;                // keep the front path clear
+      bush(x+(rnd()-0.5)*0.12,hz+(rnd()-0.5)*0.1,0.62+rnd()*0.18);
     }
   });
-  /* ---- planters + benches dressing the Main St sidewalks ---- */
-  [-58,-44,-22,22,36,58].forEach(function(x){ planter(x,17.35,0); });
-  [-36,-6,6,28,58].forEach(function(x){ planter(x,26.65,0); });
-  [-52,-18,18,52].forEach(function(x){ planter(x,47.35,0); planter(x,56.65,0); });
-  bench(-24.5,17.35,0); bench(24.5,17.35,0); bench(12.5,26.65,0); bench(-11,47.35,0); bench(41,56.65,0);
+  /* ---- planters + benches on the outer edge of the sidewalks.
+     Fixed spots: the planter at (28,26.65) stood in the x=30
+     road itself and (-36,26.65) on the corner pavement; both
+     moved clear of the cross streets, and every planter,
+     bench and rack shifted from the middle of the walking
+     line to the pavement's outer edge. ---- */
+  [-58,-44,-22,22,36,58].forEach(function(x){ planter(x,16.98,0); });
+  [-38,-6,6,38,58].forEach(function(x){ planter(x,27.02,0); });
+  [-52,-21,21,52].forEach(function(x){ planter(x,46.98,0); });
+  [-52,-18,14,52].forEach(function(x){ planter(x,57.02,0); });
+  bench(-24.5,16.98,0); bench(24.5,16.98,0); bench(12.5,27.02,0); bench(-8,46.98,0); bench(41,57.02,0);
   /* bike racks by the diner and the park gate */
-  [[21.5,26.65],[42.5,47.35],[51.5,47.35]].forEach(function(P){
+  [[21.5,27.02],[42.5,46.98],[51.5,46.98]].forEach(function(P){
     for(var i=0;i<3;i++) racks.push([P[0]+i*0.55-0.55,0.34,P[1],1,0]);
     addCollider(P[0],P[1],0.85,0.3);
   });
@@ -5346,8 +5392,10 @@ var FoliageSystem=(function(){
     manholes.push([P[0],0.03,P[1],1,rnd()*6.28]);
   });
   for(var li=0;li<46;li++){
-    var lz=[17.35,26.65,47.35,56.65,77.35,86.65][(rnd()*6)|0];
-    leaves.push([-68+rnd()*136,0.025,lz+(rnd()-0.5)*0.7,0.6+rnd()*0.9,rnd()*6.28]);
+    var lz=[16.98,27.02,46.98,57.02,76.98,87.02][(rnd()*6)|0], lx=-68+rnd()*136;
+    if(onRoad(lx,lz,1.6)) continue;                       // no leaf discs in the intersections
+    if(lz<22&&Math.abs(lx)<13) continue;                  // nor on the driveway apron
+    leaves.push([lx,0.025,lz+(rnd()-0.5)*0.5,0.6+rnd()*0.9,rnd()*6.28]);
   }
   /* ---- grass tufts + stray bushes on the verges, rule-checked
      clear of roads, sidewalks, driveway and building lots ---- */
@@ -5358,14 +5406,9 @@ var FoliageSystem=(function(){
     return true;
   }
   function inLot(x,z){
-    /* explicit rect test against house/shop/tower/park boxes */
-    var rects=[[-14,14,-11,11],[-22,-8,27,37],[9,23,27,37],[-54,-40,27,37],[40,54,26,38],
-      [-66,-54,31,43],[35,53,9,18],[58,70,9,18],[-53,-35,9,18],[-70,-58,9,18],
-      [-68,-58,63,77],[-70,-61,86,98],[60,71,86,98],[35,43,86,98],[58,70,57,69],[35,43,66,78],
-      [40,54,57,69]];
-    for(var i=0;i<rects.length;i++){ var r=rects[i];
-      if(x>r[0]&&x<r[1]&&z>r[2]&&z<r[3]) return true; }
-    return false;
+    /* building footprints incl. every house — stray tufts and
+       bushes used to sprout inside houses and front paths */
+    return !clearOfBuildings(x,z,0.4)||!clearOfPaths(x,z);
   }
   var placed=0,guard=0;
   while(placed<300&&guard++<4000){
@@ -5419,7 +5462,7 @@ var FoliageSystem=(function(){
     bench(cx,cz-3.4,0); bench(cx,cz+3.4,Math.PI);
     tree(cx-5.2,cz-4.2,1.25); tree(cx+5.2,cz-4.2,1.15);
     tree(cx-5.2,cz+4.2,1.15); tree(cx+5.2,cz+4.2,1.3);
-    tree(cx-5.4,cz,1.0); tree(cx+5.4,cz,1.0);
+    tree(cx-5.2,cz-2.9,1.0); tree(cx+5.2,cz+2.9,1.0); // on the lawn, not on the cross path
     /* hedge border, gap at the south entrance */
     for(var hx=cx-6;hx<=cx+6;hx+=1.1){
       if(Math.abs(hx-cx)>1.6) bush(hx,cz-5.2,0.95);
@@ -5438,7 +5481,8 @@ var FoliageSystem=(function(){
       g2.strokeStyle='rgba(255,176,58,0.6)'; g2.lineWidth=3; g2.strokeRect(6,6,w-12,h-12);
       g2.textAlign='center'; g2.textBaseline='middle';
       g2.fillStyle='#ffb03a'; g2.font='700 58px "Barlow Condensed","Arial Narrow",sans-serif';
-      g2.fillText('DTL PARK',w/2,h/2+2);
+      g2.font='700 54px "Barlow Condensed","Arial Narrow",sans-serif';
+      g2.fillText('AUTO DREAM PARK',w/2,h/2+2);
     });
     var board=new THREE.Mesh(new THREE.BoxGeometry(3.9,0.85,0.08),
       new THREE.MeshStandardMaterial({color:0x14181a,roughness:0.8}));
@@ -5485,7 +5529,7 @@ var FoliageSystem=(function(){
        new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.8,flatShading:true,emissive:0x222222}),flowers);
   var tuftGeo=new THREE.ConeGeometry(0.17,0.4,5); tuftGeo.translate(0,0.2,0);
   inst(tuftGeo,leafMat,tufts.map(function(t){ return [t[0],0,t[2],t[3],t[4],t[5]]; }));
-  var pitGeo=new THREE.PlaneGeometry(1.15,1.15); pitGeo.rotateX(-Math.PI/2);
+  var pitGeo=new THREE.PlaneGeometry(0.95,0.95); pitGeo.rotateX(-Math.PI/2);
   inst(pitGeo,soilMat,pits);
   inst(new THREE.BoxGeometry(1.45,0.46,0.55),concMat,planters);
   inst(new THREE.BoxGeometry(1.32,0.06,0.44),soilMat,planterSoil);
@@ -5498,7 +5542,19 @@ var FoliageSystem=(function(){
   var rackGeo=new THREE.TorusGeometry(0.34,0.03,6,14,Math.PI);
   inst(rackGeo,ironMat,racks);
   freezeStatic(g);
-  return { group:g, counts:{trees:trunks.length,bushes:bushes.length,tufts:tufts.length,flowers:flowers.length} };
+  /* placement self-check, readable headlessly via __FOLIAGE__:
+     every street tree, planter and bench re-tested against the
+     road grid and building footprints after placement */
+  var violations=[];
+  trunks.concat(planters,benchSeat).forEach(function(t){
+    if(t[0]>40.5&&t[0]<53.5&&t[2]>57.5&&t[2]<68.5) return; // the park's own trees/benches
+    if(onRoad(t[0],t[2],0.2)) violations.push(['road',t[0],t[2]]);
+    else if(!clearOfBuildings(t[0],t[2],0)) violations.push(['building',t[0],t[2]]);
+  });
+  return { group:g, counts:{trees:trunks.length,bushes:bushes.length,tufts:tufts.length,flowers:flowers.length},
+    audit:{violations:violations,
+      trees:trunks.map(function(t){return [t[0],t[2]];}),
+      planters:planters.map(function(t){return [t[0],t[2]];})} };
 })();
 window.__FOLIAGE__=FoliageSystem; // headless verification hook, same spirit as __DRIVE__
 
@@ -5508,7 +5564,7 @@ window.__FOLIAGE__=FoliageSystem; // headless verification hook, same spirit as 
    houses, traffic loops, ped loops, objective), and the z=52
    street now runs east through a gap in the fence into a
    purpose-built drift district — a wide entry straight under
-   a DTL DRIFT PARK arch, a proper roundabout with a raised
+   an AUTO DREAM DRIFT PARK arch, a proper roundabout with a raised
    island, a linked ribbon of sweeping S-corners and a hairpin
    kerbed red/white on both sides, and a big parking-lot drift
    pad with painted drift circles, a cone slalom and clipping
@@ -5523,7 +5579,7 @@ window.__FOLIAGE__=FoliageSystem; // headless verification hook, same spirit as 
    Performance: one group in the garage zone, ribbon/disc/pad
    ground planes, instanced kerbs/cones/tires, two point
    lights, no shadows cast. Its only per-frame work is the
-   course timer, the next-gate pulse and the island cross. */
+   course timer, the next-gate pulse and the island ring marker. */
 var DriftMapSystem=(function(){
   var g=new THREE.Group(); g.name='drift-park'; scene.add(g);
   var kerbs=[], cones=[], tires=[]; // instanced transforms, filled as we build
@@ -5604,7 +5660,7 @@ var DriftMapSystem=(function(){
   kerbLine(74,58.35,88,58.35); kerbLine(74,45.65,88,45.65);
   addCollider(81,58.35,7.4,0.45); addCollider(81,45.65,7.4,0.45);
   /* ---- the roundabout: painted disc, raised island with a
-     red/white kerb ring and the amber cross on a pole ---- */
+     red/white kerb ring and the amber ring marker on a pole ---- */
   var RB={x:101,z:52,r:13};
   var rbTex=makeTex(512,512,function(g2,w,h){
     g2.fillStyle='#222428'; g2.fillRect(0,0,w,h);
@@ -5638,14 +5694,14 @@ var DriftMapSystem=(function(){
     var aa=ia*Math.PI/4;
     addCollider(RB.x+Math.cos(aa)*4.55,RB.z+Math.sin(aa)*4.55,1.6,1.6);
   }
-  var crossGrp=new THREE.Group(); crossGrp.position.set(RB.x,0,RB.z); g.add(crossGrp);
+  var markerGrp=new THREE.Group(); markerGrp.position.set(RB.x,0,RB.z); g.add(markerGrp);
   var poleMatD=new THREE.MeshStandardMaterial({color:0x24262a,roughness:0.6,metalness:0.6});
   var cpole=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,4.4,8),poleMatD);
-  cpole.position.y=2.2; crossGrp.add(cpole);
-  var crossMatD=neonMat(PALETTE.amber,2.4);
-  var cv=new THREE.Mesh(new THREE.BoxGeometry(0.22,1.9,0.22),crossMatD); cv.position.y=5.1; crossGrp.add(cv);
-  var ch=new THREE.Mesh(new THREE.BoxGeometry(1.25,0.22,0.22),crossMatD); ch.position.y=5.35; crossGrp.add(ch);
-  var cglow=glowSprite(PALETTE.amber,5.5,0.32); cglow.position.y=5.1; crossGrp.add(cglow);
+  cpole.position.y=2.2; markerGrp.add(cpole);
+  var markerMatD=neonMat(PALETTE.amber,2.4);
+  var ring=new THREE.Mesh(new THREE.TorusGeometry(0.85,0.09,10,32),markerMatD); ring.position.y=5.15; markerGrp.add(ring);
+  var orbD=new THREE.Mesh(new THREE.SphereGeometry(0.24,14,10),markerMatD); orbD.position.y=5.15; markerGrp.add(orbD);
+  var cglow=glowSprite(PALETTE.amber,5.5,0.32); cglow.position.y=5.15; markerGrp.add(cglow);
   /* outer kerb ring, with mouths west (entry), north (sweepers)
      and south (pad connector); the east side is closed */
   for(var ka=0;ka<48;ka++){
@@ -5760,8 +5816,8 @@ var DriftMapSystem=(function(){
     g2.fillStyle='#0b0c0e'; g2.fillRect(0,0,w,h);
     g2.strokeStyle='rgba(255,176,58,0.6)'; g2.lineWidth=3; g2.strokeRect(6,6,w-12,h-12);
     g2.textAlign='center';
-    g2.fillStyle='#f3e7cf'; g2.font='64px "UnifrakturMaguntia","Old English Text MT",serif';
-    g2.fillText('DTL DRIFT PARK',w/2,62);
+    g2.fillStyle='#f3e7cf'; g2.font='700 58px "Barlow Condensed","Arial Narrow",sans-serif';
+    g2.fillText('AUTO DREAM DRIFT PARK',w/2,62);
     g2.fillStyle='#ffb03a'; g2.font='700 34px "Barlow Condensed","Arial Narrow",sans-serif';
     g2.fillText('D R I F T   C O U R S E   ·   S T A R T / F I N I S H',w/2,106);
   });
@@ -5901,7 +5957,7 @@ var DriftMapSystem=(function(){
   var pulse=0;
   function update(dt){
     pulse+=dt;
-    crossGrp.rotation.y+=dt*0.35;
+    markerGrp.rotation.y+=dt*0.35;
     if(course.cool>0) course.cool-=dt;
     var driving=(typeof DriveSystem!=='undefined'&&DriveSystem.driving&&DriveSystem.veh);
     if(!driving){
@@ -5958,7 +6014,7 @@ window.__DRIFTMAP__=DriftMapSystem; // headless verification hook, same spirit a
    for the player on foot (which is what makes it stop long
    enough to steal), for the car the player is driving, and for
    the Prius ahead of it. Stealing runs through the ordinary
-   interactable machinery (a noCount decor prompt whose point
+   interactable machinery (a noCount decor hint whose point
    follows the car): the driver gets out, walks to the sidewalk
    as a little pedestrian, and DriveSystem takes the car. v41:
    the driver gets out ONCE per car (the driverOut flag on each
@@ -5966,7 +6022,7 @@ window.__DRIFTMAP__=DriftMapSystem; // headless verification hook, same spirit a
    real character model now (Mixamo's Soldier, nerd.glb — see
    buildNerd below), not a capsule. A
    stolen Prius the player parks stays parked, get-in-able
-   through the same prompt. Self-contained: it talks to the
+   through the same hint. Self-contained: it talks to the
    rest of the game only through player, DriveSystem and the
    shared collider list. */
 function buildPrius(color){
@@ -6614,7 +6670,7 @@ var TrafficSystem=(function(){
   /* v45: parked, stealable cars — they start in the 'parked'
      state with the driver long gone (driverOut set, so nobody
      ever climbs out of one), sitting on asphalt pads behind the
-     shops, by the park block and on the west verge. Same prompt
+     shops, by the park block and on the west verge. Same hint
      machinery as a parked Prius; GTASystem never pays a steal
      bonus for them (the crime hook lives in stealPrius, which
      only runs on moving traffic). */
@@ -6800,11 +6856,11 @@ var TrafficSystem=(function(){
     var i, j, p, gp;
     for(i=0;i<priuses.length;i++){
       p=priuses[i]; gp=p.group.position;
-      // the steal prompt rides on the DRIVER'S DOOR, not the car's
-      // centre: the prompt radius is 2.35 m and the car is 4.6 m
+      // the steal hint rides on the DRIVER'S DOOR, not the car's
+      // centre: the hint radius is 2.35 m and the car is 4.6 m
       // long, so a centre point left the front half of the car —
-      // the half the driver sits in — out of prompt range. A car
-      // being driven hides its prompt.
+      // the half the driver sits in — out of hint range. A car
+      // being driven hides its hint.
       if(p.stealIt){
         if(p.state==='traffic'||p.state==='parked'){
           var dch=Math.cos(p.heading), dsh=Math.sin(p.heading);
@@ -7652,9 +7708,9 @@ var DriveSystem={
     }
   }
 };
-/* getting into a garage car: a third prompt at the driver's
+/* getting into a garage car: a third hint at the driver's
    door of each bay, on the opposite side from the engine
-   prompt so the two never fight over the same spot */
+   hint so the two never fight over the same spot */
 cars.forEach(function(car){
   var s=car.spec;
   addInter(car,'drive',function(it){ return 'Get in and drive — '+s.short; },
@@ -7979,7 +8035,7 @@ var GTASystem=(function(){
       if(cops.indexOf(cI)>=0&&!cI.offDuty&&d<minCopD) minCopD=d;
     }
     /* v46: the safe zone, felt — ducking into the garage with
-       heat on gets a word of confirmation, and while he stays
+       heat on gets a word of word back, and while he stays
        inside the stars cool off three times faster than the
        open-street rule, cop distance irrelevant: they can
        wait outside all night, it still cools. */
@@ -8403,7 +8459,7 @@ var LoopSystem=(function(){
     }
   }
 
-  /* ---- garage jobs (walk-up prompts at the bays) ---- */
+  /* ---- garage jobs (walk-up hints at the bays) ---- */
   GARAGE_JOBS.forEach(function(job){
     var it=addDecor('job',
       function(){ return 'Quick job: '+job.name+' — $'+job.pay; },
@@ -9155,7 +9211,7 @@ var LoopSystem=(function(){
     curTab=tab||'jobs';
     renderPanel();
     panelEl.classList.add('open');
-    document.body.classList.add('panelOpen'); /* hides touch controls + prompt/plate behind it */
+    document.body.classList.add('panelOpen'); /* hides touch controls + hint/plate behind it */
     panelEl.scrollTop=0;
     requestAnimationFrame(updateScrollCue);
   }
@@ -9325,7 +9381,7 @@ var isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
 if(isTouch) document.body.classList.add('touch');
 var reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-var promptEl=document.getElementById('prompt'), promptTxt=document.getElementById('promptTxt');
+var hintEl=document.getElementById('hint'), hintTxt=document.getElementById('hintTxt');
 var btnInteractEl=document.getElementById('btnInteract');
 var btnInteractTxt=document.getElementById('btnInteractTxt');
 var btnInteractSmall=document.getElementById('btnInteractSmall');
@@ -9334,7 +9390,7 @@ var plateBay=document.getElementById('plateBay'), plateName=document.getElementB
     plateSpec=document.getElementById('plateSpec'), plateNote=document.getElementById('plateNote'),
     plateStates=document.getElementById('plateStates');
 var currentInter=null, currentCar=null, plateDismissedFor=null;
-var lastPromptTxt=null, lastBtnTxt=null, lastBtnSmall=null;
+var lastHintTxt=null, lastBtnTxt=null, lastBtnSmall=null;
 
 function carStatesHTML(car){
   var out='';
@@ -9362,10 +9418,10 @@ function dismissPlate(){
 document.getElementById('plateClose').addEventListener('click',function(e){
   e.stopPropagation(); dismissPlate();
 });
-/* A garage car's prompts ride with the car: it.point is its
+/* A garage car's hints ride with the car: it.point is its
    bay-home position, so the live point is that offset rotated
    by the car's heading from wherever the car actually sits.
-   (Steal prompts already track their car in TrafficSystem.) */
+   (Steal hints already track their car in TrafficSystem.) */
 function interPoint(it){
   if(!it.car||!it.car.group) return it.point;
   var gp=it.car.group.position, h=it.car.group.rotation.y;
@@ -9406,25 +9462,25 @@ function interactButtonLabel(it){
     default: return {main:it.labelFn(it),small:'INTERACT'};
   }
 }
-function setPromptUI(txt,btnMain,btnSmall,show){
-  if(txt!==lastPromptTxt){ promptTxt.textContent=txt; lastPromptTxt=txt; }
+function setHintUI(txt,btnMain,btnSmall,show){
+  if(txt!==lastHintTxt){ hintTxt.textContent=txt; lastHintTxt=txt; }
   if(btnMain!==lastBtnTxt){
     btnInteractTxt.textContent=btnMain; lastBtnTxt=btnMain;
     btnInteractEl.style.fontSize=btnMain.length>16?'12.5px':(btnMain.length>11?'13.5px':'15px');
   }
   if(btnSmall!==lastBtnSmall){ btnInteractSmall.textContent=btnSmall; lastBtnSmall=btnSmall; }
-  promptEl.classList.toggle('show',!!show);
+  hintEl.classList.toggle('show',!!show);
   btnInteractEl.classList.toggle('idle',!show);
 }
-function refreshPromptUI(){
+function refreshHintUI(){
   /* Recomputed from the player's live position every step, so
-     the prompt can never go stale: it always names the nearest
+     the hint can never go stale: it always names the nearest
      interactable in range, and clears completely (text too,
      not just the box) when none is. */
   if(typeof DriveSystem!=='undefined'&&DriveSystem.driving&&started){
     currentInter=null;
     var veh=DriveSystem.veh;
-    setPromptUI('Get out of the car','Get out',veh?veh.spec.short.toUpperCase():'CAR',true);
+    setHintUI('Get out of the car','Get out',veh?veh.spec.short.toUpperCase():'CAR',true);
     if(currentCar){ currentCar=null; plateDismissedFor=null; refreshPlate(); }
     return;
   }
@@ -9437,19 +9493,19 @@ function refreshPromptUI(){
   }
   if(currentInter){
     var lbl=interactButtonLabel(currentInter);
-    setPromptUI(currentInter.labelFn(currentInter),lbl.main,lbl.small,true);
+    setHintUI(currentInter.labelFn(currentInter),lbl.main,lbl.small,true);
   } else {
-    setPromptUI('','—','INTERACT',false);
+    setHintUI('','—','INTERACT',false);
   }
 }
 function doInteract(){ if(BongSystem.active) return;
   if(typeof DriveSystem!=='undefined'&&DriveSystem.driving){ DriveSystem.exit(); return; } // v38: E is the way out of any car
-  /* Fire what is nearest NOW, not whatever a stale prompt last
+  /* Fire what is nearest NOW, not whatever a stale hint last
      showed — the button and E always do the shown action. */
   var n=nearest();
   currentInter=n.inter;
   if(currentInter){ audio(); toggleInter(currentInter); }
-  refreshPromptUI();
+  refreshHintUI();
 }
 
 /* ---- input: keyboard ---- */
@@ -9675,7 +9731,7 @@ try{ ConsoleUI=(function(){
     +'<div class="ctlRow"><b>ARROWS / &#9664; &#9654;</b><span>Turn (touch)</span></div>'
     +'<p class="tagline" style="margin-top:12px">Find all <b>10 interactions</b>. The garage is a safe zone — the heat can\'t follow you in.</p>';
   var CREDITS='<h3>CREDITS</h3>'
-    +'<p class="tagline">A DYING TO LIVE production. Built in a browser, best with the sound on.</p>'
+    +'<p class="tagline">An AUTO DREAM production. Built in a browser, best with the sound on.</p>'
     +'<p class="credits">Cars: blender aboba · Socksthecat · Artem P — Shop gear: jjchalupnik · jimbogies · Sargone · dinoxwave · ZiemniaQ · farsmok · blackalder · sousinho · PILIGRIMGames · kryik1023 — all CC BY 4.0 · HDRI: Poly Haven CC0 · Apartment wall art: Van Gogh · Vermeer · Hokusai · Cézanne — public domain via Wikimedia Commons · Traffic car: "Toyota Prius 2012" by Doz3 (Sketchfab) — CC BY 4.0 · Other traffic cars: Kenney Car Kit — CC0 · The driver: "Soldier" character by Mixamo, via the three.js examples · PBR surface textures (oak floor, concrete, diamond plate): Poly Haven — CC0</p>';
   function optHTML(){
     return '<h3>OPTIONS</h3>'
@@ -10001,7 +10057,7 @@ function step(dt,t){
       if(stuckT>2.2){ stuckT=0; unstickPlayer(); }
     } else stuckT=0;
   } else stuckT=0;
-  /* v28: doorways work by walking into them, not only by prompt.
+  /* v28: doorways work by walking into them, not only by hint.
      Stepping up to a door (within the last ~0.35 m the zone clamp
      allows, centred on the doorway) fires the same toggleInter the
      E key fires, so the round trip works hands-free on touch. The
@@ -10034,7 +10090,7 @@ function step(dt,t){
   // re-fire on every frame until the value converged — on
   // Collin's phone, interacting with a decor object "crashed
   // the game". No single toggle effect can take the frame loop
-  // down now: the value still converges, the prompt/count logic
+  // down now: the value still converges, the hint/count logic
   // in toggleInter is untouched, and the rest of the frame —
   // movement, render — always runs.
   var anyAnim=false;
@@ -10059,20 +10115,20 @@ function step(dt,t){
   // stars twinkle in their shader — one uniform per step
   if(starMat) starMat.uniforms.uTime.value=t;
   updateProxAudio(t);
-  // the DTL neon cross breathes on its own phase, with the odd dip
-  if(neonCrossMat){
+  // the neon wall sign breathes on its own phase, with the odd dip
+  if(neonSignMat){
     var nf=0.92+Math.sin(t*23.7)*0.03+Math.sin(t*5.3)*0.05-(Math.sin(t*0.9)>0.996?0.35:0);
-    neonCrossMat.color.setScalar(1.5*nf);
-    if(neonCrossLight) neonCrossLight.intensity=20*nf;
-    if(neonCrossGlowMat) neonCrossGlowMat.opacity=0.85*nf;
+    neonSignMat.color.setScalar(1.5*nf);
+    if(neonSignLight) neonSignLight.intensity=20*nf;
+    if(neonSignGlowMat) neonSignGlowMat.opacity=0.85*nf;
   }
-  // prompts / plate: recomputed from live position every step
-  // (DOM writes only on change, inside refreshPromptUI) — the
-  // prompt always names the nearest interactable, the touch
+  // hints / plate: recomputed from live position every step
+  // (DOM writes only on change, inside refreshHintUI) — the
+  // hint always names the nearest interactable, the touch
   // button names the same action, and both clear completely
-  // when nothing is in range. While driving the only prompt is
+  // when nothing is in range. While driving the only hint is
   // the way out and the bay plate stays down.
-  refreshPromptUI();
+  refreshHintUI();
   BongSystem.update(dt,t); // v25: POV hit camera + smoke (no-op unless a hit is playing)
   HighSystem.update(dt,t); // v25: high timer, screen wash + camera sway (no-op at zero)
   SimulationSystem.guard('traffic',function(){ TrafficSystem.update(dt); }); // v38: NPC Priuses + their drivers, guarded like every actor
