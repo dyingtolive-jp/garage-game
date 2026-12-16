@@ -3062,16 +3062,14 @@ function buildPolish(){
    like the bits floating in the glow. Called once just before
    the render loop starts (below), when every flag it reads
    exists. */
-var starMat=null;
+var starMat=null, skyGroup=null;
 function buildAtmosphere(){
   /* ---- procedural dusk sky: one gradient canvas (deep indigo
      overhead, amber horizon band) on a big sphere, plus a low
      moon sprite and the star field below. No HDR swap — the
-     existing garage HDRI stays the environment. The dome is
-     centred on the town (z 55) so it wraps garage + streets;
-     depthWrite off and renderOrder -10 so the skyline ring and
-     towers draw over it, fog off so the haze never washes it
-     out. ---- */
+     existing garage HDRI stays the environment. depthWrite off
+     and renderOrder -10 so the skyline ring and towers draw
+     over it, fog off so the haze never washes it out. ---- */
   var skyTex=makeTex(1024,512,function(g,w,h){
     var gr=g.createLinearGradient(0,0,0,h);
     gr.addColorStop(0,'#10152a'); gr.addColorStop(0.42,'#232c46');
@@ -3082,14 +3080,22 @@ function buildAtmosphere(){
     hg.addColorStop(0,'rgba(255,154,77,0)'); hg.addColorStop(0.5,'rgba(255,154,77,0.20)'); hg.addColorStop(1,'rgba(255,154,77,0)');
     g.fillStyle=hg; g.fillRect(0,h*0.55,w,h*0.17);
   });
+  /* The whole sky - dome, moon, stars - rides in one group
+     that follows the camera (step() recentres it every frame).
+     It used to sit fixed over the town at z=55 with radius 75,
+     so the drift park (x 68-132) lay OUTSIDE the dome: once you
+     got to the track there were no stars overhead or to the
+     east. Following the camera keeps the same sky over the
+     garage, the streets and the drift park alike, for free. */
+  skyGroup=new THREE.Group(); skyGroup.position.set(0,0,55); scene.add(skyGroup);
   var skyDome=new THREE.Mesh(new THREE.SphereGeometry(75,24,16),
     new THREE.MeshBasicMaterial({map:skyTex,side:THREE.BackSide,fog:false,depthWrite:false}));
-  skyDome.position.set(0,0,55); skyDome.renderOrder=-10; scene.add(skyDome);
+  skyDome.renderOrder=-10; skyGroup.add(skyDome);
   /* the moon is a real object in the sky, not ambient haze, so
      it builds its sprites directly instead of via glowSprite */
   function moonSprite(color,scale){
     var s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:color,transparent:true,opacity:0.95,depthWrite:false,blending:THREE.AdditiveBlending}));
-    s.scale.set(scale,scale,1); s.position.set(-48,52,118); scene.add(s); return s;
+    s.scale.set(scale,scale,1); s.position.set(-48,52,63); skyGroup.add(s); return s;
   }
   moonSprite(0xf5ecd7,9); moonSprite(0xffffff,3.2);
   floorGlow(0,-8.3,7.5,3.2,0xff7a3a,0.10);       // main neon sign spill
@@ -3108,7 +3114,7 @@ function buildAtmosphere(){
     var sy2=0.03+0.97*Math.random(), sr=Math.sqrt(1-sy2*sy2), sth=Math.random()*Math.PI*2;
     spos[si*3]=Math.cos(sth)*sr*70;
     spos[si*3+1]=sy2*70;
-    spos[si*3+2]=55+Math.sin(sth)*sr*70;
+    spos[si*3+2]=Math.sin(sth)*sr*70;
     sphase[si]=Math.random()*Math.PI*2;
     ssize[si]=1.5+Math.pow(Math.random(),3)*2.1; // mostly small, a few bright ones
   }
@@ -3130,7 +3136,7 @@ function buildAtmosphere(){
       ' gl_FragColor=vec4(1.0,1.0,1.0,vA); }'
   });
   var stars=new THREE.Points(sgeo,starMat);
-  stars.renderOrder=-9; stars.frustumCulled=false; scene.add(stars);
+  stars.renderOrder=-9; stars.frustumCulled=false; skyGroup.add(stars);
 }
 /* ================= THE APARTMENT (v23) =================
    v23 — the mansion is GONE (Collin's call: "the mansion
@@ -6725,126 +6731,229 @@ var TrafficSystem=(function(){
     [[-57.6,56.5],[-34.55,56.5],[-34.55,77.4],[-57.6,77.4]],
     [[34.65,26.35],[66,26.35],[66,47.4],[34.65,47.4]]
   ];
-  /* v46: the parody parade — the eight walkers are now
-     off-brand lookalikes of famous game heroes, each readable
-     at a glance from colours + one or two cheap props, with a
-     little name tag overhead. Same walker skeleton as before
-     (two hip pivots, a body group, a blob shadow), same loops,
-     same knockdown — only the dressing is new. Materials are
-     shared from a cache and every prop is one small box, cone
-     or sphere, so the whole cast costs less than one car. */
-  var PED_NAMES=['PIPE PETE','TURBO HOG','LINQ','MINER MIKE','VOLTY','PUFFY','MAJOR BLAST','CAP KID'];
+  /* Street walkers, per Collin: every ambient NPC is now an
+     actual Sackboy or Pikachu model - one of each on every
+     sidewalk loop, alternating. These are proper little
+     character models built in-engine, not recoloured people:
+     Sackboy gets the lathe-turned sack head and pear body in a
+     woven knit texture, button eyes, a stitched grin and head
+     seam, and his zipper; Pikachu gets the chubby egg body,
+     long black-tipped ears, red cheek discs, back stripes and
+     an extruded lightning-bolt tail. Each model is built once
+     as a template, its static parts merged per material (the
+     car builder's mergeStaticMeshes), then cloned per walker -
+     so eight characters cost a handful of draw calls each and
+     share all geometry. Hips, arms and Pikachu's tail stay as
+     named pivots so the walk cycle can swing them. Same loops
+     and same knockdown as the walkers they replace. */
   var pedMatCache={};
   function pedMat(c){ if(!pedMatCache[c]) pedMatCache[c]=new THREE.MeshStandardMaterial({color:c,roughness:0.92}); return pedMatCache[c]; }
+  var pedTagCache={};
   function pedTag(name){
-    var tex=makeTex(256,56,function(g2,w,h){
-      g2.fillStyle='rgba(8,9,12,0.78)'; g2.fillRect(28,6,w-56,h-12);
-      g2.fillStyle='#ffb03a'; g2.fillRect(28,h-11,w-56,3);
-      g2.font='700 27px "Barlow Condensed","Arial Narrow",sans-serif';
-      g2.textAlign='center'; g2.textBaseline='middle';
-      g2.fillStyle='#f2ead8'; g2.fillText(name,w/2,h/2-2);
-    });
-    var spr=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,opacity:0.92}));
+    if(!pedTagCache[name]){
+      var tex=makeTex(256,56,function(g2,w,h){
+        g2.fillStyle='rgba(8,9,12,0.78)'; g2.fillRect(28,6,w-56,h-12);
+        g2.fillStyle='#ffb03a'; g2.fillRect(28,h-11,w-56,3);
+        g2.font='700 27px "Barlow Condensed","Arial Narrow",sans-serif';
+        g2.textAlign='center'; g2.textBaseline='middle';
+        g2.fillStyle='#f2ead8'; g2.fillText(name,w/2,h/2-2);
+      });
+      pedTagCache[name]=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,opacity:0.92});
+    }
+    var spr=new THREE.Sprite(pedTagCache[name]);
     spr.scale.set(1.30,0.285,1);
     return spr;
   }
+  /* Sackboy's woven knit: rows of V stitches on burlap, used as
+     map and bump so the sack reads as fabric, not plastic */
+  function knitTexture(base,dark,light){
+    var t=makeTex(256,256,function(g,w,h){
+      g.fillStyle=base; g.fillRect(0,0,w,h);
+      for(var y=0;y<h;y+=10) for(var x=-12;x<w;x+=12){
+        var ox=((y/10)%2)*6;
+        g.strokeStyle=dark; g.lineWidth=3;
+        g.beginPath(); g.moveTo(x+ox,y+2); g.lineTo(x+ox+6,y+9); g.lineTo(x+ox+12,y+2); g.stroke();
+        g.strokeStyle=light; g.lineWidth=1.4;
+        g.beginPath(); g.moveTo(x+ox,y+1); g.lineTo(x+ox+6,y+8); g.lineTo(x+ox+12,y+1); g.stroke();
+      }
+      for(var i=0;i<2400;i++){ g.fillStyle='rgba(70,44,20,'+(Math.random()*0.10)+')';
+        g.fillRect(Math.random()*w,Math.random()*h,2,1.4); }
+    });
+    t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(3,3);
+    return t;
+  }
+  var knitTex=knitTexture('#b0824f','rgba(90,58,28,0.55)','rgba(232,196,148,0.35)');
+  var bellyTex=knitTexture('#cda26b','rgba(110,74,36,0.50)','rgba(246,220,178,0.40)');
+  var knitMat=new THREE.MeshStandardMaterial({map:knitTex,bumpMap:knitTex,bumpScale:0.25,roughness:0.96});
+  var bellyMat=new THREE.MeshStandardMaterial({map:bellyTex,bumpMap:bellyTex,bumpScale:0.25,roughness:0.96});
+  /* the zipper down Sackboy's belly: tape, teeth, centre line */
+  var zipTex=makeTex(64,256,function(g,w,h){
+    g.fillStyle='#7d6a4a'; g.fillRect(0,0,w,h);
+    g.fillStyle='#4c4232'; g.fillRect(w/2-3,0,6,h);
+    for(var y=4;y<h;y+=11){
+      g.fillStyle='#c8ccd2'; g.fillRect(w/2-13,y,11,6); g.fillRect(w/2+2,y+5,11,6);
+      g.fillStyle='#8b9096'; g.fillRect(w/2-13,y+4,11,2); g.fillRect(w/2+2,y+9,11,2);
+    }
+  });
+  var zipMat=new THREE.MeshStandardMaterial({map:zipTex,roughness:0.6,metalness:0.35});
+  /* a sewn-on button eye: rim, four holes, tan thread cross */
+  var buttonTex=makeTex(128,128,function(g,w,h){
+    g.fillStyle='#17130f'; g.beginPath(); g.arc(64,64,63,0,7); g.fill();
+    g.strokeStyle='#3d3428'; g.lineWidth=7; g.beginPath(); g.arc(64,64,55,0,7); g.stroke();
+    g.fillStyle='#241d15'; g.beginPath(); g.arc(64,64,42,0,7); g.fill();
+    g.fillStyle='#050403';
+    [[48,48],[80,48],[48,80],[80,80]].forEach(function(p){ g.beginPath(); g.arc(p[0],p[1],8,0,7); g.fill(); });
+    g.strokeStyle='#c9a86a'; g.lineWidth=7; g.lineCap='round';
+    g.beginPath(); g.moveTo(48,48); g.lineTo(80,80); g.moveTo(80,48); g.lineTo(48,80); g.stroke();
+    g.fillStyle='rgba(255,255,255,0.20)'; g.beginPath(); g.arc(42,36,13,0,7); g.fill();
+  });
+  var buttonMat=new THREE.MeshStandardMaterial({map:buttonTex,roughness:0.45});
+  function part(parent,geo,mat,x,y,z){
+    var m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); parent.add(m); return m;
+  }
+  function ball(parent,r,mat,x,y,z,sx,sy,sz){
+    var m=part(parent,new THREE.SphereGeometry(r,18,14),mat,x,y,z);
+    if(sx) m.scale.set(sx,sy,sz); return m;
+  }
+  function lathe(parent,pts,mat,zScale){
+    var v=pts.map(function(p){ return new THREE.Vector2(p[0],p[1]); });
+    var m=part(parent,new THREE.LatheGeometry(v,26),mat,0,0,0);
+    if(zScale) m.scale.z=zScale; return m;
+  }
+  function pivot(parent,name,x,y,z,tilt){
+    var g=new THREE.Group(); g.name=name; g.position.set(x,y,z); g.rotation.z=tilt||0;
+    parent.add(g); return g;
+  }
+  function buildSackboy(){
+    var body=new THREE.Group();
+    var STITCH=pedMat(0x5d3d1e);
+    /* stubby legs, rounded sack feet */
+    [-1,1].forEach(function(s){
+      var hip=pivot(body,s>0?'hipL':'hipR',0.10*s,0.30,0,0);
+      part(hip,new THREE.CapsuleGeometry(0.075,0.10,3,12),knitMat,0,-0.10,0);
+      ball(hip,0.09,knitMat,0,-0.255,0.045,0.95,0.55,1.5);
+    });
+    /* pear-shaped sack body, lighter belly, zipper, sewn patch */
+    lathe(body,[[0.001,0.26],[0.16,0.27],[0.215,0.36],[0.235,0.48],[0.22,0.60],[0.17,0.70],[0.10,0.76],[0.001,0.78]],knitMat,0.88);
+    ball(body,0.17,bellyMat,0,0.47,0.12,0.80,1.0,0.5);
+    var zip=part(body,new THREE.PlaneGeometry(0.055,0.34),zipMat,0,0.55,0.215);
+    zip.rotation.x=-0.22;
+    var pull=part(body,new THREE.TorusGeometry(0.028,0.008,6,14),pedMat(0x9aa1a8),0,0.70,0.20);
+    pull.rotation.x=0.3;
+    var patch=part(body,new THREE.BoxGeometry(0.11,0.11,0.015),pedMat(0x7a4a3a),0.13,0.38,0.155);
+    patch.rotation.set(-0.15,0.5,0.3);
+    /* floppy arms with mitten hands and thumbs */
+    [-1,1].forEach(function(s){
+      var arm=pivot(body,s>0?'armL':'armR',0.20*s,0.66,0,0.5*s);
+      part(arm,new THREE.CapsuleGeometry(0.06,0.16,3,12),knitMat,0,-0.13,0);
+      ball(arm,0.075,knitMat,0,-0.30,0,0.9,1.1,0.9);
+      ball(arm,0.032,knitMat,-0.05*s,-0.28,0.04);
+    });
+    /* the big sack head */
+    lathe(body,[[0.001,0.70],[0.14,0.71],[0.235,0.78],[0.285,0.90],[0.29,1.00],[0.255,1.10],[0.17,1.17],[0.001,1.20]],knitMat,0.92);
+    /* button eyes */
+    [-1,1].forEach(function(s){
+      ball(body,0.045,pedMat(0x17130f),0.105*s,1.00,0.23,1,1,0.5);
+      var eye=part(body,new THREE.CircleGeometry(0.042,20),buttonMat,0.105*s,1.00,0.262);
+      eye.rotation.y=0.35*s;
+    });
+    /* stitched grin: a row of thread dashes along the smile */
+    for(var mi=0;mi<7;mi++){
+      var ma=(200+mi*23.3)*Math.PI/180, mx=0.11*Math.cos(ma);
+      var dash=part(body,new THREE.BoxGeometry(0.034,0.013,0.010),STITCH,
+        mx,0.93+0.11*Math.sin(ma),0.252-0.9*mx*mx);
+      dash.rotation.z=ma+Math.PI/2;
+    }
+    /* stitched seam over the top of the head, forehead to back */
+    for(var si2=0;si2<9;si2++){
+      var sa=(55-si2*22.5)*Math.PI/180;
+      var sd=part(body,new THREE.BoxGeometry(0.009,0.032,0.009),STITCH,
+        0,0.95+0.262*Math.cos(sa),0.268*Math.sin(sa));
+      sd.rotation.x=sa+Math.PI/2;
+    }
+    body.children.slice().forEach(function(o){ if(o.isGroup) mergeStaticMeshes(o); });
+    mergeStaticMeshes(body);
+    return body;
+  }
+  function buildPikachu(){
+    var body=new THREE.Group();
+    var YEL=pedMat(0xf7c948), BROWN=pedMat(0x8a5a22), DARK=pedMat(0x22242a);
+    /* short legs, long flat feet */
+    [-1,1].forEach(function(s){
+      var hip=pivot(body,s>0?'hipL':'hipR',0.11*s,0.26,0,0);
+      ball(hip,0.10,YEL,0,-0.08,0,0.9,1.1,1);
+      ball(hip,0.085,YEL,0,-0.225,0.07,0.85,0.42,1.9);
+    });
+    /* chubby egg body with the two brown back stripes */
+    lathe(body,[[0.001,0.20],[0.17,0.22],[0.24,0.34],[0.255,0.50],[0.23,0.64],[0.16,0.74],[0.001,0.78]],YEL,0.9);
+    [[0.60,0.222],[0.45,0.242]].forEach(function(s2){
+      var geo=new THREE.TorusGeometry(s2[1],0.03,8,24,Math.PI*0.78);
+      geo.rotateX(Math.PI/2); geo.rotateY(2.80); // arc centred on the back
+      var stripe=part(body,geo,BROWN,0,s2[0],0);
+      stripe.scale.set(1,0.55,0.92);
+    });
+    /* stubby arms with little paws */
+    [-1,1].forEach(function(s){
+      var arm=pivot(body,s>0?'armL':'armR',0.23*s,0.62,0.06,0.45*s);
+      part(arm,new THREE.CapsuleGeometry(0.048,0.12,3,12),YEL,0,-0.10,0);
+      ball(arm,0.055,YEL,0,-0.22,0,0.9,1.15,0.9);
+    });
+    /* round head, wide cheeks, small muzzle */
+    ball(body,0.255,YEL,0,0.86,0,1.08,0.92,0.96);
+    ball(body,0.11,YEL,0,0.79,0.17,1.25,0.75,0.8);
+    /* long ears with black tips, flattened like the real thing */
+    [-1,1].forEach(function(s){
+      var ear=part(body,new THREE.ConeGeometry(0.065,0.46,14),YEL,0.17*s,1.13,0);
+      ear.scale.z=0.62; ear.rotation.z=-0.5*s;
+      var tip=part(body,new THREE.ConeGeometry(0.045,0.20,14),DARK,0.25*s,1.275,0);
+      tip.scale.z=0.62; tip.rotation.z=-0.5*s;
+    });
+    /* eyes with highlights, red cheek discs, nose, little mouth */
+    [-1,1].forEach(function(s){
+      ball(body,0.037,pedMat(0x1c1a18),0.10*s,0.90,0.225,1,1.2,0.55);
+      ball(body,0.013,pedMat(0xffffff),0.088*s,0.925,0.248);
+      var cheek=ball(body,0.062,pedMat(0xd23b2e),0.20*s,0.80,0.155,1,1,0.45);
+      cheek.rotation.y=0.55*s;
+    });
+    ball(body,0.012,DARK,0,0.845,0.252,1.4,0.7,0.6);
+    var mouth=part(body,new THREE.TorusGeometry(0.035,0.006,6,14,Math.PI*0.8),BROWN,0,0.825,0.245);
+    mouth.rotation.z=Math.PI*1.1;
+    /* the lightning-bolt tail: an extruded zigzag silhouette on
+       a brown base, kept unmerged so it can wag as he walks */
+    var base=part(body,new THREE.BoxGeometry(0.09,0.16,0.15),BROWN,0.01,0.34,-0.24);
+    base.rotation.z=0.4;
+    var tp=[[0.07,0],[0.16,0.15],[0.08,0.19],[0.24,0.35],[0.15,0.39],[0.32,0.56],[0.14,0.62],[0.20,0.44],[0.04,0.38],[0.12,0.24],[-0.02,0.20],[0.03,0.08],[-0.03,0.02]];
+    var ts=new THREE.Shape();
+    ts.moveTo(tp[0][0],tp[0][1]);
+    for(var ti2=1;ti2<tp.length;ti2++) ts.lineTo(tp[ti2][0],tp[ti2][1]);
+    ts.closePath();
+    var tailGeo=new THREE.ExtrudeGeometry(ts,{depth:0.045,bevelEnabled:true,bevelThickness:0.008,bevelSize:0.008,bevelSegments:1});
+    tailGeo.translate(0,0,-0.022);
+    var tail=part(body,tailGeo,YEL,-0.05,0.32,-0.28);
+    tail.name='tail'; tail.rotation.y=-0.12;
+    body.children.slice().forEach(function(o){ if(o.isGroup) mergeStaticMeshes(o); });
+    mergeStaticMeshes(body,[tail]);
+    return body;
+  }
+  var sackTemplate=null, pikaTemplate=null;
   function makeAmbPed(li,off){
-    var ci=li*2+off; // the character index, 0..7
+    var isSack=(off%2===0); // one Sackboy and one Pikachu per loop
     var grp=new THREE.Group();
     var blob=new THREE.Mesh(new THREE.PlaneGeometry(0.62,0.62),
       new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false,opacity:0.85}));
     blob.rotation.x=-Math.PI/2; blob.position.y=0.013; blob.renderOrder=1; grp.add(blob);
-    var body=new THREE.Group(); grp.add(body);
-    function bx(w,h,d,c,x,y,z,p){ var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),pedMat(c)); m.position.set(x,y,z); (p||body).add(m); return m; }
-    function sp(r,c,x,y,z,p,sx,sy,sz){ var m=new THREE.Mesh(new THREE.SphereGeometry(r,10,8),pedMat(c)); m.position.set(x,y,z); if(sx) m.scale.set(sx,sy,sz); (p||body).add(m); return m; }
-    function cone(r,h,c,x,y,z,p,rx,rz){ var m=new THREE.Mesh(new THREE.ConeGeometry(r,h,9),pedMat(c)); m.position.set(x,y,z); if(rx) m.rotation.x=rx; if(rz) m.rotation.z=rz; (p||body).add(m); return m; }
-    function capS(r,len,c,x,y,z,p){ var m=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,3,10),pedMat(c)); m.position.set(x,y,z); (p||body).add(m); return m; }
-    function hip(x,legC,shoeC,bigShoe){
-      var hg=new THREE.Group(); hg.position.set(x,0.8,0); body.add(hg);
-      var leg=new THREE.Mesh(new THREE.BoxGeometry(0.13,0.78,0.15),pedMat(legC));
-      leg.position.y=-0.39; hg.add(leg);
-      var shoe=bx(bigShoe?0.15:0.14,0.07,bigShoe?0.27:0.21,shoeC,0,-0.755,bigShoe?0.05:0.03,hg);
-      return {g:hg,leg:leg,shoe:shoe};
-    }
-    var SKIN=0xc9a189, tagY=1.98, hipL, hipR, torso, head;
-    if(ci===0){ // PIPE PETE — the red-overalls plumber (shirt red, overalls blue)
-      hipL=hip(0.09,0x2456c8,0x5a3a22); hipR=hip(-0.09,0x2456c8,0x5a3a22);
-      torso=capS(0.155,0.42,0xd23b2e,0,1.16,0);
-      bx(0.25,0.34,0.05,0x2456c8,0,1.10,0.135); // the overalls bib
-      head=sp(0.105,SKIN,0,1.64,0);
-      var cap0=new THREE.Mesh(new THREE.CylinderGeometry(0.118,0.118,0.075,12),pedMat(0xd23b2e)); cap0.position.y=1.755; body.add(cap0);
-      bx(0.17,0.02,0.13,0xd23b2e,0,1.725,0.13); // brim
-      bx(0.12,0.028,0.02,0x3a2a1c,0,1.575,0.10); // moustache
-    } else if(ci===1){ // TURBO HOG — the blue speedy runner
-      hipL=hip(0.09,0x2456d6,0xd23b2e,true); hipR=hip(-0.09,0x2456d6,0xd23b2e,true); // big red shoes
-      torso=capS(0.155,0.42,0x2456d6,0,1.16,0);
-      sp(0.115,0xe8c39a,0,1.13,0.115,null,1,1.25,0.5); // tan belly
-      head=sp(0.105,0x2456d6,0,1.64,0);
-      cone(0.045,0.20,0x2456d6,0.05,1.80,-0.03,null,-1.15,0.25); // swept-back spikes
-      cone(0.045,0.22,0x2456d6,-0.05,1.81,-0.04,null,-1.25,-0.25);
-      cone(0.04,0.18,0x2456d6,0,1.82,-0.06,null,-1.45,0);
-      cone(0.035,0.10,0x2456d6,0.075,1.76,0.02,null,0,0.3); // ears
-      cone(0.035,0.10,0x2456d6,-0.075,1.76,0.02,null,0,-0.3);
-      sp(0.055,0xe8c39a,0,1.575,0.075,null,1.15,0.8,0.7); // muzzle
-    } else if(ci===2){ // LINQ — the green-tunic elf
-      hipL=hip(0.09,0x6b4a2f,0x4a3220); hipR=hip(-0.09,0x6b4a2f,0x4a3220);
-      torso=capS(0.155,0.42,0x2e7d3a,0,1.16,0);
-      bx(0.31,0.06,0.31,0x5a3a22,0,0.97,0); // belt
-      head=sp(0.105,SKIN,0,1.64,0);
-      sp(0.112,0xe8c95a,0,1.665,-0.018,null,1,1.02,1); // blond hair behind the face
-      cone(0.125,0.44,0x2e7d3a,0,1.93,-0.05,null,-0.38,0); // the long pointy hat, flopped back
-      var sw=bx(0.035,0.52,0.014,0xb9c1c9,-0.26,0.92,0); sw.rotation.z=0.13; // little sword at his side
-      var swg=bx(0.10,0.03,0.03,0x8a6d2f,-0.245,1.20,0); swg.rotation.z=0.13;
-      bx(0.03,0.12,0.03,0x5a3a22,-0.235,1.30,0);
-    } else if(ci===3){ // MINER MIKE — the blocky pixel miner (all cubes)
-      hipL=hip(0.09,0x3a4a9e,0x555c66); hipR=hip(-0.09,0x3a4a9e,0x555c66);
-      torso=bx(0.42,0.58,0.22,0x2a9d8f,0,1.13,0); // teal shirt, a box like everything else
-      bx(0.11,0.52,0.13,0x2a9d8f,0.27,1.13,0); bx(0.11,0.52,0.13,0x2a9d8f,-0.27,1.13,0); // blocky arms
-      head=bx(0.24,0.24,0.24,SKIN,0,1.63,0);
-      bx(0.25,0.07,0.25,0x4a3220,0,1.775,0); // hair slab
-      bx(0.25,0.16,0.03,0x4a3220,0,1.68,-0.115);
-      bx(0.035,0.05,0.012,0x22242a,0.055,1.65,0.122); bx(0.035,0.05,0.012,0x22242a,-0.055,1.65,0.122); // pixel eyes
-    } else if(ci===4){ // VOLTY — the yellow electric mouse (small, round, long ears)
-      body.scale.setScalar(0.84); tagY=1.66;
-      hipL=hip(0.09,0xf7c948,0xf7c948); hipR=hip(-0.09,0xf7c948,0xf7c948);
-      torso=sp(0.215,0xf7c948,0,0.98,0,null,1,1.12,0.95);
-      head=sp(0.16,0xf7c948,0,1.36,0);
-      cone(0.048,0.32,0xf7c948,0.11,1.58,0,null,0,0.38); cone(0.048,0.32,0xf7c948,-0.11,1.58,0,null,0,-0.38); // ears
-      cone(0.030,0.12,0x22242a,0.175,1.70,0,null,0,0.38); cone(0.030,0.12,0x22242a,-0.175,1.70,0,null,0,-0.38); // black ear tips
-      sp(0.038,0xd23b2e,0.135,1.31,0.105); sp(0.038,0xd23b2e,-0.135,1.31,0.105); // cheek sparks
-      var t1=bx(0.16,0.05,0.05,0x8a5a22,0,1.02,-0.21); t1.rotation.y=0.5; // zigzag tail
-      var t2=bx(0.13,0.05,0.05,0x8a5a22,0.07,1.10,-0.27); t2.rotation.y=-0.4;
-    } else if(ci===5){ // PUFFY — the pink puffball (one big ball, red feet)
-      tagY=1.32;
-      hipL=hip(0.13,0xf78fb3,0xe83a4e); hipR=hip(-0.13,0xf78fb3,0xe83a4e);
-      hipL.leg.visible=false; hipR.leg.visible=false; // no legs — just feet under the ball
-      hipL.shoe.visible=false; hipR.shoe.visible=false;
-      var fL=sp(0.105,0xe83a4e,0,-0.79,0.03,hipL.g,null,1,0.62,1.55), fR=sp(0.105,0xe83a4e,0,-0.79,0.03,hipR.g,null,1,0.62,1.55);
-      torso=sp(0.40,0xf78fb3,0,0.74,0,null,1,0.95,1); // the whole body is the ball
-      head=torso;
-      sp(0.085,0xf78fb3,0.40,0.80,0); sp(0.085,0xf78fb3,-0.40,0.80,0); // stubby arms
-      bx(0.035,0.07,0.02,0x22242a,0.12,0.86,0.365); bx(0.035,0.07,0.02,0x22242a,-0.12,0.86,0.365); // eyes
-    } else if(ci===6){ // MAJOR BLAST — the space marine (green armour, gold visor)
-      hipL=hip(0.09,0x4a5548,0x2e332c); hipR=hip(-0.09,0x4a5548,0x2e332c);
-      torso=capS(0.178,0.42,0x3f5a36,0,1.16,0);
-      sp(0.105,0x3f5a36,0.245,1.42,0); sp(0.105,0x3f5a36,-0.245,1.42,0); // shoulder pads
-      head=sp(0.128,0x3f5a36,0,1.66,0); // helmet
-      bx(0.18,0.05,0.02,0xf2b21b,0,1.665,0.118); // gold visor
-    } else { // CAP KID — the cap-wearing monster trainer
-      hipL=hip(0.09,0x2c3550,0xe8e6df); hipR=hip(-0.09,0x2c3550,0xe8e6df);
-      torso=capS(0.155,0.42,0x2a4d9e,0,1.16,0);
-      bx(0.16,0.30,0.05,0xe8e6df,0,1.15,0.132); // shirt front
-      bx(0.30,0.37,0.14,0x3f7a3a,0,1.17,-0.21); // backpack
-      head=sp(0.105,SKIN,0,1.64,0);
-      sp(0.112,0x1c1c22,0,1.665,-0.016,null,1,1.02,1); // black hair behind the face
-      var cap7=new THREE.Mesh(new THREE.CylinderGeometry(0.118,0.118,0.075,12),pedMat(0xe8e6df)); cap7.position.y=1.755; body.add(cap7);
-      bx(0.17,0.02,0.13,0xd23b2e,0,1.725,0.13); // red brim
-    }
-    hipL=hipL.g||hipL; hipR=hipR.g||hipR; // the update loop swings the hip GROUPS
-    var tag=pedTag(PED_NAMES[ci]); tag.position.y=tagY; grp.add(tag);
+    if(isSack){ if(!sackTemplate) sackTemplate=buildSackboy(); }
+    else if(!pikaTemplate) pikaTemplate=buildPikachu();
+    var body=(isSack?sackTemplate:pikaTemplate).clone(true);
+    grp.add(body);
+    var hipL=body.getObjectByName('hipL'), hipR=body.getObjectByName('hipR');
+    var armL=body.getObjectByName('armL'), armR=body.getObjectByName('armR');
+    var tail=body.getObjectByName('tail')||null;
+    var tagY=isSack?1.38:1.56;
+    var tag=pedTag(isSack?'SACKBOY':'PIKACHU'); tag.position.y=tagY; grp.add(tag);
     scene.add(grp);
     var loop=PED_LOOPS[li%PED_LOOPS.length];
-    var ped={grp:grp,body:body,hipL:hipL,hipR:hipR,tag:tag,loop:loop,wp:(off*2)%loop.length,
+    var ped={grp:grp,body:body,hipL:hipL,hipR:hipR,armL:armL,armR:armR,tail:tail,tag:tag,loop:loop,wp:(off*2)%loop.length,
       phase:Math.random()*6,down:0,speed:1.2+((li+off)%3)*0.14};
     grp.position.set(loop[ped.wp][0],0,loop[ped.wp][1]);
     ped.wp=(ped.wp+1)%loop.length;
@@ -6986,8 +7095,10 @@ var TrafficSystem=(function(){
       if(ap.tag) ap.tag.visible=!(ap.down>0); // v46: no name tag floating over a knocked-down hero
       if(ap.down>0){
         ap.down-=dt;
-        ap.body.rotation.x=-Math.PI/2*0.92; ap.body.position.y=0.12;
+        ap.body.rotation.x=-Math.PI/2*0.92; ap.body.rotation.z=0; ap.body.position.y=0.12;
         ap.hipL.rotation.x=0.3; ap.hipR.rotation.x=-0.2;
+        if(ap.armL){ ap.armL.rotation.x=0.7; ap.armR.rotation.x=-0.5; }
+        if(ap.tail) ap.tail.rotation.z=0;
         if(ap.down<=0){
           ap.body.rotation.x=0; ap.body.position.y=0;
           ap.grp.position.set(ap.loop[0][0],0,ap.loop[0][1]); ap.wp=1;
@@ -7004,6 +7115,9 @@ var TrafficSystem=(function(){
       ap.phase+=dt*7.5;
       var sw=Math.sin(ap.phase)*0.5;
       ap.hipL.rotation.x=sw; ap.hipR.rotation.x=-sw;
+      if(ap.armL){ ap.armL.rotation.x=-sw*0.75; ap.armR.rotation.x=sw*0.75; }
+      if(ap.tail) ap.tail.rotation.z=Math.sin(ap.phase*0.5)*0.07;
+      ap.body.rotation.z=Math.sin(ap.phase)*0.045; // waddle sway
       ap.body.position.y=Math.abs(Math.sin(ap.phase))*0.03;
     }
   }
@@ -10111,6 +10225,9 @@ function step(dt,t){
   neonLight.intensity=26+Math.sin(t*29)*0.8+Math.sin(t*7.7)*1.1;
   neon.material.emissiveIntensity=1.15+Math.sin(t*29)*0.03+Math.sin(t*7.7)*0.04;
   if(neonGlowMat) neonGlowMat.opacity=0.30+Math.sin(t*29)*0.012+Math.sin(t*7.7)*0.016;
+  // the sky rides with the camera, so the dome, moon and stars
+  // are overhead everywhere - town and drift park alike
+  if(skyGroup) skyGroup.position.set(camera.position.x,0,camera.position.z);
   WorldSystem.update(scene,player,performance.now()); // zone culling: only the player's zone renders
   // stars twinkle in their shader — one uniform per step
   if(starMat) starMat.uniforms.uTime.value=t;
