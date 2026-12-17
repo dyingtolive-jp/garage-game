@@ -7541,12 +7541,12 @@ var TrafficSystem=(function(){
   /* v45: traffic is a mix now — the real Prius still runs its
      loops, joined by taxis, sedans and an SUV on procedural
      bodies (buildTrafficCar), each with its own drive spec */
-  /* Collin: fewer cars on the road — five moving cars, one per
-     loop, still a mix of silhouettes so no two look alike. The
-     parked stealable cars below stay where they are. */
+  /* Collin: fewer cars on the road — three moving cars now
+     (was five), still a mix of silhouettes so no two look
+     alike; the streets belong to the Sackboys and Pikachus
+     below. The parked stealable cars stay where they are. */
   var KINDS=[
-    {kind:'prius'},{kind:'taxi'},{kind:'hatch',color:0x8a2f2f},
-    {kind:'suv',color:0x2e3438},{kind:'wagon',color:0x3d5a4a}
+    {kind:'prius'},{kind:'taxi'},{kind:'hatch',color:0x8a2f2f}
   ];
   /* W/L are the fitted real-model dimensions (TRAFFIC_MODELS
      above); wb/wr/tail are its wheelbase, wheel radius and
@@ -7648,6 +7648,7 @@ var TrafficSystem=(function(){
      few seconds, then gets up back at his loop's start. */
   var ambPeds=[];
   var _pedQ=new THREE.Quaternion(), _pedX=new THREE.Vector3(1,0,0);
+  var _leashA=new THREE.Vector3(),_leashB=new THREE.Vector3(),_leashC=new THREE.Vector3(),_leashD=new THREE.Vector3(),_upY=new THREE.Vector3(0,1,0);
   /* rectangles paced on the sidewalk bands around each block,
      offset from the props that share those bands — the old
      loops walked the z=49.5 and z=79.5 lines straight down
@@ -7697,6 +7698,187 @@ var TrafficSystem=(function(){
     body.position.y=0.55; ped.body.add(body);
     ped.model=body;
   }
+  /* Collin: Sackboy's face. The ripped model's bind pose has
+     his mouth hanging open — a black oval with the tongue
+     out (his phone screenshot). The closed-mouth blendshape
+     isn't in the file and no jaw angle closes it (positive
+     rotation drops the jaw further; negative rams the lower
+     rim up through his cheeks — both verified by rendering
+     the model head-on). So the mouth is closed in the
+     geometry itself, once, on the shared mesh: every vertex
+     in the mouth band is compressed vertically toward a
+     smile line (ends lifted) in bind-world space, solved
+     back through each vertex's skinning matrix, and the
+     tongue bone is scaled away inside his head. Result is
+     his normal face: button eyes, closed stitched smile,
+     no tongue. Clones share the geometry, so the flag makes
+     this run exactly once however many Sackboys walk. */
+  function fixSackboyFace(model){
+    model.updateMatrixWorld(true);
+    model.traverse(function(o){
+      if(!o.isSkinnedMesh||!o.skeleton||!o.geometry) return;
+      if(o.geometry.userData.__mouthFixed) return;
+      if(!o.geometry.attributes.uv) return; // the button-eyes mesh: leave it alone
+      o.geometry.userData.__mouthFixed=true;
+      o.skeleton.update();
+      var pos=o.geometry.attributes.position, si=o.geometry.attributes.skinIndex, sw=o.geometry.attributes.skinWeight;
+      var bm=o.skeleton.boneMatrices;
+      var M=new THREE.Matrix4(), tmp=new THREE.Matrix4(), v=new THREE.Vector3(), wp=new THREE.Vector3();
+      for(var i=0;i<pos.count;i++){
+        v.set(pos.getX(i),pos.getY(i),pos.getZ(i));
+        var first=true;
+        for(var c=0;c<4;c++){
+          var j=si.getComponent(i,c), w=sw.getComponent(i,c);
+          if(w<=0) continue;
+          tmp.fromArray(bm,j*16);
+          if(first){ M.copy(tmp).multiplyScalar(w); first=false; }
+          else { tmp.multiplyScalar(w); for(var e=0;e<16;e++) M.elements[e]+=tmp.elements[e]; }
+        }
+        wp.copy(v).applyMatrix4(M);
+        if(!(wp.y>0.72&&wp.y<1.0&&wp.z>-0.02&&Math.abs(wp.x)<0.27)) continue;
+        var edge=Math.min(1,Math.min((wp.y-0.72)/0.06,(1.0-wp.y)/0.06,(0.27-Math.abs(wp.x))/0.05));
+        edge=Math.max(0,edge); edge=edge*edge*(3-2*edge);
+        var line=0.875+0.038*Math.pow(Math.min(1,Math.abs(wp.x)/0.22),2); // smile: ends lift
+        var ty=wp.y+((line+(wp.y-line)*0.12)-wp.y)*edge;
+        var tz=wp.z*(1-0.10*edge);
+        var delta=new THREE.Vector3(0,ty-wp.y,tz-wp.z);
+        var gd=delta.applyMatrix3(new THREE.Matrix3().setFromMatrix4(M).invert());
+        pos.setXYZ(i,v.x+gd.x,v.y+gd.y,v.z+gd.z);
+      }
+      pos.needsUpdate=true;
+    });
+  }
+  /* ---- bikes + cats, built in-engine from shared geometry:
+     a handful of cylinders/tori per bike, ellipsoids per cat,
+     no downloads, no lights. Sackboy and Pikachu ride them
+     and walk the cats on leashes. ---- */
+  var _bikeGeo=null,_catGeo=null;
+  var BIKE_COLORS=[0xc23b2e,0x2e7fc2,0x37a35c,0xe8a13a,0x8a4fc2];
+  var CAT_COLORS=[0xd98a3d,0x8d9299,0x2b2b30,0xe8e2d4,0x6b4a33];
+  /* merge static parts into ONE mesh (material groups), so a
+     bike is ~5 draw calls and a cat ~6, not 25/14 — phone
+     FPS first with this many NPCs on the street */
+  function mergeParts(parts,materials){
+    var pos=[],nor=[],groups=[],start=0;
+    parts.forEach(function(p){
+      var g=p.geo.index?p.geo.toNonIndexed():p.geo;
+      g=g.clone(); g.applyMatrix4(p.mat);
+      var pa=g.attributes.position, na=g.attributes.normal;
+      for(var i=0;i<pa.count;i++){
+        pos.push(pa.getX(i),pa.getY(i),pa.getZ(i));
+        nor.push(na.getX(i),na.getY(i),na.getZ(i));
+      }
+      groups.push({start:start,count:pa.count,materialIndex:p.mi});
+      start+=pa.count;
+    });
+    var geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    geo.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+    groups.forEach(function(gr){ geo.addGroup(gr.start,gr.count,gr.materialIndex); });
+    return new THREE.Mesh(geo,materials);
+  }
+  function partMat(x,y,z,rx,ry,rz,sx,sy,sz){
+    var m=new THREE.Matrix4();
+    m.compose(new THREE.Vector3(x||0,y||0,z||0),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rx||0,ry||0,rz||0)),
+      new THREE.Vector3(sx===undefined?1:sx,sy===undefined?1:sy,sz===undefined?1:sz));
+    return m;
+  }
+  function tubePart(a,b,r,mi){
+    var d=new THREE.Vector3().subVectors(b,a), len=d.length();
+    var q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());
+    var m=new THREE.Matrix4().compose(a.clone().addScaledVector(d,0.5),q,new THREE.Vector3(1,1,1));
+    return {geo:new THREE.CylinderGeometry(r,r,len,6),mat:m,mi:mi};
+  }
+  function buildBike(colorIdx){
+    if(!_bikeGeo){
+      _bikeGeo={
+        tire:new THREE.TorusGeometry(0.26,0.028,8,20),
+        spoke:new THREE.CylinderGeometry(0.006,0.006,0.50,4),
+        hub:new THREE.CylinderGeometry(0.03,0.03,0.07,8),
+        dark:new THREE.MeshStandardMaterial({color:0x1c1e22,roughness:0.85}),
+        chrome:new THREE.MeshStandardMaterial({color:0xb9c0c8,roughness:0.35,metalness:0.7})
+      };
+    }
+    var g=_bikeGeo;
+    var frameMat=new THREE.MeshStandardMaterial({color:BIKE_COLORS[colorIdx%BIKE_COLORS.length],roughness:0.4,metalness:0.25});
+    var mats=[frameMat,g.chrome,g.dark]; // 0 frame, 1 chrome, 2 dark
+    var bike=new THREE.Group();
+    function wheel(z){
+      var parts=[{geo:g.tire,mat:partMat(0,0,0,0,Math.PI/2,0),mi:2},
+                 {geo:g.hub,mat:partMat(0,0,0,0,0,Math.PI/2),mi:1}];
+      for(var i=0;i<3;i++) parts.push({geo:g.spoke,mat:partMat(0,0,0,i*Math.PI/3,0,0),mi:1});
+      var spin=mergeParts(parts,mats);
+      spin.position.set(0,0.26,z);
+      bike.add(spin); return spin;
+    }
+    var wF=wheel(0.42), wR=wheel(-0.42);
+    var rear=new THREE.Vector3(0,0.26,-0.42), front=new THREE.Vector3(0,0.26,0.42);
+    var seatTop=new THREE.Vector3(0,0.62,-0.18), head=new THREE.Vector3(0,0.66,0.34), bb=new THREE.Vector3(0,0.30,-0.02);
+    var frame=mergeParts([
+      tubePart(rear,seatTop,0.018,0), tubePart(rear,bb,0.018,0),
+      tubePart(bb,seatTop,0.022,0), tubePart(bb,head,0.024,0),
+      tubePart(seatTop,head,0.022,0), tubePart(head,front,0.016,1),
+      tubePart(head,new THREE.Vector3(0,0.75,0.29),0.016,1),
+      {geo:new THREE.CylinderGeometry(0.014,0.014,0.46,6),mat:partMat(0,0.75,0.29,0,0,Math.PI/2),mi:1},
+      {geo:new THREE.CylinderGeometry(0.02,0.02,0.11,6),mat:partMat(-0.20,0.75,0.29,0,0,Math.PI/2),mi:2},
+      {geo:new THREE.CylinderGeometry(0.02,0.02,0.11,6),mat:partMat(0.20,0.75,0.29,0,0,Math.PI/2),mi:2},
+      {geo:new THREE.BoxGeometry(0.16,0.05,0.25),mat:partMat(0,0.65,-0.20),mi:2}
+    ],mats);
+    bike.add(frame);
+    var crankParts=[];
+    [-1,1].forEach(function(sd){
+      crankParts.push({geo:new THREE.BoxGeometry(0.025,0.17,0.025),mat:partMat(sd*0.085,sd*0.07,0),mi:1});
+      crankParts.push({geo:new THREE.BoxGeometry(0.13,0.025,0.09),mat:partMat(sd*0.11,sd*0.15,0),mi:2});
+    });
+    var crank=mergeParts(crankParts,mats);
+    crank.position.copy(bb);
+    bike.add(crank);
+    return {grp:bike,wF:wF,wR:wR,crank:crank};
+  }
+  function buildCat(colorIdx){
+    if(!_catGeo){
+      _catGeo={
+        body:new THREE.SphereGeometry(0.16,12,10),
+        head:new THREE.SphereGeometry(0.105,12,10),
+        ear:new THREE.ConeGeometry(0.04,0.09,6),
+        leg:new THREE.CylinderGeometry(0.026,0.022,0.24,6),
+        tail:new THREE.CylinderGeometry(0.02,0.014,0.30,6),
+        eye:new THREE.SphereGeometry(0.014,6,6),
+        dark:new THREE.MeshStandardMaterial({color:0x14151a,roughness:0.5}),
+        nose:new THREE.MeshStandardMaterial({color:0xd97b8c,roughness:0.6})
+      };
+    }
+    var g=_catGeo;
+    var fur=new THREE.MeshStandardMaterial({color:CAT_COLORS[colorIdx%CAT_COLORS.length],roughness:0.95});
+    var mats=[fur,g.dark,g.nose]; // 0 fur, 1 dark, 2 nose
+    var cat=new THREE.Group();
+    cat.scale.setScalar(1.22); // read clearly at street distance
+    var bodyG=new THREE.Group(); cat.add(bodyG);
+    var bodyParts=[
+      {geo:g.body,mat:partMat(0,0.27,0,0,0,0,0.82,0.78,1.55),mi:0},
+      {geo:g.head,mat:partMat(0,0.38,0.30),mi:0},
+      {geo:g.eye,mat:partMat(0,0.355,0.405,0,0,0,0.8,0.8,0.8),mi:2}
+    ];
+    [-0.055,0.055].forEach(function(x){
+      bodyParts.push({geo:g.ear,mat:partMat(x,0.50,0.28,0,0,x<0?0.25:-0.25),mi:0});
+      bodyParts.push({geo:g.eye,mat:partMat(x*0.8,0.40,0.395),mi:1});
+    });
+    bodyG.add(mergeParts(bodyParts,mats));
+    var tailPivot=new THREE.Group(); tailPivot.position.set(0,0.34,-0.24); bodyG.add(tailPivot);
+    var tail=new THREE.Mesh(g.tail,fur); tail.position.set(0,0.13,-0.05); tail.rotation.x=0.5; tailPivot.add(tail);
+    /* diagonal leg pairs merged: trot swings each pair together */
+    var legs=[];
+    [[[-0.075,0.16],[0.075,-0.16]],[[0.075,0.16],[-0.075,-0.16]]].forEach(function(pair){
+      var pivot=new THREE.Group(); pivot.position.set(0,0.24,0);
+      var parts=pair.map(function(p){
+        return {geo:g.leg,mat:partMat(p[0],-0.12,p[1]),mi:0};
+      });
+      pivot.add(mergeParts(parts,mats));
+      cat.add(pivot); legs.push(pivot);
+    });
+    return {grp:cat,bodyG:bodyG,legs:legs,tail:tailPivot};
+  }
   function buildAmbPedModel(ped,gltf){
     var model=gltf.scene;
     model.traverse(function(o){
@@ -7707,22 +7889,34 @@ var TrafficSystem=(function(){
       }
     });
     if(ped.isSack){
+      fixSackboyFace(model); // closed stitched smile, before any posing
       /* bind pose is a T-pose: drop the arms to his sides, bend
-         the elbows a touch, close the jaw onto the tongue */
+         the elbows a touch. The jaw stays at bind (the face
+         morph closed the mouth) and the tongue is scaled away
+         inside his head so it can never hang out again. */
       var armL=model.getObjectByName('l_arm_1'), armR=model.getObjectByName('r_arm_1');
       var elbL=model.getObjectByName('l_elbow_1'), elbR=model.getObjectByName('r_elbow_1');
-      var jaw=model.getObjectByName('jaw_1');
+      var tongue=model.getObjectByName('tongue_1_0');
       if(armL) armL.rotation.z=-1.12;
       if(armR) armR.rotation.z=1.12;
       if(elbL) elbL.rotation.x=-0.35;
       if(elbR) elbR.rotation.x=-0.35;
-      if(jaw) jaw.rotation.x=0.75;
+      if(tongue) tongue.scale.setScalar(0.001);
       ped.bones={
         hipL:model.getObjectByName('l_leg_1'), hipR:model.getObjectByName('r_leg_1'),
+        kneeL:model.getObjectByName('l_knee_1'), kneeR:model.getObjectByName('r_knee_1'),
         armL:armL, armR:armR,
         armLBase:armL?armL.quaternion.clone():null,
         armRBase:armR?armR.quaternion.clone():null
       };
+      if(ped.role==='bike'&&ped.bones.armLBase){
+        /* arms reach forward to the handlebar */
+        var reach=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-0.95);
+        ped.bones.armLBase=reach.clone().multiply(ped.bones.armLBase);
+        ped.bones.armRBase=reach.clone().multiply(ped.bones.armRBase);
+        if(armL) armL.quaternion.copy(ped.bones.armLBase);
+        if(armR) armR.quaternion.copy(ped.bones.armRBase);
+      }
     }else{
       model.scale.setScalar(0.045); // Stadium units: 22.5 tall -> ~1.0 m
       var mixer=new THREE.AnimationMixer(model);
@@ -7730,7 +7924,7 @@ var TrafficSystem=(function(){
       (gltf.animations||[]).forEach(function(a){ if(a.name==='idle') clip=a; });
       if(clip){
         var act=mixer.clipAction(clip);
-        act.timeScale=1.7; // idle bounce at walking pace
+        act.timeScale=ped.role==='bike'?2.2:1.7; // idle bounce at walking/pedalling pace
         act.time=ped.phase%(clip.duration||1);
         act.play();
         ped.mixer=mixer;
@@ -7739,8 +7933,23 @@ var TrafficSystem=(function(){
     ped.body.add(model);
     ped.model=model;
   }
-  function makeAmbPed(li,off){
-    var isSack=(off%2===0); // one Sackboy and one Pikachu per loop
+  /* Collin: more of them, and not all on foot — eighteen
+     Sackboys and Pikachus around the borough now (was eight):
+     ten walking, four riding bikes, four walking a cat on a
+     leash. Same sidewalk loops, staggered starts, some
+     walking the loop the other way, a small lane offset so
+     they pass each other instead of merging. Far ones are
+     hidden and their animation sleeps (see update), so the
+     extra bodies cost almost nothing on the phone. */
+  var ROSTER=[
+    // loop, sack?, role, start fraction, reverse?
+    [0,1,'walk',0.00,0],[0,0,'cat',0.30,0],[0,1,'bike',0.55,1],[0,0,'walk',0.80,0],[0,1,'cat',0.15,1],
+    [1,0,'walk',0.10,0],[1,1,'cat',0.45,0],[1,0,'bike',0.70,1],[1,1,'walk',0.90,1],
+    [2,1,'walk',0.05,0],[2,0,'walk',0.40,1],[2,1,'bike',0.65,0],[2,0,'cat',0.85,0],
+    [3,0,'bike',0.00,0],[3,1,'walk',0.25,0],[3,0,'walk',0.50,1],[3,1,'walk',0.75,0],[3,0,'walk',0.35,0]
+  ];
+  function makeAmbPed(spec,idx){
+    var li=spec[0], isSack=!!spec[1], role=spec[2], frac=spec[3], rev=!!spec[4];
     var grp=new THREE.Group();
     var blobSize=isSack?0.62:0.85;
     var blob=new THREE.Mesh(new THREE.PlaneGeometry(blobSize,blobSize),
@@ -7748,14 +7957,51 @@ var TrafficSystem=(function(){
     blob.rotation.x=-Math.PI/2; blob.position.y=0.013; blob.renderOrder=1; grp.add(blob);
     var body=new THREE.Group(); grp.add(body);
     var tag=pedTag(isSack?'SACKBOY':'PIKACHU');
-    tag.position.y=isSack?1.45:1.22; grp.add(tag);
+    tag.position.y=(isSack?1.45:1.22)+(role==='bike'?0.38:0); grp.add(tag);
     scene.add(grp);
-    var loop=PED_LOOPS[li%PED_LOOPS.length];
-    var ped={grp:grp,body:body,tag:tag,loop:loop,wp:(off*2)%loop.length,
+    var baseLoop=PED_LOOPS[li%PED_LOOPS.length];
+    var loop=rev?baseLoop.slice().reverse():baseLoop;
+    var speed=role==='bike'?3.1+(idx%3)*0.25:(role==='cat'?1.08+(idx%3)*0.07:1.2+(idx%3)*0.13);
+    var ped={grp:grp,body:body,tag:tag,loop:loop,wp:0,role:role,
       isSack:isSack,bones:null,mixer:null,mixerDt:0,model:null,
-      phase:Math.random()*6,down:0,speed:1.2+((li+off)%3)*0.14};
-    grp.position.set(loop[ped.wp][0],0,loop[ped.wp][1]);
-    ped.wp=(ped.wp+1)%loop.length;
+      phase:Math.random()*6,down:0,speed:speed,lane:((idx%3)-1)*0.38,
+      bike:null,cat:null,leash:null,heading:0,emoteT:2+Math.random()*8};
+    /* start staggered along the loop's perimeter */
+    var segs=[],total=0,i;
+    for(i=0;i<loop.length;i++){
+      var a=loop[i],b=loop[(i+1)%loop.length];
+      var len=Math.hypot(b[0]-a[0],b[1]-a[1]); segs.push(len); total+=len;
+    }
+    var dist=frac*total;
+    for(i=0;i<loop.length;i++){
+      if(dist<=segs[i]||i===loop.length-1){
+        var a2=loop[i],b2=loop[(i+1)%loop.length],f=segs[i]>0?Math.min(1,dist/segs[i]):0;
+        grp.position.set(a2[0]+(b2[0]-a2[0])*f,0,a2[1]+(b2[1]-a2[1])*f);
+        ped.wp=(i+1)%loop.length;
+        ped.heading=Math.atan2(b2[0]-a2[0],b2[1]-a2[1]);
+        grp.rotation.y=ped.heading;
+        break;
+      }
+      dist-=segs[i];
+    }
+    if(role==='bike'){
+      ped.bike=buildBike(idx);
+      grp.add(ped.bike.grp);
+      body.position.y=isSack?0.30:0.36; // seated on the saddle
+      body.position.z=-0.16;
+    }else if(role==='cat'){
+      ped.cat=buildCat(idx);
+      ped.cat.grp.position.set(0.60,0,0.34);
+      grp.add(ped.cat.grp);
+      /* leash: two thin cylinders through a sagging midpoint,
+         hand to collar, rebuilt orientation every frame */
+      var leashMat=new THREE.MeshStandardMaterial({color:0xc23b2e,roughness:0.7});
+      ped.leash=[0,1].map(function(){
+        var m=new THREE.Mesh(new THREE.CylinderGeometry(0.011,0.011,1,5),leashMat);
+        grp.add(m); return m;
+      });
+      ped.handY=isSack?0.60:0.44;
+    }
     ambPeds.push(ped);
     try{
       var ld=new THREE.GLTFLoader();
@@ -7768,7 +8014,7 @@ var TrafficSystem=(function(){
     }catch(e){ ambPedFallback(ped); }
     return ped;
   }
-  for(var li2=0;li2<4;li2++){ makeAmbPed(li2,0); makeAmbPed(li2,1); }
+  ROSTER.forEach(function(spec,idx){ makeAmbPed(spec,idx); });
   function update(dt){
     var i, j, p, gp;
     for(i=0;i<priuses.length;i++){
@@ -7897,22 +8143,36 @@ var TrafficSystem=(function(){
         scene.remove(ped.grp); peds.splice(i,1);
       }
     }
-    // v45: ambient pedestrians on their sidewalk loops -
-    // Sackboy swings his own leg/arm bones, Pikachu plays his
-    // Stadium idle clip (mixer only ticks near the player;
-    // SimulationSystem LOD - far walkers still travel the loop)
+    // ambient Sackboys/Pikachus on their sidewalk loops —
+    // walking, riding bikes, walking cats. Sackboy swings his
+    // own leg/arm bones (pedalling on a bike, one arm held out
+    // to the leash with a cat), Pikachu plays his Stadium idle
+    // clip. Distance LOD: past ~55 m the whole walker hides
+    // and only his loop travel runs; name tags only show up
+    // close so eighteen of them don't clutter the street.
     for(i=0;i<ambPeds.length;i++){
       var ap=ambPeds[i];
-      if(ap.tag) ap.tag.visible=!(ap.down>0); // v46: no name tag floating over a knocked-down hero
+      var pdx3=player.x-ap.grp.position.x, pdz3=player.z-ap.grp.position.z;
+      var dist2=pdx3*pdx3+pdz3*pdz3;
+      var near=dist2<3025; // 55 m
+      if(ap.grp.visible!==near) ap.grp.visible=near;
+      if(ap.tag) ap.tag.visible=near&&dist2<900&&!(ap.down>0); // tags within 30 m, never over a knocked-down hero
       if(ap.down>0){
         ap.down-=dt;
-        ap.body.rotation.x=-Math.PI/2*0.92; ap.body.rotation.z=0; ap.body.position.y=0.12;
+        ap.body.rotation.x=-Math.PI/2*0.92; ap.body.rotation.z=0;
+        ap.body.position.y=ap.role==='bike'?0.12:0.12;
+        if(ap.bike) ap.bike.grp.rotation.z=1.35; // bike goes over with him
         if(ap.bones){
           if(ap.bones.hipL) ap.bones.hipL.rotation.x=0.3;
           if(ap.bones.hipR) ap.bones.hipR.rotation.x=-0.2;
+          if(ap.bones.kneeL) ap.bones.kneeL.rotation.x=0;
+          if(ap.bones.kneeR) ap.bones.kneeR.rotation.x=0;
         }
+        if(ap.cat) ap.cat.tail.rotation.y=Math.sin(ap.phase+=dt*3)*0.5; // cat waits, tail going
         if(ap.down<=0){
-          ap.body.rotation.x=0; ap.body.position.y=0;
+          ap.body.rotation.x=0;
+          ap.body.position.y=ap.role==='bike'?(ap.isSack?0.30:0.36):0;
+          if(ap.bike) ap.bike.grp.rotation.z=0;
           if(ap.bones){
             if(ap.bones.hipL) ap.bones.hipL.rotation.x=0;
             if(ap.bones.hipR) ap.bones.hipR.rotation.x=0;
@@ -7926,32 +8186,82 @@ var TrafficSystem=(function(){
       var tgt=ap.loop[ap.wp];
       var adx=tgt[0]-ap.grp.position.x, adz=tgt[1]-ap.grp.position.z;
       var ad=Math.sqrt(adx*adx+adz*adz);
-      if(ad<0.4){ ap.wp=(ap.wp+1)%ap.loop.length; continue; }
-      ap.grp.position.x+=adx/ad*ap.speed*dt;
-      ap.grp.position.z+=adz/ad*ap.speed*dt;
-      ap.grp.rotation.y=Math.atan2(adx,adz);
-      ap.phase+=dt*7.5;
+      if(ad<0.5){ ap.wp=(ap.wp+1)%ap.loop.length; continue; }
+      /* lane offset: ride/walk a touch to one side of the loop
+         line so oncoming walkers pass instead of merging */
+      var ux=adx/ad, uz=adz/ad;
+      var tx=tgt[0]+uz*ap.lane, tz=tgt[1]-ux*ap.lane;
+      var mdx=tx-ap.grp.position.x, mdz=tz-ap.grp.position.z;
+      var md=Math.sqrt(mdx*mdx+mdz*mdz)||1;
+      ap.grp.position.x+=mdx/md*ap.speed*dt;
+      ap.grp.position.z+=mdz/md*ap.speed*dt;
+      var wantH=Math.atan2(mdx,mdz);
+      var dh=angWrap(wantH-ap.heading);
+      ap.heading+=Math.max(-2.4*dt,Math.min(2.4*dt,dh));
+      ap.grp.rotation.y=ap.heading;
+      ap.phase+=dt*(ap.role==='bike'?9.5:7.5);
+      if(!near) continue; // far: travel only, no animation cost
       var sw=Math.sin(ap.phase);
-      if(ap.bones){
-        if(ap.bones.hipL) ap.bones.hipL.rotation.x=sw*0.55;
-        if(ap.bones.hipR) ap.bones.hipR.rotation.x=-sw*0.55;
+      if(ap.bike){
+        var spin=ap.speed*dt/0.26;
+        ap.bike.wF.rotation.x+=spin; ap.bike.wR.rotation.x+=spin;
+        ap.bike.crank.rotation.x-=dt*9.5;
+        ap.bike.grp.rotation.z=Math.max(-0.28,Math.min(0.28,-dh*0.9)); // lean into the turn
+        if(ap.bones){
+          /* pedalling: thighs circle, knees fold on the rise */
+          if(ap.bones.hipL) ap.bones.hipL.rotation.x=-1.05+Math.sin(ap.phase)*0.5;
+          if(ap.bones.hipR) ap.bones.hipR.rotation.x=-1.05+Math.sin(ap.phase+Math.PI)*0.5;
+          if(ap.bones.kneeL) ap.bones.kneeL.rotation.x=0.85+Math.cos(ap.phase)*0.45;
+          if(ap.bones.kneeR) ap.bones.kneeR.rotation.x=0.85+Math.cos(ap.phase+Math.PI)*0.45;
+        }
+        ap.body.rotation.z=sw*0.03;
+        ap.body.position.y=(ap.isSack?0.30:0.36)+Math.abs(Math.sin(ap.phase))*0.012;
+      }else if(ap.bones){
+        ap.bones.hipL&&(ap.bones.hipL.rotation.x=sw*0.55);
+        ap.bones.hipR&&(ap.bones.hipR.rotation.x=-sw*0.55);
+        if(ap.bones.kneeL) ap.bones.kneeL.rotation.x=Math.max(0,-Math.cos(ap.phase))*0.5;
+        if(ap.bones.kneeR) ap.bones.kneeR.rotation.x=Math.max(0,Math.cos(ap.phase))*0.5;
         if(ap.bones.armL&&ap.bones.armLBase){
           _pedQ.setFromAxisAngle(_pedX,-sw*0.45);
           ap.bones.armL.quaternion.copy(_pedQ).multiply(ap.bones.armLBase);
         }
         if(ap.bones.armR&&ap.bones.armRBase){
-          _pedQ.setFromAxisAngle(_pedX,sw*0.45);
+          /* cat walkers hold the leash arm out steady */
+          var armSwing=ap.role==='cat'?-0.55:sw*0.45;
+          _pedQ.setFromAxisAngle(_pedX,armSwing);
           ap.bones.armR.quaternion.copy(_pedQ).multiply(ap.bones.armRBase);
+        }
+      }
+      if(ap.cat){
+        var cat=ap.cat, trot=Math.sin(ap.phase*1.6);
+        cat.legs[0].rotation.x=trot*0.65;
+        cat.legs[1].rotation.x=-trot*0.65;
+        cat.bodyG.position.y=Math.abs(Math.cos(ap.phase*1.6))*0.02;
+        cat.bodyG.rotation.z=trot*0.04;
+        cat.tail.rotation.y=Math.sin(ap.phase*0.9)*0.55;
+        /* leash with a sag: hand -> midpoint -> collar */
+        _leashA.set(0.30,ap.handY,0.14);
+        _leashC.set(0.60,0.40,0.62);
+        _leashB.copy(_leashA).add(_leashC).multiplyScalar(0.5);
+        _leashB.y-=0.13+Math.sin(ap.phase*1.6)*0.015;
+        var pts=[_leashA,_leashB,_leashC];
+        for(var li3=0;li3<2;li3++){
+          var seg=ap.leash[li3], a3=pts[li3], b3=pts[li3+1];
+          _leashD.subVectors(b3,a3);
+          seg.position.copy(a3).addScaledVector(_leashD,0.5);
+          seg.scale.set(1,_leashD.length(),1);
+          seg.quaternion.setFromUnitVectors(_upY,_leashD.normalize());
         }
       }
       if(ap.mixer){
         ap.mixerDt+=dt;
-        var pdx3=player.x-ap.grp.position.x, pdz3=player.z-ap.grp.position.z;
-        if(pdx3*pdx3+pdz3*pdz3<4900){ ap.mixer.update(ap.mixerDt); ap.mixerDt=0; }
+        if(dist2<1600){ ap.mixer.update(ap.mixerDt); ap.mixerDt=0; }
         else if(ap.mixerDt>2) ap.mixerDt=2; // cap the catch-up jump
       }
-      ap.body.rotation.z=sw*0.045; // waddle sway
-      ap.body.position.y=Math.abs(sw)*(ap.isSack?0.035:0.015);
+      if(ap.role!=='bike'){
+        ap.body.rotation.z=sw*0.045; // waddle sway
+        ap.body.position.y=Math.abs(sw)*(ap.isSack?0.035:0.015);
+      }
     }
   }
   return {
@@ -10819,6 +11129,274 @@ var LoopSystem=(function(){
 window.__LOOP__=LoopSystem; // headless verification hook, same spirit as __GTA__
 
 
+
+/* ================= COOL SYSTEM =================
+   Six dusk-life touches, one self-contained system, all
+   pooled and cheap (no new lights, no downloads):
+   1. Fireflies drifting over the town's green edges.
+   2. Shooting stars streaking the sky dome now and then.
+   3. Emote bubbles (music notes, hearts, stars) popping
+      over Sackboys, Pikachus and their cats.
+   4. Near-miss cash: thread past a car at speed without
+      touching it and get paid for the nerve.
+   5. Exhaust backfire flames when you lift off at high rpm.
+   6. A bird flock circling the borough at dusk, wings
+      flapping, silhouetted against the sky.
+   Everything sleeps when it is far from the player or the
+   quality tier is minimal, per the performance rules. */
+var CoolSystem=(function(){
+  var built=false, fireflies=null, ffBase=null, ffPhase=null;
+  var meteors=[], meteorT=5;
+  var emotes=[], emoteTexs=[], emoteT=2;
+  var birds=null, birdPos=null, birdAng=0;
+  var flames=[], prevThrottle=0, flameCd=0;
+  var nearCd=0;
+  var _v=new THREE.Vector3(), _v2=new THREE.Vector3();
+  function glowTex(inner,outer){
+    return makeTex(64,64,function(g,w,h){
+      var gr=g.createRadialGradient(32,32,2,32,32,30);
+      gr.addColorStop(0,inner); gr.addColorStop(1,outer);
+      g.fillStyle=gr; g.fillRect(0,0,w,h);
+    });
+  }
+  function build(){
+    built=true;
+    /* 1. fireflies: one Points cloud over the town */
+    var N=140, pos=new Float32Array(N*3);
+    ffBase=new Float32Array(N*3); ffPhase=new Float32Array(N);
+    for(var i=0;i<N;i++){
+      ffBase[i*3]=-62+Math.random()*130;
+      ffBase[i*3+1]=0.4+Math.random()*2.0;
+      ffBase[i*3+2]=16+Math.random()*78;
+      ffPhase[i]=Math.random()*20;
+    }
+    pos.set(ffBase);
+    var fgeo=new THREE.BufferGeometry();
+    fgeo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    fireflies=new THREE.Points(fgeo,new THREE.PointsMaterial({
+      size:0.22,map:glowTex('rgba(255,240,170,1)','rgba(255,200,60,0)'),
+      transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0.9}));
+    fireflies.frustumCulled=false;
+    scene.add(fireflies);
+    /* 2. shooting stars: two pooled streak sprites in the sky group */
+    var streakTex=makeTex(256,32,function(g,w,h){
+      var gr=g.createLinearGradient(0,0,w,0);
+      gr.addColorStop(0,'rgba(255,255,255,0)');
+      gr.addColorStop(0.75,'rgba(200,220,255,0.55)');
+      gr.addColorStop(1,'rgba(255,255,255,1)');
+      g.fillStyle=gr;
+      g.beginPath(); g.ellipse(w/2,h/2,w/2,h/5,0,0,Math.PI*2); g.fill();
+    });
+    for(var m=0;m<2;m++){
+      var spr=new THREE.Sprite(new THREE.SpriteMaterial({map:streakTex,transparent:true,
+        depthWrite:false,blending:THREE.AdditiveBlending,opacity:0,rotation:-0.5}));
+      spr.scale.set(16,1.1,1); spr.visible=false;
+      if(skyGroup) skyGroup.add(spr); else scene.add(spr);
+      meteors.push({spr:spr,life:0,max:1.25,vx:0,vy:0});
+    }
+    /* 3. emote bubbles */
+    ['♪','♥','★','!','?'].forEach(function(ch,ci){
+      emoteTexs.push(makeTex(96,96,function(g,w,h){
+        g.fillStyle='rgba(250,248,240,0.95)';
+        g.beginPath(); g.arc(48,44,34,0,Math.PI*2); g.fill();
+        g.beginPath(); g.moveTo(38,72); g.lineTo(48,90); g.lineTo(58,72); g.fill();
+        g.fillStyle=['#e2543e','#e2547e','#f0a832','#3e7fe2','#37a35c'][ci];
+        g.font='700 44px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+        g.fillText(ch,48,46);
+      }));
+    });
+    for(var e=0;e<8;e++){
+      var es=new THREE.Sprite(new THREE.SpriteMaterial({map:emoteTexs[0],transparent:true,depthWrite:false,opacity:0}));
+      es.scale.set(0.42,0.42,1); es.visible=false; scene.add(es);
+      emotes.push({spr:es,life:0,max:1.7,ped:null});
+    }
+    /* 5. backfire flames: two pooled additive sprites */
+    var flameTex2=makeTex(128,64,function(g,w,h){
+      var gr=g.createRadialGradient(96,32,2,80,32,58);
+      gr.addColorStop(0,'rgba(255,255,240,1)');
+      gr.addColorStop(0.3,'rgba(255,190,80,0.9)');
+      gr.addColorStop(0.65,'rgba(240,90,30,0.55)');
+      gr.addColorStop(1,'rgba(120,40,160,0)');
+      g.fillStyle=gr;
+      g.beginPath(); g.ellipse(64,32,62,20,0,0,Math.PI*2); g.fill();
+    });
+    for(var f=0;f<2;f++){
+      var fs=new THREE.Sprite(new THREE.SpriteMaterial({map:flameTex2,transparent:true,
+        depthWrite:false,blending:THREE.AdditiveBlending,opacity:0}));
+      fs.visible=false; scene.add(fs);
+      flames.push({spr:fs,life:0,max:0.20});
+    }
+    /* 6. bird flock: one dynamic triangle mesh, 14 birds */
+    birdPos=new Float32Array(14*2*3*3);
+    var bgeo=new THREE.BufferGeometry();
+    bgeo.setAttribute('position',new THREE.BufferAttribute(birdPos,3));
+    birds=new THREE.Mesh(bgeo,new THREE.MeshBasicMaterial({color:0x14161e,side:THREE.DoubleSide,fog:false}));
+    birds.frustumCulled=false;
+    scene.add(birds);
+  }
+  function update(dt,t){
+    if(!built){ try{ build(); }catch(e){ ErrorGuard.report(e,'cool-build'); built=true; } return; }
+    var px=player.x, pz=player.z;
+    /* fireflies wander and breathe */
+    if(fireflies){
+      var pos=fireflies.geometry.attributes.position;
+      for(var i=0;i<ffPhase.length;i++){
+        var ph=ffPhase[i];
+        pos.array[i*3]  =ffBase[i*3]  +Math.sin(t*0.35+ph)*1.6;
+        pos.array[i*3+1]=ffBase[i*3+1]+Math.sin(t*0.9+ph*2.1)*0.35;
+        pos.array[i*3+2]=ffBase[i*3+2]+Math.cos(t*0.28+ph)*1.6;
+      }
+      pos.needsUpdate=true;
+      fireflies.material.opacity=0.65+Math.sin(t*2.3)*0.3;
+      fireflies.visible=pz>6; // town only; the garage is indoors
+    }
+    /* shooting stars */
+    meteorT-=dt;
+    if(meteorT<=0){
+      meteorT=7+Math.random()*10;
+      for(var m=0;m<meteors.length;m++){
+        if(meteors[m].life>0) continue;
+        var mt=meteors[m];
+        mt.life=mt.max;
+        mt.spr.position.set(-40+Math.random()*50,34+Math.random()*22,-55+Math.random()*30);
+        mt.vx=26+Math.random()*14; mt.vy=-13-Math.random()*6;
+        mt.spr.material.rotation=Math.atan2(mt.vy,mt.vx);
+        mt.spr.visible=true;
+        break;
+      }
+    }
+    meteors.forEach(function(mt){
+      if(mt.life<=0) return;
+      mt.life-=dt;
+      mt.spr.position.x+=mt.vx*dt; mt.spr.position.y+=mt.vy*dt;
+      mt.spr.material.opacity=Math.max(0,Math.sin(Math.PI*(1-mt.life/mt.max)))*0.95;
+      if(mt.life<=0) mt.spr.visible=false;
+    });
+    /* emote bubbles over the street walkers */
+    emoteT-=dt;
+    if(emoteT<=0){
+      emoteT=2.2+Math.random()*3.2;
+      var peds=TrafficSystem.ambPeds(), near=[];
+      for(var p=0;p<peds.length;p++){
+        var pp=peds[p];
+        if(pp.down>0||!pp.grp.visible) continue;
+        var dx=pp.grp.position.x-px, dz=pp.grp.position.z-pz;
+        if(dx*dx+dz*dz<1600) near.push(pp);
+      }
+      if(near.length){
+        for(var e=0;e<emotes.length;e++){
+          if(emotes[e].life>0) continue;
+          var em=emotes[e];
+          em.ped=near[(Math.random()*near.length)|0];
+          em.life=em.max;
+          em.spr.material.map=emoteTexs[(Math.random()*emoteTexs.length)|0];
+          em.spr.visible=true;
+          break;
+        }
+      }
+    }
+    emotes.forEach(function(em){
+      if(em.life<=0) return;
+      em.life-=dt;
+      if(!em.ped||em.ped.down>0){ em.life=0; em.spr.visible=false; return; }
+      var gp=em.ped.grp.position, rise=1-em.life/em.max;
+      em.spr.position.set(gp.x,(em.ped.isSack?1.75:1.5)+(em.ped.role==='bike'?0.4:0)+rise*0.35,gp.z);
+      var sc=0.34+Math.sin(Math.min(1,rise*3)*Math.PI*0.5)*0.12;
+      em.spr.scale.set(sc,sc,1);
+      em.spr.material.opacity=em.life<0.4?em.life/0.4:1;
+      if(em.life<=0) em.spr.visible=false;
+    });
+    /* bird flock circling the borough */
+    if(birds){
+      birdAng+=dt*0.045;
+      var cx=px+Math.cos(birdAng)*52, cz=pz+Math.sin(birdAng)*52, cy=33+Math.sin(t*0.23)*2.5;
+      var hx=-Math.sin(birdAng), hz=Math.cos(birdAng); // heading tangent
+      var sx=-hz, sz=hx; // side
+      var o=0;
+      for(var b=0;b<14;b++){
+        var row=Math.ceil(b/2), side=(b%2===0?-1:1)*(b===0?0:1);
+        var bx=cx-hx*row*1.7+sx*side*row*1.5;
+        var bz=cz-hz*row*1.7+sz*side*row*1.5;
+        var by=cy+Math.sin(t*1.7+b*1.3)*0.25-row*0.12;
+        var flap=Math.sin(t*9+b*0.9)*0.42;
+        /* two wing triangles: body point + wingtips */
+        birdPos[o++]=bx+hx*0.32; birdPos[o++]=by; birdPos[o++]=bz+hz*0.32;
+        birdPos[o++]=bx-hx*0.22; birdPos[o++]=by; birdPos[o++]=bz-hz*0.22;
+        birdPos[o++]=bx+sx*0.85; birdPos[o++]=by+flap; birdPos[o++]=bz+sz*0.85;
+        birdPos[o++]=bx+hx*0.32; birdPos[o++]=by; birdPos[o++]=bz+hz*0.32;
+        birdPos[o++]=bx-sx*0.85; birdPos[o++]=by+flap; birdPos[o++]=bz-sz*0.85;
+        birdPos[o++]=bx-hx*0.22; birdPos[o++]=by; birdPos[o++]=bz-hz*0.22;
+      }
+      birds.geometry.attributes.position.needsUpdate=true;
+      birds.visible=pz>6;
+    }
+    /* driving: near-miss cash + backfire flames */
+    if(nearCd>0) nearCd-=dt;
+    if(flameCd>0) flameCd-=dt;
+    if(DriveSystem.driving&&DriveSystem.veh&&DriveSystem.phys){
+      var veh=DriveSystem.veh, phys=DriveSystem.phys;
+      var gp2=veh.group.position, spd=Math.abs(DriveSystem.velMag);
+      if(spd>9&&nearCd<=0){
+        var tv=TrafficSystem.vehicles();
+        for(var vi=0;vi<tv.length;vi++){
+          var q=tv[vi];
+          if(q===veh||(q.state!=='traffic'&&q.state!=='parked')) continue;
+          var qx=q.group.position.x-gp2.x, qz=q.group.position.z-gp2.z;
+          var qd2=qx*qx+qz*qz;
+          if(qd2>64){ q.__nmArmed=false; q.__nmMin=99; continue; }
+          var fx=Math.sin(DriveSystem.heading), fz=Math.cos(DriveSystem.heading);
+          var ahead=qx*fx+qz*fz;
+          if(ahead>1.5&&qd2<64) q.__nmArmed=true;
+          if(q.__nmArmed){
+            var qd=Math.sqrt(qd2);
+            if(qd<(q.__nmMin||99)) q.__nmMin=qd;
+            if(ahead<-1.5){
+              q.__nmArmed=false;
+              if(q.__nmMin>2.1&&q.__nmMin<3.7){
+                var pay=q.__nmMin<2.7?25:15;
+                if(typeof GTASystem!=='undefined') GTASystem.earn(pay);
+                toast('NEAR MISS +$'+pay,1300);
+                nearCd=3.5;
+              }
+              q.__nmMin=99;
+            }
+          }
+        }
+      }
+      /* lift off at high rpm: pop a flame out the exhaust */
+      var th=phys.throttle||0;
+      if(prevThrottle>0.65&&th<0.2&&(phys.rpm||0)>0.52&&spd>6&&flameCd<=0){
+        flameCd=0.7;
+        var h=DriveSystem.heading;
+        var back=(veh.spec.L||4.6)/2+0.15;
+        var offs=(veh.spec.exhausts&&veh.spec.exhausts.length)?veh.spec.exhausts:[0.35];
+        for(var fi=0;fi<flames.length&&fi<offs.length;fi++){
+          var fl=flames[fi];
+          fl.life=fl.max;
+          fl.spr.position.set(
+            gp2.x-Math.sin(h)*back+Math.cos(h)*offs[fi],
+            0.34,
+            gp2.z-Math.cos(h)*back-Math.sin(h)*offs[fi]);
+          fl.spr.visible=true;
+        }
+      }
+      prevThrottle=th;
+    } else prevThrottle=0;
+    flames.forEach(function(fl){
+      if(fl.life<=0) return;
+      fl.life-=dt;
+      var u=1-fl.life/fl.max;
+      var sc=0.5+u*1.5;
+      fl.spr.scale.set(sc*1.6,sc*0.7,1);
+      fl.spr.material.opacity=(1-u)*0.95;
+      if(fl.life<=0) fl.spr.visible=false;
+    });
+  }
+  return {update:update,state:function(){ return {built:built,fireflies:!!fireflies,meteors:meteors.length,emotes:emotes.length,birds:!!birds,flames:flames.length}; }};
+})();
+window.__COOL__=CoolSystem; // headless verification hook, same spirit as __GTA__
+
+
 /* ================= PLAYER ================= */
 var player={x:0.4,z:7.6,yaw:0.12,pitch:-0.04};
 var keys={}, started=false;
@@ -11589,6 +12167,7 @@ function step(dt,t){
   SimulationSystem.guard('gta',function(){ GTASystem.update(dt,t); }); // v45: wanted level, police, damage, minimap, money
   SimulationSystem.guard('loop',function(){ LoopSystem.update(dt,t); }); // Slice 3: jobs, races, photo spots, shop HUD + persistence
   SimulationSystem.guard('apt-lux',function(){ ApartmentLux.update(dt,t); }); // v69: fans, fish, fireplace, vacuum — apartment only
+  SimulationSystem.guard('cool',function(){ CoolSystem.update(dt,t); }); // fireflies, meteors, emotes, birds, near-miss, backfire
 }
 
 buildAtmosphere();
