@@ -27,7 +27,7 @@
   #hud{position:fixed;inset:0;pointer-events:none;z-index:5;}
   #crosshair{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;
     background:rgba(255,255,255,.9);box-shadow:0 0 0 2px rgba(0,0,0,.45);opacity:0;transition:opacity .3s;}
-  body.playing #crosshair{opacity:1;}
+  body.playing #crosshair{opacity:0;} /* third person now — no crosshair */
 
   #muteBtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;pointer-events:auto;background:var(--plate);
     border:1px solid var(--line);border-radius:6px;color:var(--dim);padding:6px 11px;font-family:"Barlow Condensed","Arial Narrow",sans-serif;
@@ -265,6 +265,12 @@
     letter-spacing:.14em;color:var(--ink);opacity:0;transition:opacity .22s;pointer-events:none;
     white-space:nowrap;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
   #courseHud.show{opacity:1;}
+  #dragHud{position:absolute;left:50%;top:calc(208px + env(safe-area-inset-top));transform:translateX(-50%);
+    background:var(--plate);border:1px solid #ff5ca8;border-radius:8px;padding:5px 14px;
+    font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:16px;font-weight:700;
+    letter-spacing:.14em;color:var(--ink);opacity:0;transition:opacity .22s;pointer-events:none;
+    white-space:nowrap;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
+  #dragHud.show{opacity:1;}
   /* speedometer — bottom centre while driving; on touch it rides
      above the pedals so the thumbs never cover it */
   #speedo{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);
@@ -385,6 +391,27 @@
   .menuFoot{display:flex;flex-wrap:wrap;gap:10px 26px;font-size:13.5px;letter-spacing:.26em;color:#b9b5aa;padding-top:12px;}
   .menuFoot .fb{display:inline-block;background:#fff;color:#000;font-weight:800;padding:1px 7px;margin-right:2px;}
   #menuStatus{margin-left:auto;color:#9ccc65;font-weight:700;letter-spacing:.18em;white-space:nowrap;}
+  /* character select — the two of them stand in the live garage
+     behind this; the cards just name the choice */
+  #charScr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+    padding:calc(20px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom));
+    background:linear-gradient(rgba(5,5,8,.55),rgba(5,5,8,0) 34%,rgba(5,5,8,0) 58%,rgba(5,5,8,.82));
+    animation:menuIn .38s ease both;}
+  #charScr .charHead{font-size:clamp(30px,7vw,52px);font-weight:800;font-style:italic;letter-spacing:.01em;line-height:1;color:#fff;
+    text-shadow:-2px 0 0 #000,2px 0 0 #000,0 -2px 0 #000,0 2px 0 #000,0 6px 20px rgba(0,0,0,.85);text-align:center;}
+  #charScr .charHead span{color:#8ac249;}
+  #charScr .charSub{margin-top:8px;font-size:13px;font-weight:600;letter-spacing:.34em;text-indent:.34em;color:#d8d4c8;
+    text-shadow:0 2px 10px rgba(0,0,0,.9);text-align:center;}
+  #charCards{margin-top:auto;display:flex;gap:12px;width:min(620px,100%);}
+  .charCard{flex:1;background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.18);color:#e8e8e8;
+    padding:14px 10px 12px;cursor:pointer;text-align:center;font-family:inherit;
+    transition:background .12s ease,color .12s ease,border-color .12s ease;}
+  .charCard .cName{display:block;font-size:clamp(22px,5.4vw,34px);font-weight:800;font-style:italic;letter-spacing:.04em;line-height:1;}
+  .charCard .cTag{display:block;margin-top:5px;font-size:11.5px;font-weight:600;letter-spacing:.2em;color:#9a9a9a;}
+  .charCard.sel{background:#fff;color:#000;border-color:#fff;}
+  .charCard.sel .cTag{color:#444;}
+  #charFoot{margin-top:14px;font-size:12.5px;letter-spacing:.26em;color:#b9b5aa;text-align:center;}
+  #charFoot .fb{display:inline-block;background:#fff;color:#000;font-weight:800;padding:1px 7px;margin-right:2px;}
   @media (max-width:640px){
     .menuCols{margin-top:2vh;}
     #menuList li{padding:8px 11px 7px;}
@@ -431,6 +458,7 @@
   <div id="toast"></div>
   <div id="driftHud"><div class="dTop"><span class="dLabel">DRIFT</span><span id="driftAngle">0&deg;</span><span id="driftMult">x1</span></div><div id="driftPts">0</div><div id="driftBarWrap"><div id="driftBar"></div></div></div>
   <div id="courseHud"></div>
+  <div id="dragHud"></div>
   <div id="speedo"><span id="speedoNum">0</span><small><span id="speedoGear">N</span> &middot; KM/H <span id="speedoHb">&middot; HANDBRAKE</span></small></div>
   <div id="gtaHud"><div id="gtaStars"><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span></div><div id="gtaMoney">$200</div></div>
   <canvas id="minimap" width="296" height="296"></canvas>
@@ -502,6 +530,15 @@
       <div id="menuPanel"></div>
     </div>
     <div class="menuFoot"><span><span class="fb">&#9650;&#9660;</span> MOVE</span><span><span class="fb">&#10005;</span> SELECT</span><span><span class="fb">&#9719;</span> BACK</span><span id="menuStatus">WARMING UP…</span></div>
+  </div>
+  <div id="charScr" class="hidden">
+    <div class="charHead">CHOOSE YOUR <span>CHARACTER</span></div>
+    <div class="charSub">WHO'S DRIVING TONIGHT?</div>
+    <div id="charCards">
+      <button class="charCard sel" data-char="sack" type="button"><span class="cName">SACKBOY</span><span class="cTag">KNIT · BUTTON EYES · STITCHED SMILE</span></button>
+      <button class="charCard" data-char="pika" type="button"><span class="cName">PIKACHU</span><span class="cTag">ELECTRIC · RED CHEEKS · BIG ENERGY</span></button>
+    </div>
+    <div id="charFoot"><span class="fb">&#9664;&#9654;</span> CHOOSE &nbsp;<span class="fb">&#10005;</span> PLAY</div>
   </div>
 </div>
 
@@ -5901,8 +5938,11 @@ var CitySystem=(function(){
     }
     sky(-58,116,16,44,10); sky(-34,120,12,58,10); sky(-8,114,18,38,10); sky(20,119,13,52,10);
     sky(46,115,17,42,10); sky(70,118,12,60,10);
-    /* pass 1c: the east skyline moved beyond the drift park */
-    sky(144,80,10,48,14); sky(146,44,10,36,12); sky(143,8,10,54,12);
+    /* the east skyline beyond the drag strip's far fence,
+       and towers along the district's north line */
+    sky(506,80,10,48,14); sky(508,44,10,36,12); sky(505,8,10,54,12);
+    sky(120,117,14,46,10); sky(170,120,12,56,10); sky(230,115,16,40,10);
+    sky(300,119,13,52,10); sky(380,116,15,44,10); sky(450,120,12,58,10);
     sky(-96,76,10,42,14); sky(-98,40,10,56,12); sky(-95,6,10,34,12);
     // red aircraft beacons on the two tallest
     [[-34,57,120],[70,59,118]].forEach(function(b){
@@ -6496,31 +6536,33 @@ var FoliageSystem=(function(){
 })();
 window.__FOLIAGE__=FoliageSystem; // headless verification hook, same spirit as __DRIVE__
 
-/* ================= pass 1c: THE DRIFT PARK (DriftMapSystem) =================
-   CarX-style map layout, original to this town: the sealed
-   borough grid stays exactly as it was (garage, shops, park,
-   houses, traffic loops, ped loops, objective), and the z=52
-   street now runs east through a gap in the fence into a
-   purpose-built drift district — a wide entry straight under
-   an AUTO DREAM DRIFT PARK arch, a proper roundabout with a raised
-   island, a linked ribbon of sweeping S-corners and a hairpin
-   kerbed red/white on both sides, and a big parking-lot drift
-   pad with painted drift circles, a cone slalom and clipping
-   cones. A gated course links the lot: start/finish on the
-   entry straight, seven gates around the roundabout, through
-   the sweepers, across the pad and back out — timed, with a
-   cash + rep payout. Free-roam drifting (pass 1b) works
-   everywhere in here; the course is an invitation, not a gate.
-   Placement rules from the town audit still hold: every prop
-   stands on grass, kerb or pad edge — nothing in a road or on
-   a sidewalk — and the one town sign sits on the verge.
-   Performance: one group in the garage zone, ribbon/disc/pad
-   ground planes, instanced kerbs/cones/tires, two point
-   lights, no shadows cast. Its only per-frame work is the
-   course timer, the next-gate pulse and the island ring marker. */
+/* ================= THE DRIFT PARK + DRAG STRIP (DriftMapSystem) =================
+   Rebuilt at Collin's word: the old park's barriers got in the
+   way — kerb blocks with fat invisible colliders lined both
+   sides of every corner, cones sat all over the pad, and the
+   whole district was squeezed into x 72-132. Now the district
+   runs east to x 488 and everything is built to slide on:
+   - a big, wide drift circuit (16 m ribbon over a 23 m runoff
+     apron) with FLUSH painted red/white kerbs — paint only,
+     no colliders anywhere in the racing line;
+   - a huge open drift pad (84 x 28 m), painted circles, NO
+     cones, no perimeter walls — slide off any edge onto grass
+     or the next piece of asphalt;
+   - a drag strip entered off the pad's east end under a
+     gantry, with a working Christmas tree at the staging
+     lanes: stage in the box, wait for green, 220 m timed to
+     the finish gantry, long shutdown, turnaround apron and a
+     return road back west — top speed and back.
+   The only solid things out here are the district fence, light
+   poles and pines set well back on the grass, and tire walls
+   outside the fast corners / at the end of the shutdown.
+   Performance: instanced kerbs/tires/poles/pines, ribbon and
+   slab ground planes, three point lights, no shadows cast.
+   Per-frame work is the course timer, the next-gate pulse and
+   the drag tree state machine. */
 var DriftMapSystem=(function(){
   var g=new THREE.Group(); g.name='drift-park'; scene.add(g);
-  var kerbs=[], cones=[], tires=[]; // instanced transforms, filled as we build
+  var kerbs=[], tires=[], poles=[], pines=[]; // instanced transforms
   function box(w,h,d,mat,x,y,z,ry){
     var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
     m.position.set(x,y,z); if(ry) m.rotation.y=ry; g.add(m); return m;
@@ -6529,10 +6571,10 @@ var DriftMapSystem=(function(){
     var m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);
     m.rotation.x=-Math.PI/2; m.position.set(x,y,z); g.add(m); return m;
   }
+  var poleMatD=new THREE.MeshStandardMaterial({color:0x24262a,roughness:0.6,metalness:0.6});
   /* ---- ground: the district apron east of the town fence ---- */
-  flat(66,96,new THREE.MeshStandardMaterial({color:0x16211a,roughness:1}),102,-0.021,55);
-  /* ---- road paint: one canvas for every ribbon — asphalt,
-     white edge lines, amber centre dashes along its length ---- */
+  flat(424,96,new THREE.MeshStandardMaterial({color:0x16211a,roughness:1}),278,-0.021,55);
+  /* ---- road paint: one canvas for every ribbon ---- */
   var roadTex=makeTex(256,256,function(g2,w,h){
     g2.fillStyle='#222428'; g2.fillRect(0,0,w,h);
     for(var i=0;i<2600;i++){ g2.fillStyle='rgba(255,255,255,'+(Math.random()*0.05)+')';
@@ -6544,11 +6586,9 @@ var DriftMapSystem=(function(){
   roadTex.wrapT=THREE.RepeatWrapping;
   var roadMat=new THREE.MeshStandardMaterial({map:roadTex,roughness:0.97,
     polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
-  /* a road ribbon: a flat strip swept along a Catmull-Rom
-     centreline, UV v running with distance so the dashes and
-     edge lines follow the curve. Returns the curve so kerbs
-     can be laid along the same line. */
-  function ribbon(pts,width,y){
+  var runoffMat=new THREE.MeshStandardMaterial({color:0x1d1f23,roughness:1,
+    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  function ribbon(pts,width,y,mat){
     var v3=pts.map(function(p){ return new THREE.Vector3(p[0],0,p[1]); });
     var curve=new THREE.CatmullRomCurve3(v3,false,'catmullrom',0.35);
     var len=curve.getLength(), seg=Math.max(8,Math.round(len/2.2));
@@ -6565,182 +6605,175 @@ var DriftMapSystem=(function(){
     geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
     geo.setIndex(idx); geo.computeVertexNormals();
-    var m=new THREE.Mesh(geo,roadMat); m.renderOrder=1; g.add(m);
+    var m=new THREE.Mesh(geo,mat||roadMat); m.renderOrder=1; g.add(m);
     return curve;
   }
-  /* kerb blocks + square colliders down both edges of a ribbon,
-     leaving the mouths at each end open where it joins the
-     roundabout / pad */
-  function kerbRibbon(curve,width,t0,t1){
-    var len=curve.getLength(), steps=Math.floor(len*(t1-t0)/2.8);
+  /* flush painted kerbs along both edges — 7 cm tall paint
+     blocks you can drive straight over, NO colliders */
+  function kerbRibbon(curve,width){
+    var len=curve.getLength(), steps=Math.floor(len/2.8);
     for(var i=0;i<=steps;i++){
-      var t=t0+(t1-t0)*(steps?i/steps:0);
+      var t=steps?i/steps:0;
       var p=curve.getPointAt(t), tg=curve.getTangentAt(t);
-      var nx=tg.z, nz=-tg.x, off=width/2+0.85, ry=Math.atan2(-tg.z,tg.x);
+      var nx=tg.z, nz=-tg.x, off=width/2+0.45, ry=Math.atan2(-tg.z,tg.x);
       [-1,1].forEach(function(s){
-        var kx=p.x+nx*off*s, kz=p.z+nz*off*s;
-        kerbs.push({x:kx,z:kz,ry:ry,red:(i+(s>0?1:0))%2===0});
-        addCollider(kx,kz,1.18,1.18);
+        kerbs.push({x:p.x+nx*off*s,z:p.z+nz*off*s,ry:ry,red:(i+(s>0?1:0))%2===0});
       });
     }
   }
-  function kerbLine(x0,z0,x1,z1){
-    var dx=x1-x0, dz=z1-z0, len=Math.sqrt(dx*dx+dz*dz), steps=Math.floor(len/2.8);
-    var ry=Math.atan2(-dz,dx);
-    for(var i=0;i<=steps;i++){
-      var t=steps?i/steps:0;
-      kerbs.push({x:x0+dx*t,z:z0+dz*t,ry:ry,red:i%2===0});
-    }
-  }
-  /* ---- the entry straight: z=52 widened to 11 m from the
-     fence gap to the roundabout, kerbed both sides ---- */
-  ribbon([[68,52],[80,52],[92,52]],11,0.018);
-  kerbLine(74,58.35,88,58.35); kerbLine(74,45.65,88,45.65);
-  addCollider(81,58.35,7.4,0.45); addCollider(81,45.65,7.4,0.45);
-  /* ---- the roundabout: painted disc, raised island with a
-     red/white kerb ring and the amber ring marker on a pole ---- */
-  var RB={x:101,z:52,r:13};
-  var rbTex=makeTex(512,512,function(g2,w,h){
-    g2.fillStyle='#222428'; g2.fillRect(0,0,w,h);
-    for(var i=0;i<5200;i++){ g2.fillStyle='rgba(255,255,255,'+(Math.random()*0.05)+')';
-      g2.fillRect(Math.random()*w,Math.random()*h,2,2); }
-    g2.strokeStyle='rgba(236,233,224,0.85)'; g2.lineWidth=7;
-    g2.beginPath(); g2.arc(256,256,244,0,Math.PI*2); g2.stroke();
-    g2.strokeStyle='rgba(255,176,58,0.85)'; g2.lineWidth=6; g2.setLineDash([26,22]);
-    g2.beginPath(); g2.arc(256,256,168,0,Math.PI*2); g2.stroke();
-    g2.setLineDash([]);
-  });
-  var rbDisc=new THREE.Mesh(new THREE.CircleGeometry(RB.r,44),
-    new THREE.MeshStandardMaterial({map:rbTex,roughness:0.97,
-      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
-  rbDisc.rotation.x=-Math.PI/2; rbDisc.position.set(RB.x,0.019,RB.z); rbDisc.renderOrder=1; g.add(rbDisc);
-  var island=new THREE.Mesh(new THREE.CylinderGeometry(5,5.25,0.24,36),
-    new THREE.MeshStandardMaterial({color:0x3a3d42,roughness:0.95}));
-  island.position.set(RB.x,0.12,RB.z); g.add(island);
-  var islTex=makeTex(256,256,function(g2,w,h){
-    for(var i=0;i<16;i++){
-      g2.fillStyle=i%2?'#b02a20':'#e8e4da';
-      g2.beginPath(); g2.moveTo(128,128);
-      g2.arc(128,128,128,i*Math.PI/8,(i+1)*Math.PI/8); g2.closePath(); g2.fill();
-    }
-    g2.fillStyle='#2c2f34'; g2.beginPath(); g2.arc(128,128,104,0,Math.PI*2); g2.fill();
-  });
-  var islTop=new THREE.Mesh(new THREE.CircleGeometry(5.02,36),
-    new THREE.MeshStandardMaterial({map:islTex,roughness:0.95}));
-  islTop.rotation.x=-Math.PI/2; islTop.position.set(RB.x,0.245,RB.z); g.add(islTop);
-  for(var ia=0;ia<8;ia++){
-    var aa=ia*Math.PI/4;
-    addCollider(RB.x+Math.cos(aa)*4.55,RB.z+Math.sin(aa)*4.55,1.6,1.6);
-  }
-  /* no floating marker over the roundabout — the course is
-     found by driving into the park, not by following a beacon */
-  var poleMatD=new THREE.MeshStandardMaterial({color:0x24262a,roughness:0.6,metalness:0.6});
-  /* outer kerb ring, with mouths west (entry), north (sweepers)
-     and south (pad connector); the east side is closed */
-  for(var ka=0;ka<48;ka++){
-    var ang=ka/48*Math.PI*2, deg=ang*180/Math.PI;
-    var gapW=Math.abs(((deg-180+540)%360)-180)<26;
-    var gapN=Math.abs(((deg-90+540)%360)-180)<24;
-    var gapS=Math.abs(((deg-270+540)%360)-180)<24;
-    if(gapW||gapN||gapS) continue;
-    var kx2=RB.x+Math.cos(ang)*13.45, kz2=RB.z+Math.sin(ang)*13.45;
-    kerbs.push({x:kx2,z:kz2,ry:Math.atan2(-Math.cos(ang),-Math.sin(ang)),red:ka%2===0,short:true});
-    addCollider(kx2,kz2,0.95,0.95);
-  }
-  /* ---- the linked sweepers: north S-corners into the east
-     hairpin, down to the pad's north-east mouth. One ribbon,
-     kerbed both sides — a track, not a street. ---- */
-  var sweep=ribbon([[101,60],[101,72],[106,82],[116,88.5],[123,84],[126,74],[126,60],[121,48],[114,41]],9.5,0.018);
-  kerbRibbon(sweep,9.5,0.055,0.955);
-  /* ---- the pad connector: roundabout south exit to the pad ---- */
-  ribbon([[101,45],[101,35]],10,0.018);
-  kerbLine(95.35,44.5,95.35,38.6); kerbLine(106.65,44.5,106.65,38.6);
-  addCollider(95.35,41.5,0.45,3.2); addCollider(106.65,41.5,0.45,3.2);
-  /* ---- the drift pad: a parking lot built for sliding —
-     painted drift circles, bays along the south edge, a cone
-     slalom across the middle ---- */
-  var PAD={x:103,z:27,w:38,d:22};
-  var padTex=makeTex(1024,592,function(g2,w,h){
+  /* ---- the entry straight: z=52 widened to 14 m from the
+     fence gap, merging into the circuit's west side ---- */
+  ribbon([[64,52],[82,52],[100,52]],14,0.018);
+  /* ---- the circuit: one big flowing loop, 16 m wide over a
+     23 m runoff apron. North sweeper, top straight, east
+     hairpin, south straight back along the pad's north edge. */
+  var CIRCUIT=[[92,52],[112,55],[124,65],[130,78],[142,87],[163,90],[186,88],
+               [202,81],[211,69],[210,57],[199,50],[182,47],[162,47],[142,48],
+               [122,50],[104,52]];
+  ribbon(CIRCUIT,23,0.014,runoffMat);
+  var circuitCurve=ribbon(CIRCUIT,16,0.019);
+  kerbRibbon(circuitCurve,16);
+  /* connector: east hairpin down to the drag return road, so
+     circuit -> strip -> pad loops without backtracking */
+  ribbon([[212,64],[224,54],[233,40]],9.5,0.020);
+  /* ---- the drift pad: 84 x 28 m of open asphalt, painted
+     circles, nothing standing on it. No cones. No walls. ---- */
+  var PAD={x:126,z:28,w:84,d:28};
+  var padTex=makeTex(1536,512,function(g2,w,h){
     g2.fillStyle='#232529'; g2.fillRect(0,0,w,h);
-    for(var i=0;i<9000;i++){ g2.fillStyle='rgba(255,255,255,'+(Math.random()*0.045)+')';
+    for(var i=0;i<14000;i++){ g2.fillStyle='rgba(255,255,255,'+(Math.random()*0.045)+')';
       g2.fillRect(Math.random()*w,Math.random()*h,2,2); }
-    /* canvas top is the pad's south edge (plane UV) — bays there,
-       the north edge stays clear for the two mouths */
-    g2.strokeStyle='rgba(236,233,224,0.55)'; g2.lineWidth=5;
-    for(var bx=36;bx<w-20;bx+=82){ g2.beginPath(); g2.moveTo(bx,8); g2.lineTo(bx,150); g2.stroke(); }
-    g2.beginPath(); g2.moveTo(20,150); g2.lineTo(w-20,150); g2.stroke();
-    g2.strokeStyle='rgba(236,233,224,0.8)'; g2.lineWidth=6; g2.strokeRect(14,14,w-28,h-28);
+    g2.strokeStyle='rgba(236,233,224,0.8)'; g2.lineWidth=7; g2.strokeRect(16,16,w-32,h-32);
     function ring(cx,cy,r,col,dash){
-      g2.strokeStyle=col; g2.lineWidth=9; g2.setLineDash(dash||[]);
+      g2.strokeStyle=col; g2.lineWidth=11; g2.setLineDash(dash||[]);
       g2.beginPath(); g2.arc(cx,cy,r,0,Math.PI*2); g2.stroke(); g2.setLineDash([]);
     }
-    ring(300,360,148,'rgba(255,176,58,0.85)',[34,20]);
-    ring(300,360,92,'rgba(236,233,224,0.5)');
-    ring(740,350,112,'rgba(255,92,168,0.75)',[30,18]);
-    ring(740,350,64,'rgba(236,233,224,0.5)');
-    g2.fillStyle='rgba(236,233,224,0.16)';
-    g2.font='700 92px "Barlow Condensed","Arial Narrow",sans-serif';
-    g2.textAlign='center'; g2.fillText('DRIFT PAD',w/2,262);
+    ring(300,256,190,'rgba(255,176,58,0.85)',[42,24]);
+    ring(300,256,118,'rgba(236,233,224,0.5)');
+    ring(768,256,215,'rgba(255,92,168,0.75)',[38,22]);
+    ring(768,256,132,'rgba(236,233,224,0.5)');
+    ring(1236,256,190,'rgba(94,200,255,0.7)',[42,24]);
+    ring(1236,256,118,'rgba(236,233,224,0.5)');
+    /* canvas top is the pad's south edge, so rotate the text
+       to read for a driver heading east across the pad */
+    g2.save(); g2.translate(w/2,h/2); g2.rotate(Math.PI);
+    g2.fillStyle='rgba(236,233,224,0.15)';
+    g2.font='700 120px "Barlow Condensed","Arial Narrow",sans-serif';
+    g2.textAlign='center'; g2.textBaseline='middle';
+    g2.fillText('DRIFT PAD',0,0); g2.restore();
   });
   var pad=new THREE.Mesh(new THREE.PlaneGeometry(PAD.w,PAD.d),
     new THREE.MeshStandardMaterial({map:padTex,roughness:0.97,
       polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
   pad.rotation.x=-Math.PI/2; pad.position.set(PAD.x,0.017,PAD.z); pad.renderOrder=1; g.add(pad);
-  /* pad perimeter kerbs: south/east/west closed, north closed
-     except the connector mouth (x 96–106) and the sweeper
-     mouth (x 108–116) */
-  kerbLine(85,15.15,121,15.15); addCollider(PAD.x,15.15,19.4,0.45);
-  kerbLine(122.85,17,122.85,37); addCollider(122.85,PAD.z,0.45,11.4);
-  kerbLine(83.15,17,83.15,37); addCollider(83.15,PAD.z,0.45,11.4);
-  kerbLine(84.5,38.85,95.5,38.85); addCollider(90,38.85,6.4,0.45);
-  kerbLine(116.5,38.85,121.5,38.85); addCollider(119,38.85,3.4,0.45);
-  addCollider(107,38.85,1.2,0.45); kerbs.push({x:107,z:38.85,ry:0,red:true});
-  /* cones: slalom across the pad, rings around the drift
-     circles, clipping cones on the sweeper apexes and the
-     roundabout island edge. Paint-and-plastic only — no
-     colliders, clipping one costs nothing but pride. */
-  for(var si=0;si<5;si++) cones.push({x:92+si*5.5,z:27+(si%2?2.6:-2.6)});
-  for(var ci=0;ci<8;ci++){
-    var ca=ci/8*Math.PI*2;
-    cones.push({x:95.1+Math.cos(ca)*5.6,z:29.4+Math.sin(ca)*5.6});
-    cones.push({x:111.5+Math.cos(ca)*4.3,z:29+Math.sin(ca)*4.3});
+  /* ---- the drag strip + return road: one long slab off the
+     pad's east end. Drag lanes centred z=24 (stage line
+     x=190, finish x=410 — a 220 m timed run), shutdown to
+     the turnaround apron, return road centred z=37.5 back
+     west into the pad. Painted everything, walled nothing. */
+  var DRAG={stageX:190,finishX:410,z:24};
+  var slabTex=makeTex(2048,256,function(g2,w,h){
+    var X=function(x){ return (x-164)/306*w; };        // slab x 164..470
+    var Y=function(z){ return (z-15)/28*h; };          // slab z 15..43, canvas top = south
+    g2.fillStyle='#222428'; g2.fillRect(0,0,w,h);
+    for(var i=0;i<16000;i++){ g2.fillStyle='rgba(255,255,255,'+(Math.random()*0.045)+')';
+      g2.fillRect(Math.random()*w,Math.random()*h,2,2); }
+    function line(z,col,lw,dash){
+      g2.strokeStyle=col; g2.lineWidth=lw; g2.setLineDash(dash||[]);
+      g2.beginPath(); g2.moveTo(0,Y(z)); g2.lineTo(w,Y(z)); g2.stroke(); g2.setLineDash([]);
+    }
+    /* drag lanes */
+    line(17.3,'rgba(236,233,224,0.9)',5);
+    line(30.7,'rgba(236,233,224,0.9)',5);
+    line(24,'rgba(255,176,58,0.85)',4,[36,26]);
+    /* rubber laid down in both lanes off the line */
+    g2.fillStyle='rgba(10,10,12,0.55)';
+    [20.5,27.5].forEach(function(lz){
+      g2.fillRect(X(176),Y(lz)-16,X(300)-X(176),9);
+      g2.fillRect(X(176),Y(lz)+7,X(300)-X(176),9);
+    });
+    /* burnout box + staging box */
+    g2.strokeStyle='rgba(94,200,255,0.8)'; g2.lineWidth=4;
+    g2.strokeRect(X(167),Y(17.6),X(175)-X(167),Y(30.4)-Y(17.6));
+    g2.strokeStyle='rgba(47,224,122,0.95)'; g2.lineWidth=5;
+    g2.strokeRect(X(178),Y(17.6),X(190)-X(178),Y(30.4)-Y(17.6));
+    /* distance lines every 50 m */
+    g2.fillStyle='rgba(236,233,224,0.5)';
+    [240,290,340,390].forEach(function(dx){ g2.fillRect(X(dx),Y(17.3),3,Y(30.7)-Y(17.3)); });
+    /* finish checkers */
+    for(var r=0;r<8;r++) for(var c=0;c<2;c++){
+      g2.fillStyle=(r+c)%2?'#e8e4da':'#141518';
+      g2.fillRect(X(408)+c*7,Y(17.3)+r*((Y(30.7)-Y(17.3))/8),7,(Y(30.7)-Y(17.3))/8);
+    }
+    /* shutdown chevrons, fading east */
+    g2.strokeStyle='rgba(255,176,58,0.55)'; g2.lineWidth=7;
+    for(var cx=424;cx<466;cx+=14){
+      g2.beginPath(); g2.moveTo(X(cx),Y(19)); g2.lineTo(X(cx+7),Y(24)); g2.lineTo(X(cx),Y(29)); g2.stroke();
+    }
+    /* median hatch between strip and return road */
+    g2.save(); g2.beginPath(); g2.rect(0,Y(31.2),w,Y(32.8)-Y(31.2)); g2.clip();
+    g2.strokeStyle='rgba(255,176,58,0.5)'; g2.lineWidth=5;
+    for(var hx=-20;hx<w;hx+=34){ g2.beginPath(); g2.moveTo(hx,Y(33.2)); g2.lineTo(hx+22,Y(30.8)); g2.stroke(); }
+    g2.restore();
+    /* return road */
+    line(33.3,'rgba(236,233,224,0.75)',4);
+    line(41.7,'rgba(236,233,224,0.75)',4);
+    line(37.5,'rgba(255,176,58,0.7)',4,[36,26]);
+    /* westbound arrows on the return road */
+    g2.fillStyle='rgba(236,233,224,0.65)';
+    [250,330,410].forEach(function(ax){
+      var px=X(ax), py=Y(37.5);
+      g2.beginPath(); g2.moveTo(px-26,py); g2.lineTo(px+6,py-13); g2.lineTo(px+6,py-5);
+      g2.lineTo(px+30,py-5); g2.lineTo(px+30,py+5); g2.lineTo(px+6,py+5); g2.lineTo(px+6,py+13);
+      g2.closePath(); g2.fill();
+    });
+    /* labels, rotated to read eastbound */
+    function label(txt,x,z,size,col){
+      g2.save(); g2.translate(X(x),Y(z)); g2.rotate(Math.PI);
+      g2.fillStyle=col; g2.font='700 '+size+'px "Barlow Condensed","Arial Narrow",sans-serif';
+      g2.textAlign='center'; g2.textBaseline='middle'; g2.fillText(txt,0,0); g2.restore();
+    }
+    label('STAGE',184,24,30,'rgba(47,224,122,0.9)');
+    label('DRAG STRIP',262,24,44,'rgba(236,233,224,0.20)');
+    label('FINISH',404,24,30,'rgba(236,233,224,0.85)');
+    label('SHUTDOWN',440,24,30,'rgba(255,176,58,0.8)');
+    label('RETURN',330,37.5,30,'rgba(236,233,224,0.35)');
+  });
+  var slab=new THREE.Mesh(new THREE.PlaneGeometry(306,28),
+    new THREE.MeshStandardMaterial({map:slabTex,roughness:0.97,
+      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
+  slab.rotation.x=-Math.PI/2; slab.position.set(317,0.019,29); slab.renderOrder=1; g.add(slab);
+  /* turnaround apron at the far end */
+  flat(18,30,runoffMat,476,0.016,29);
+  /* tire walls: outside the east hairpin, across the end of
+     the shutdown, and along the pad's west runoff — all well
+     clear of any racing line */
+  function tireWall(x0,z0,x1,z1,step){
+    var len=Math.hypot(x1-x0,z1-z0), n=Math.max(1,Math.round(len/step));
+    for(var i=0;i<=n;i++){
+      var x=x0+(x1-x0)*i/n, z=z0+(z1-z0)*i/n;
+      for(var ti=0;ti<3;ti++) tires.push({x:x,z:z,y:0.17+ti*0.33,red:ti===1});
+      addCollider(x,z,0.55,0.55);
+    }
   }
-  [[104.6,79.5],[114.5,86.8],[122.6,80.5],[123.4,66],[119.5,50.5]].forEach(function(p){
-    cones.push({x:p[0],z:p[1]});
-  });
-  for(var ri=0;ri<4;ri++){
-    var ra=ri*Math.PI/2+Math.PI/4;
-    cones.push({x:RB.x+Math.cos(ra)*6.1,z:RB.z+Math.sin(ra)*6.1});
-  }
-  /* tire stacks guarding the hairpin, the mouths and pad corners */
-  [[129.6,68],[128.8,79],[92.5,60.5],[109.5,60.5],[84.5,39.8],[121.5,39.8],[84.5,14.2],[121.5,14.2]].forEach(function(p){
-    for(var ti=0;ti<3;ti++) tires.push({x:p[0],z:p[1],y:0.17+ti*0.33,red:ti===1});
-    addCollider(p[0],p[1],0.55,0.55);
-  });
-  /* floodlights: emissive heads + glow, two real point lights */
-  [[88,40.5],[118,40.5],[86,13.6],[120,13.6],[93.5,71],[117,93.5]].forEach(function(p){
-    var fp=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.1,6.4,8),poleMatD);
-    fp.position.set(p[0],3.2,p[1]); g.add(fp);
-    addCollider(p[0],p[1],0.14,0.14);
-    box(0.95,0.16,0.34,new THREE.MeshStandardMaterial({color:0x554a33,emissive:0xffc37a,emissiveIntensity:2.6}),p[0],6.45,p[1]);
-    var fg=glowSprite(0xffc37a,4.2,0.34); fg.position.set(p[0],6.35,p[1]); g.add(fg);
-  });
-  var padLight=new THREE.PointLight(0xffc37a,70,46,1.8); padLight.position.set(PAD.x,7.5,PAD.z); g.add(padLight);
-  var rbLight=new THREE.PointLight(0xffb03a,55,38,1.9); rbLight.position.set(RB.x,7.5,RB.z); g.add(rbLight);
-  /* pines on the grass that is left — infield and west verge */
-  var pineMatD=new THREE.MeshStandardMaterial({color:0x152419,roughness:1});
-  var trunkMatD=new THREE.MeshStandardMaterial({color:0x2c2119,roughness:1});
-  [[79,70],[84,85],[78,94],[91,95],[79,27],[79,19],[112,95]].forEach(function(p,i){
-    var cone=new THREE.Mesh(new THREE.ConeGeometry(1.6+((i*31)%10)/10*0.5,4.8,7),pineMatD);
-    cone.position.set(p[0],2.4,p[1]); g.add(cone);
-    var cone2=new THREE.Mesh(new THREE.ConeGeometry(1.05,2.7,7),pineMatD);
-    cone2.position.set(p[0],4.5,p[1]); g.add(cone2);
-    var trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,0.7,7),trunkMatD);
-    trunk.position.set(p[0],0.35,p[1]); g.add(trunk);
+  tireWall(222,54,224,78,4);
+  tireWall(481,16,481,42,4.3);
+  tireWall(80.5,18,80.5,38,5);
+  /* floodlight poles, set back on the grass — instanced */
+  [[82,44],[82,13],[162,68],[224,84],[162,99],[196,13.4],[244,13.4],[292,13.4],
+   [340,13.4],[388,13.4],[436,13.4],[220,44.6],[316,44.6],[412,44.6],[468,44.6]
+  ].forEach(function(p){ poles.push({x:p[0],z:p[1]}); addCollider(p[0],p[1],0.14,0.14); });
+  var padLight=new THREE.PointLight(0xffc37a,110,88,1.8); padLight.position.set(150,8.5,52); g.add(padLight);
+  var dragLight=new THREE.PointLight(0xffc37a,80,58,1.8); dragLight.position.set(212,8.5,24); g.add(dragLight);
+  var farLight=new THREE.PointLight(0xffb03a,90,66,1.8); farLight.position.set(414,8.5,29); g.add(farLight);
+  /* pines on the grass that is left — infield and verges */
+  [[148,64],[176,66],[162,76],[79,68],[79,84],[79,30],[238,76],[246,60],
+   [240,92],[268,48],[340,48],[420,48]].forEach(function(p,i){
+    pines.push({x:p[0],z:p[1],r:1.5+((i*31)%10)/10*0.5});
     addCollider(p[0],p[1],0.3,0.3);
   });
   /* ---- the arch over the entry + start/finish line ---- */
-  [45.4,58.6].forEach(function(pz){
+  [44.4,59.6].forEach(function(pz){
     var post=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.17,5.4,8),poleMatD);
     post.position.set(76,2.7,pz); g.add(post);
     addCollider(76,pz,0.22,0.22);
@@ -6756,20 +6789,95 @@ var DriftMapSystem=(function(){
   });
   var archMat=new THREE.MeshBasicMaterial({map:archTex});
   [-1,1].forEach(function(s){
-    var banner=new THREE.Mesh(new THREE.PlaneGeometry(13.2,1.65),archMat);
+    var banner=new THREE.Mesh(new THREE.PlaneGeometry(15.2,1.65),archMat);
     banner.position.set(76+s*0.06,4.75,52); banner.rotation.y=s<0?-Math.PI/2:Math.PI/2; g.add(banner);
   });
-  box(0.16,0.16,13.4,poleMatD,76,5.62,52);
+  box(0.16,0.16,15.4,poleMatD,76,5.62,52);
   var startTex=makeTex(64,256,function(g2,w,h){
     for(var r=0;r<8;r++) for(var c=0;c<2;c++){
       g2.fillStyle=(r+c)%2?'#e8e4da':'#141518'; g2.fillRect(c*32,r*32,32,32);
     }
   });
-  var startLine=flat(1.7,11,new THREE.MeshStandardMaterial({map:startTex,roughness:0.9,
+  var startLine=flat(1.7,14,new THREE.MeshStandardMaterial({map:startTex,roughness:0.9,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),80,0.03,52);
   startLine.renderOrder=2;
-  /* ---- town dressing: chevron paint on the z=52 street
-     pointing east, and a verge sign before the fence gap ---- */
+  /* ---- drag gantry over the staging lanes + finish gantry ---- */
+  function gantry(x,txt,sub){
+    [14.4,33.6].forEach(function(pz){
+      var post=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.16,5.6,8),poleMatD);
+      post.position.set(x,2.8,pz); g.add(post);
+      addCollider(x,pz,0.2,0.2);
+    });
+    var tex=makeTex(1024,128,function(g2,w,h){
+      g2.fillStyle='#0b0c0e'; g2.fillRect(0,0,w,h);
+      g2.strokeStyle='rgba(47,224,122,0.55)'; g2.lineWidth=3; g2.strokeRect(6,6,w-12,h-12);
+      g2.textAlign='center';
+      g2.fillStyle='#f3e7cf'; g2.font='700 60px "Barlow Condensed","Arial Narrow",sans-serif';
+      g2.fillText(txt,w/2,62);
+      g2.fillStyle='#2fe07a'; g2.font='700 34px "Barlow Condensed","Arial Narrow",sans-serif';
+      g2.fillText(sub,w/2,106);
+    });
+    var mat=new THREE.MeshBasicMaterial({map:tex});
+    [-1,1].forEach(function(s){
+      var banner=new THREE.Mesh(new THREE.PlaneGeometry(19.2,1.65),mat);
+      banner.position.set(x+s*0.06,4.85,24); banner.rotation.y=s<0?-Math.PI/2:Math.PI/2; g.add(banner);
+    });
+    box(0.16,0.16,19.4,poleMatD,x,5.72,24);
+  }
+  gantry(194,'DRAG STRIP','S T A G E   ·   W A I T   F O R   G R E E N');
+  gantry(410,'FINISH','2 2 0   M E T R E S');
+  /* distance boards on the south verge */
+  [[240,'50'],[290,'100'],[340,'150'],[390,'200']].forEach(function(bd){
+    var tex=makeTex(128,128,function(g2,w,h){
+      g2.fillStyle='#0d1410'; g2.fillRect(0,0,w,h);
+      g2.strokeStyle='#ffb03a'; g2.lineWidth=5; g2.strokeRect(5,5,w-10,h-10);
+      g2.fillStyle='#f3e7cf'; g2.font='700 52px "Barlow Condensed","Arial Narrow",sans-serif';
+      g2.textAlign='center'; g2.fillText(bd[1],w/2,66);
+      g2.fillStyle='#ffb03a'; g2.font='700 30px "Barlow Condensed","Arial Narrow",sans-serif';
+      g2.fillText('METRES',w/2,104);
+    });
+    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,1.5,6),poleMatD);
+    post.position.set(bd[0],0.75,13.6); g.add(post);
+    addCollider(bd[0],13.6,0.08,0.08);
+    var board=new THREE.Mesh(new THREE.PlaneGeometry(1.15,1.15),
+      new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));
+    board.position.set(bd[0],1.85,13.6); board.rotation.y=-Math.PI/2+0.35; g.add(board);
+  });
+  /* ---- the Christmas tree: stage pair, three ambers, green,
+     red — on the median between the lanes, facing the staged
+     car. Emissive discs toggled by the drag state machine. ---- */
+  var treeMats={};
+  (function buildTree(){
+    var tx=190.6, tz=24;
+    var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.07,2.7,8),poleMatD);
+    pole.position.set(tx,1.35,tz); g.add(pole);
+    box(0.5,0.18,0.9,poleMatD,tx,0.09,tz);
+    box(0.16,1.95,0.64,new THREE.MeshStandardMaterial({color:0x101114,roughness:0.6}),tx,1.72,tz);
+    addCollider(tx,tz,0.2,0.42);
+    function lamp(name,y,z,col){
+      var m=new THREE.MeshStandardMaterial({color:0x1a1c1f,emissive:col,emissiveIntensity:0.06,roughness:0.4});
+      var disc=new THREE.Mesh(new THREE.CylinderGeometry(0.115,0.115,0.07,14),m);
+      disc.rotation.z=Math.PI/2; disc.position.set(tx-0.1,y,z); g.add(disc);
+      treeMats[name]=m;
+    }
+    lamp('stageL',2.52,tz-0.17,0xffb03a);
+    lamp('stageR',2.52,tz+0.17,0xffb03a);
+    lamp('amber1',2.18,tz,0xff9a1f);
+    lamp('amber2',1.88,tz,0xff9a1f);
+    lamp('amber3',1.58,tz,0xff9a1f);
+    lamp('green',1.24,tz,0x2fe07a);
+    lamp('red',0.94,tz,0xff3524);
+  })();
+  function setTree(stage,ambers,green,red){
+    treeMats.stageL.emissiveIntensity=stage?3.2:0.06;
+    treeMats.stageR.emissiveIntensity=stage?3.2:0.06;
+    treeMats.amber1.emissiveIntensity=ambers>=1?3.4:0.06;
+    treeMats.amber2.emissiveIntensity=ambers>=2?3.4:0.06;
+    treeMats.amber3.emissiveIntensity=ambers>=3?3.4:0.06;
+    treeMats.green.emissiveIntensity=green?3.6:0.06;
+    treeMats.red.emissiveIntensity=red?3.6:0.06;
+  }
+  /* ---- town dressing: chevrons + verge sign (unchanged) ---- */
   var chevTex=makeTex(128,128,function(g2,w,h){
     g2.clearRect(0,0,w,h);
     g2.strokeStyle='rgba(255,176,58,0.85)'; g2.lineWidth=17; g2.lineCap='square';
@@ -6797,17 +6905,18 @@ var DriftMapSystem=(function(){
   var dirSign=new THREE.Mesh(new THREE.PlaneGeometry(3.1,0.97),
     new THREE.MeshBasicMaterial({map:signTexD,side:THREE.DoubleSide}));
   dirSign.position.set(58,2.45,57.6); dirSign.rotation.y=-Math.PI/2+0.25; g.add(dirSign);
-  /* ---- the district fence: east wall + north/south extensions
-     of the town fence line ---- */
+  /* ---- the district fence: east wall far beyond the shutdown
+     plus the north/south lines extended to meet it ---- */
   var fenceMatD=new THREE.MeshStandardMaterial({color:0x27232b,roughness:1});
-  box(0.35,2.1,91,fenceMatD,132.5,1.05,55);
-  box(61,2.1,0.35,fenceMatD,102,1.05,100.6);
-  box(61,2.1,0.35,fenceMatD,102,1.05,10.2);
-  addCollider(132.5,55,0.3,45.7);
-  addCollider(102,100.6,30.7,0.3);
-  addCollider(102,10.2,30.7,0.3);
-  /* ---- instanced kerbs / cones / tires: three draw calls ---- */
+  box(0.35,2.1,91,fenceMatD,488,1.05,55);
+  box(416,2.1,0.35,fenceMatD,280,1.05,100.6);
+  box(416,2.1,0.35,fenceMatD,280,1.05,10.2);
+  addCollider(488,55,0.3,45.7);
+  addCollider(280,100.6,208.5,0.3);
+  addCollider(280,10.2,208.5,0.3);
+  /* ---- instanced kerbs / tires / poles / pines ---- */
   function instanced(geo,mat,list,place){
+    if(!list.length) return null;
     var im=new THREE.InstancedMesh(geo,mat,list.length);
     var m4=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler(),
         v=new THREE.Vector3(), sc=new THREE.Vector3(1,1,1), col=new THREE.Color();
@@ -6819,47 +6928,62 @@ var DriftMapSystem=(function(){
     if(im.instanceColor) im.instanceColor.needsUpdate=true;
     g.add(im); return im;
   }
-  instanced(new THREE.BoxGeometry(2.6,0.3,0.55),
+  instanced(new THREE.BoxGeometry(2.6,0.07,0.75),
     new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.85}),kerbs,
-    function(it,v,e,sc){ v.set(it.x,0.15,it.z); e.set(0,it.ry,0); sc.set(it.short?0.65:1,1,1); });
-  instanced(new THREE.ConeGeometry(0.21,0.55,10),
-    new THREE.MeshStandardMaterial({color:0xd8541e,roughness:0.7,emissive:0x571f08,emissiveIntensity:0.5}),cones,
-    function(it,v,e,sc){ v.set(it.x,0.275,it.z); e.set(0,0,0); sc.set(1,1,1); });
+    function(it,v,e,sc){ v.set(it.x,0.035,it.z); e.set(0,it.ry,0); sc.set(1,1,1); });
   instanced(new THREE.TorusGeometry(0.34,0.16,8,16),
     new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95}),tires,
     function(it,v,e,sc){ v.set(it.x,it.y,it.z); e.set(Math.PI/2,0,0); sc.set(1,1,1); });
+  instanced(new THREE.CylinderGeometry(0.07,0.1,6.4,8),poleMatD,poles,
+    function(it,v,e,sc){ v.set(it.x,3.2,it.z); e.set(0,0,0); sc.set(1,1,1); });
+  instanced(new THREE.BoxGeometry(0.95,0.16,0.34),
+    new THREE.MeshStandardMaterial({color:0x554a33,emissive:0xffc37a,emissiveIntensity:2.6}),poles,
+    function(it,v,e,sc){ v.set(it.x,6.45,it.z); e.set(0,0,0); sc.set(1,1,1); });
+  var pineMatD=new THREE.MeshStandardMaterial({color:0x152419,roughness:1});
+  var trunkMatD=new THREE.MeshStandardMaterial({color:0x2c2119,roughness:1});
+  instanced(new THREE.ConeGeometry(1,4.8,7),pineMatD,pines,
+    function(it,v,e,sc){ v.set(it.x,2.4,it.z); e.set(0,0,0); sc.set(it.r,1,it.r); });
+  instanced(new THREE.ConeGeometry(1,2.7,7),pineMatD,pines,
+    function(it,v,e,sc){ v.set(it.x,4.5,it.z); e.set(0,0,0); sc.set(it.r*0.62,1,it.r*0.62); });
+  instanced(new THREE.CylinderGeometry(0.09,0.13,0.7,7),trunkMatD,pines,
+    function(it,v,e,sc){ v.set(it.x,0.35,it.z); e.set(0,0,0); sc.set(1,1,1); });
 
-  /* ---- the gated course ---- */
+  /* ---- the gated drift course ---- */
   var GATES=[
-    {x:101,z:63,dx:0,dz:1,label:'Roundabout'},
-    {x:112,z:86.5,dx:1,dz:0.3,label:'Sweepers'},
-    {x:126,z:68,dx:0,dz:-1,label:'Hairpin'},
-    {x:119,z:45,dx:-0.8,dz:-0.6,label:'Pad mouth'},
-    {x:110,z:31,dx:-1,dz:-0.2,label:'Drift pad'},
-    {x:93,z:27,dx:-1,dz:0,label:'Slalom'},
-    {x:101,z:41.5,dx:0,dz:1,label:'Home straight'}
+    {x:127,z:72,label:'North sweeper'},
+    {x:166,z:89,label:'Top straight'},
+    {x:210,z:66,label:'East hairpin'},
+    {x:184,z:48,label:'South straight'},
+    {x:148,z:28,label:'Drift pad'},
+    {x:98,z:28,label:'Pad west'},
+    {x:104,z:47,label:'Home'}
   ];
   var START={x:80,z:52};
-  var PAR_GOLD=32, PAR_SILVER=45, LIMIT=120;
+  var PAR_GOLD=36, PAR_SILVER=50, LIMIT=150;
   var gateMatDim=new THREE.MeshStandardMaterial({color:0x2a1e08,emissive:0xffb03a,
     emissiveIntensity:0.55,transparent:true,opacity:0.5,roughness:0.4});
   var gateMatNext=new THREE.MeshStandardMaterial({color:0x0c2412,emissive:0x2fe07a,
     emissiveIntensity:2.4,roughness:0.4});
   var gateMeshes=GATES.map(function(gt){
-    var ring=new THREE.Mesh(new THREE.TorusGeometry(3.1,0.13,8,36),gateMatDim);
-    ring.position.set(gt.x,3.15,gt.z);
-    ring.rotation.y=Math.atan2(gt.dx,gt.dz);
+    var ring=new THREE.Mesh(new THREE.TorusGeometry(4.2,0.16,8,36),gateMatDim);
+    ring.position.set(gt.x,4.25,gt.z);
     g.add(ring); return ring;
   });
-  var beam=new THREE.Mesh(new THREE.CylinderGeometry(0.85,0.85,11,14,1,true),
+  var beam=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,13,14,1,true),
     new THREE.MeshBasicMaterial({color:0x2fe07a,transparent:true,opacity:0.13,
       depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));
-  beam.position.y=5.5; beam.visible=false; g.add(beam);
+  beam.position.y=6.5; beam.visible=false; g.add(beam);
   var hud=document.getElementById('courseHud');
+  var dragHud=document.getElementById('dragHud');
   var course={active:false,gate:0,t:0,cool:0,best:0,hudTxt:''};
   function setHud(txt){
     if(txt===course.hudTxt) return; course.hudTxt=txt;
     if(hud){ hud.textContent=txt; hud.classList.toggle('show',!!txt); }
+  }
+  var dragHudTxt='';
+  function setDragHud(txt){
+    if(txt===dragHudTxt) return; dragHudTxt=txt;
+    if(dragHud){ dragHud.textContent=txt; dragHud.classList.toggle('show',!!txt); }
   }
   function showGate(){
     gateMeshes.forEach(function(m,i){ m.material=(course.active&&i===course.gate)?gateMatNext:gateMatDim; });
@@ -6873,7 +6997,7 @@ var DriftMapSystem=(function(){
     toast('Drift course — 7 gates, finish back through the arch. Gold under '+PAR_GOLD+'s.',3200);
   }
   function endCourse(msg){
-    course.active=false; course.cool=4; showGate(); setHud('');
+    course.active=false; course.cool=5; showGate(); setHud('');
     if(msg) toast(msg,3000);
   }
   function finishCourse(){
@@ -6887,6 +7011,74 @@ var DriftMapSystem=(function(){
     if(typeof LoopSystem!=='undefined'&&LoopSystem.addRep) LoopSystem.addRep(rp);
     endCourse(word+' — '+t.toFixed(1)+'s'+bestTxt+'. +$'+pay+' · +'+rp+' rep');
   }
+  /* ---- the drag tree state machine ---- */
+  var drag={state:'idle',t:0,greenT:0,launchT:-1,reaction:0,best:0,hinted:false,cool:0};
+  function dragReset(msg){
+    drag.state='idle'; drag.t=0; drag.launchT=-1;
+    setTree(false,0,false,false); setDragHud('');
+    if(msg) toast(msg,2600);
+  }
+  function updateDrag(dt,vp){
+    var speed=DriveSystem.velMag, h=DriveSystem.heading;
+    var inStage=vp.x>172&&vp.x<190.2&&vp.z>16.5&&vp.z<31.5&&Math.sin(h)>0.75;
+    if(drag.state==='idle'){
+      if(!drag.hinted&&vp.x>146&&vp.x<205&&vp.z>13&&vp.z<45){
+        drag.hinted=true;
+        toast('Drag strip — stop in the green staging box and wait for the tree to go green.',3400);
+      }
+      if(inStage&&speed<0.9){
+        drag.state='staging'; drag.t=0;
+        setTree(true,0,false,false);
+        setDragHud('STAGED — WAIT FOR GREEN');
+      }
+      return;
+    }
+    if(drag.state==='staging'){
+      drag.t+=dt;
+      var ambers=drag.t>1.7?3:(drag.t>1.3?2:(drag.t>0.9?1:0));
+      setTree(true,ambers,false,false);
+      if(speed>2.0||vp.x>191.5){
+        drag.state='foul'; drag.cool=0;
+        setTree(true,ambers,false,true);
+        setDragHud('RED LIGHT — YOU JUMPED IT');
+        toast('Red light — you left before green. Roll back and stage again.',2800);
+        return;
+      }
+      if(!inStage&&speed<0.9&&vp.x<172){ dragReset(''); return; }
+      if(drag.t>=2.1){
+        drag.state='run'; drag.greenT=0; drag.launchT=-1; drag.reaction=0;
+        setTree(true,3,true,false);
+        setDragHud('GREEN — GO!');
+      }
+      return;
+    }
+    if(drag.state==='run'){
+      drag.greenT+=dt;
+      if(drag.launchT<0&&(vp.x>=190.6||speed>3.2)){
+        drag.launchT=drag.greenT; drag.reaction=drag.greenT;
+        setDragHud('REACTION '+drag.reaction.toFixed(2)+'s — SEND IT');
+      }
+      if(vp.x>=DRAG.finishX&&Math.abs(vp.z-DRAG.z)<9){
+        var et=drag.greenT-(drag.launchT>=0?drag.launchT:0);
+        var trap=Math.round(speed*3.6);
+        var pay=40+(drag.reaction<0.30?20:(drag.reaction<0.60?10:0));
+        var bestTxt='';
+        if(!drag.best||et<drag.best){ drag.best=et; bestTxt=' · new best'; }
+        if(typeof GTASystem!=='undefined') GTASystem.earn(pay);
+        drag.state='done'; drag.cool=0;
+        setDragHud('ET '+et.toFixed(2)+'s · '+trap+' KM/H · REACTION '+drag.reaction.toFixed(2)+'s');
+        toast('Drag run — ET '+et.toFixed(2)+'s at '+trap+' km/h'+bestTxt+'. +$'+pay+'. Shutdown ahead, return road on your left.',4200);
+        return;
+      }
+      if(drag.greenT>45||(vp.x<170)||(Math.abs(vp.z-DRAG.z)>16&&vp.x<DRAG.finishX)){
+        dragReset('Drag run dropped — stage again when you are ready.');
+      }
+      return;
+    }
+    /* foul / done: re-arm once back at the pad end */
+    drag.cool+=dt;
+    if(vp.x<172||drag.cool>14) dragReset('');
+  }
   var pulse=0;
   function update(dt){
     pulse+=dt;
@@ -6894,21 +7086,26 @@ var DriftMapSystem=(function(){
     var driving=(typeof DriveSystem!=='undefined'&&DriveSystem.driving&&DriveSystem.veh);
     if(!driving){
       if(course.active) endCourse('Drift course dropped — get back in and run it again.');
+      if(drag.state!=='idle') dragReset('');
       return;
     }
     var vp=DriveSystem.veh.group.position;
+    updateDrag(dt,vp);
     function near(x,z,r){ var dx=vp.x-x,dz=vp.z-z; return dx*dx+dz*dz<r*r; }
     if(!course.active){
-      if(course.cool<=0&&DriveSystem.speed>2&&near(START.x,START.z,6.5)) startCourse();
+      /* eastbound through the arch only — rolling home westbound
+         or leaving the park never starts the clock */
+      if(course.cool<=0&&DriveSystem.speed>2&&Math.sin(DriveSystem.heading)>0.35&&near(START.x,START.z,7.5)) startCourse();
       return;
     }
+    if(vp.x>238){ endCourse('Drift course dropped — the strip got you. Run it again.'); return; }
     course.t+=dt;
     if(course.t>LIMIT){ endCourse('Drift course — out of time. Run it again.'); return; }
     var target=course.gate<GATES.length?GATES[course.gate]:START;
     var s=1+Math.sin(pulse*5)*0.05;
     if(course.gate<GATES.length) gateMeshes[course.gate].scale.set(s,s,s);
     setHud('DRIFT COURSE · '+(course.gate<GATES.length?('GATE '+(course.gate+1)+'/7 · '+target.label.toUpperCase()):'FINISH')+' · '+course.t.toFixed(1)+'s');
-    if(near(target.x,target.z,6.5)){
+    if(near(target.x,target.z,8.5)){
       if(course.gate>=GATES.length){ finishCourse(); return; }
       gateMeshes[course.gate].scale.set(1,1,1);
       course.gate++; showGate();
@@ -6917,22 +7114,92 @@ var DriftMapSystem=(function(){
     }
   }
   function mapBlips(){
+    var out=[];
     if(course.active){
       var gt=course.gate<GATES.length?GATES[course.gate]:START;
-      return [{x:gt.x,z:gt.z,color:'#2fe07a',big:true}];
+      out.push({x:gt.x,z:gt.z,color:'#2fe07a',big:true});
     }
-    return [];
+    out.push({x:190,z:24,color:'#ff5ca8',big:false}); // the tree
+    return out;
   }
   showGate();
-  return { update:update, mapBlips:mapBlips,
+  return { update:update, mapBlips:mapBlips, circuit:CIRCUIT,
     state:function(){ return {active:course.active,gate:course.gate,
       t:Math.round(course.t*10)/10,best:Math.round(course.best*10)/10,
-      kerbs:kerbs.length,cones:cones.length,colliders:colliders.length}; } };
+      drag:drag.state,dragBest:Math.round(drag.best*100)/100,
+      kerbs:kerbs.length,tires:tires.length,colliders:colliders.length}; } };
 })();
 window.__DRIFTMAP__=DriftMapSystem; // headless verification hook, same spirit as __DRIVE__
 
 /* ClubSystem removed with the strip club — see the removal
    note above TownSystem. */
+
+/* Collin: Sackboy's face. The ripped model's bind pose has
+   his mouth hanging open — a black oval with the tongue
+   out (his phone screenshot). The closed-mouth blendshape
+   isn't in the file and no jaw angle closes it (positive
+   rotation drops the jaw further; negative rams the lower
+   rim up through his cheeks — both verified by rendering
+   the model head-on). So the mouth is closed in the
+   geometry itself, once, on the shared mesh: every vertex
+   in the mouth band is compressed vertically toward a
+   smile line (ends lifted) in bind-world space, solved
+   back through each vertex's skinning matrix, and the
+   tongue bone is scaled away inside his head. Result is
+   his normal face: button eyes, closed stitched smile,
+   no tongue. Clones share the geometry, so the flag makes
+   this run exactly once however many Sackboys walk. */
+function fixSackboyFace(model){
+  model.updateMatrixWorld(true);
+  model.traverse(function(o){
+    if(!o.isSkinnedMesh||!o.skeleton||!o.geometry) return;
+    if(o.geometry.userData.__mouthFixed) return;
+    if(!o.geometry.attributes.uv) return; // the button-eyes mesh: leave it alone
+    o.geometry.userData.__mouthFixed=true;
+    o.skeleton.update();
+    var pos=o.geometry.attributes.position, si=o.geometry.attributes.skinIndex, sw=o.geometry.attributes.skinWeight;
+    var bm=o.skeleton.boneMatrices;
+    var M=new THREE.Matrix4(), tmp=new THREE.Matrix4(), v=new THREE.Vector3(), wp=new THREE.Vector3();
+    for(var i=0;i<pos.count;i++){
+      v.set(pos.getX(i),pos.getY(i),pos.getZ(i));
+      var first=true;
+      for(var c=0;c<4;c++){
+        var j=si.getComponent(i,c), w=sw.getComponent(i,c);
+        if(w<=0) continue;
+        tmp.fromArray(bm,j*16);
+        if(first){ M.copy(tmp).multiplyScalar(w); first=false; }
+        else { tmp.multiplyScalar(w); for(var e=0;e<16;e++) M.elements[e]+=tmp.elements[e]; }
+      }
+      wp.copy(v).applyMatrix4(M);
+      if(!(wp.y>0.72&&wp.y<1.0&&wp.z>-0.02&&Math.abs(wp.x)<0.27)) continue;
+      var edge=Math.min(1,Math.min((wp.y-0.72)/0.06,(1.0-wp.y)/0.06,(0.27-Math.abs(wp.x))/0.05));
+      edge=Math.max(0,edge); edge=edge*edge*(3-2*edge);
+      var line=0.875+0.038*Math.pow(Math.min(1,Math.abs(wp.x)/0.22),2); // smile: ends lift
+      var ty=wp.y+((line+(wp.y-line)*0.12)-wp.y)*edge;
+      var tz=wp.z*(1-0.10*edge);
+      var delta=new THREE.Vector3(0,ty-wp.y,tz-wp.z);
+      var gd=delta.applyMatrix3(new THREE.Matrix3().setFromMatrix4(M).invert());
+      pos.setXYZ(i,v.x+gd.x,v.y+gd.y,v.z+gd.z);
+    }
+    pos.needsUpdate=true;
+  });
+}
+
+/* Collin: Sackboy's face read SEE-THROUGH on his phone. The
+   knit material ships single-sided, so where the closed-mouth
+   morph folds the mouth band, backfaces culled and you saw
+   straight through his head. Force the whole model opaque and
+   double-sided — a small skinned mesh, cheap on the phone,
+   and his face is solid from every angle. */
+function solidifySackboy(model){
+  model.traverse(function(o){
+    if(!o.isMesh) return;
+    (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){
+      m.transparent=false; m.opacity=1; m.depthWrite=true;
+      m.alphaTest=0; m.side=THREE.DoubleSide; m.needsUpdate=true;
+    });
+  });
+}
 
 /* ================= v38: TRAFFIC (TrafficSystem) =================
    NPCs driving Toyota Priuses around the street grid on
@@ -7698,56 +7965,6 @@ var TrafficSystem=(function(){
     body.position.y=0.55; ped.body.add(body);
     ped.model=body;
   }
-  /* Collin: Sackboy's face. The ripped model's bind pose has
-     his mouth hanging open — a black oval with the tongue
-     out (his phone screenshot). The closed-mouth blendshape
-     isn't in the file and no jaw angle closes it (positive
-     rotation drops the jaw further; negative rams the lower
-     rim up through his cheeks — both verified by rendering
-     the model head-on). So the mouth is closed in the
-     geometry itself, once, on the shared mesh: every vertex
-     in the mouth band is compressed vertically toward a
-     smile line (ends lifted) in bind-world space, solved
-     back through each vertex's skinning matrix, and the
-     tongue bone is scaled away inside his head. Result is
-     his normal face: button eyes, closed stitched smile,
-     no tongue. Clones share the geometry, so the flag makes
-     this run exactly once however many Sackboys walk. */
-  function fixSackboyFace(model){
-    model.updateMatrixWorld(true);
-    model.traverse(function(o){
-      if(!o.isSkinnedMesh||!o.skeleton||!o.geometry) return;
-      if(o.geometry.userData.__mouthFixed) return;
-      if(!o.geometry.attributes.uv) return; // the button-eyes mesh: leave it alone
-      o.geometry.userData.__mouthFixed=true;
-      o.skeleton.update();
-      var pos=o.geometry.attributes.position, si=o.geometry.attributes.skinIndex, sw=o.geometry.attributes.skinWeight;
-      var bm=o.skeleton.boneMatrices;
-      var M=new THREE.Matrix4(), tmp=new THREE.Matrix4(), v=new THREE.Vector3(), wp=new THREE.Vector3();
-      for(var i=0;i<pos.count;i++){
-        v.set(pos.getX(i),pos.getY(i),pos.getZ(i));
-        var first=true;
-        for(var c=0;c<4;c++){
-          var j=si.getComponent(i,c), w=sw.getComponent(i,c);
-          if(w<=0) continue;
-          tmp.fromArray(bm,j*16);
-          if(first){ M.copy(tmp).multiplyScalar(w); first=false; }
-          else { tmp.multiplyScalar(w); for(var e=0;e<16;e++) M.elements[e]+=tmp.elements[e]; }
-        }
-        wp.copy(v).applyMatrix4(M);
-        if(!(wp.y>0.72&&wp.y<1.0&&wp.z>-0.02&&Math.abs(wp.x)<0.27)) continue;
-        var edge=Math.min(1,Math.min((wp.y-0.72)/0.06,(1.0-wp.y)/0.06,(0.27-Math.abs(wp.x))/0.05));
-        edge=Math.max(0,edge); edge=edge*edge*(3-2*edge);
-        var line=0.875+0.038*Math.pow(Math.min(1,Math.abs(wp.x)/0.22),2); // smile: ends lift
-        var ty=wp.y+((line+(wp.y-line)*0.12)-wp.y)*edge;
-        var tz=wp.z*(1-0.10*edge);
-        var delta=new THREE.Vector3(0,ty-wp.y,tz-wp.z);
-        var gd=delta.applyMatrix3(new THREE.Matrix3().setFromMatrix4(M).invert());
-        pos.setXYZ(i,v.x+gd.x,v.y+gd.y,v.z+gd.z);
-      }
-      pos.needsUpdate=true;
-    });
-  }
   /* ---- bikes + cats, built in-engine from shared geometry:
      a handful of cylinders/tori per bike, ellipsoids per cat,
      no downloads, no lights. Sackboy and Pikachu ride them
@@ -7890,6 +8107,7 @@ var TrafficSystem=(function(){
     });
     if(ped.isSack){
       fixSackboyFace(model); // closed stitched smile, before any posing
+      solidifySackboy(model); // face must never read see-through
       /* bind pose is a T-pose: drop the arms to his sides, bend
          the elbows a touch. The jaw stays at bind (the face
          morph closed the mouth) and the tongue is scaled away
@@ -8803,13 +9021,18 @@ window.__AIR__=AirTrafficSystem; // headless verification hook, same spirit as _
 var DriftPhysics=(function(){
   function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
   function wrap(a){ return ((a+Math.PI*3)%(Math.PI*2))-Math.PI; }
+  /* top/accel are per car now: every car used to share one
+     23 m/s tune and drag capped them all at ~63 km/h, so the
+     Gallardo was no faster than the Civic. Stock tops land
+     near Civic 98, S15 115, Gallardo 149 km/h; the mod shop
+     stretches them from there (built Gallardo ~190). */
   var CHARACTERS={
-    civic:{driftEase:0.82,stability:1.06,recovery:1.22,handbrake:1.18,grip:1.05},   // FWD: handbrake rotates it, power won't
-    s15:{driftEase:1.26,stability:1.0,recovery:0.92,handbrake:1.05,grip:0.96},     // RWD drift car
-    lambo:{driftEase:0.68,stability:1.20,recovery:1.38,handbrake:0.9,grip:1.20},   // AWD grip monster
-    prius:{driftEase:0.85,stability:0.92,recovery:1.0,handbrake:1.0,grip:0.95}
+    civic:{driftEase:0.82,stability:1.06,recovery:1.22,handbrake:1.18,grip:1.05,top:0.80,accel:0.82},   // FWD: handbrake rotates it, power won't
+    s15:{driftEase:1.26,stability:1.0,recovery:0.92,handbrake:1.05,grip:0.96,top:0.94,accel:1.0},     // RWD drift car
+    lambo:{driftEase:0.68,stability:1.20,recovery:1.38,handbrake:0.9,grip:1.20,top:1.22,accel:1.28},   // AWD grip monster
+    prius:{driftEase:0.85,stability:0.92,recovery:1.0,handbrake:1.0,grip:0.95,top:0.76,accel:0.78}
   };
-  var DEFAULT_CHAR={driftEase:0.95,stability:0.98,recovery:1.0,handbrake:1.0,grip:0.98};
+  var DEFAULT_CHAR={driftEase:0.95,stability:0.98,recovery:1.0,handbrake:1.0,grip:0.98,top:0.85,accel:0.88};
   function character(id){ return CHARACTERS[id]||DEFAULT_CHAR; }
   function create(x,z,heading){
     return {x:x||0,z:z||0,heading:heading||0,vx:0,vz:0,yawRate:0,steer:0,throttle:0,
@@ -8856,7 +9079,7 @@ var DriftPhysics=(function(){
     s.loose=clamp(s.loose,0,1); var r=s.loose;
 
     /* ---- steering + yaw ---- */
-    var steerMax=clamp(0.62-0.30*clamp(speed/23,0,1)+0.26*r,0.3,0.82);
+    var steerMax=clamp(0.62-0.42*clamp(speed/40,0,1)+0.26*r,0.18,0.82); // tames lock at drag-strip speed, drift still gets its angle
     var steerA=s.steer*steerMax;
     s.steerAngle=steerA;
     var vYaw=vf*(1-0.5*r)+(vf<0?-1:1)*speed*0.5*r;
@@ -8882,7 +9105,9 @@ var DriftPhysics=(function(){
 
     /* ---- longitudinal ---- */
     if(th>0){
-      var taper=clamp(1-Math.max(vf,0)/(tune.top*1.5),0.15,1);
+      /* power curve: strong off the line, easing as vf nears
+         the car's real top speed instead of a drag wall */
+      var taper=clamp(1-0.78*Math.pow(Math.max(vf,0)/tune.top,2),0.12,1);
       vf+=11*tune.accel*th*taper*h;
       if(hb&&speed<3) vf=Math.min(vf,1.2); // burnout creep
     } else if(th<0){
@@ -8890,9 +9115,9 @@ var DriftPhysics=(function(){
       else vf=Math.max(-6.5,vf-6.5*tune.accel*(-th)*h);
     }
     if(hb&&vf>0) vf=Math.max(0,vf-8.0*tune.handbrake*h);
-    vf-=vf*0.26*h;                                   // aero/rolling drag (as before)
+    vf-=vf*0.04*h;                                   // aero/rolling drag — light now, the power curve sets top speed
     if(Math.abs(vf)<0.10&&th===0&&!hb) vf=0;
-    vf=clamp(vf,-6.5,tune.top*1.04);
+    vf=clamp(vf,-6.5,tune.top*1.02);
 
     /* ---- lateral grip ---- */
     var gripRate=9.5*tune.grip*Math.exp(-3.3*r);
@@ -8909,7 +9134,7 @@ var DriftPhysics=(function(){
       vf+=sustain*(vf/speed)*h; vl+=sustain*(vl/speed)*h;
     }
     /* drift scrub: sliding bleeds speed unless you feed it */
-    var scrub=0.05+0.20*r*(th>0.15?0.30:1);
+    var scrub=0.02+0.20*r*(th>0.15?0.30:1);
     var keep=Math.exp(-scrub*h); vf*=keep; vl*=keep;
 
     s.vx=fx*vf+lx*vl; s.vz=fz*vf+lz*vl;
@@ -8936,7 +9161,7 @@ var DriftPhysics=(function(){
     var c=character(charId);
     perf=perf||{};
     return {
-      top:23*(perf.top||1), accel:perf.accel||1, brake:perf.brake||1,
+      top:34*c.top*(perf.top||1), accel:c.accel*(perf.accel||1), brake:perf.brake||1,
       grip:(perf.grip||1)*c.grip,
       driftEase:(perf.drift||1)*c.driftEase,
       stability:(perf.stability||1)*c.stability,
@@ -9221,7 +9446,19 @@ var DriveSystem={
     veh._parkCol={minX:gp.x-ahx,maxX:gp.x+ahx,minZ:gp.z-ahz,maxZ:gp.z+ahz};
     colliders.push(veh._parkCol);
   },
+  _anim:false,
   enter:function(veh){
+    if(this.driving||this._anim||!veh) return;
+    /* getting in is a scene now: he walks to the door and
+       slides into the seat before the wheel is his */
+    if(typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.ready()&&typeof started!=='undefined'&&started){
+      this._anim=true; var self=this;
+      PlayerCharSystem.beginEnter(veh,function(){ self._anim=false; self._enterNow(veh); });
+      return;
+    }
+    this._enterNow(veh);
+  },
+  _enterNow:function(veh){
     if(this.driving||!veh) return;
     this.driving=true; this.veh=veh;
     this.heading=veh.group.rotation.y; this.speed=0; this.velMag=0;
@@ -9235,7 +9472,10 @@ var DriveSystem={
     catch(e){ this._audio=null; }
     player.x=veh.group.position.x; player.z=veh.group.position.z;
     player.yaw=this.heading; camYaw=this.heading;
-    this._camOk=false;
+    /* chase cam eases in from wherever the get-in scene left
+       it — no cut */
+    this._cam.copy(camera.position); this._camOk=true;
+    if(typeof PlayerCharSystem!=='undefined') PlayerCharSystem.onSeated(veh);
     document.body.classList.add('driving'); // touch pedals + speedo swap in
     if(typeof joy!=='undefined'&&joy.active){ joy.active=false; joy.id=null; joy.x=0; joy.y=0;
       if(typeof knob!=='undefined'&&knob) knob.style.transform=''; }
@@ -9244,14 +9484,26 @@ var DriveSystem={
       ? 'Driving — '+veh.spec.name+'. GAS + steer, DRIFT breaks the back loose — counter-steer to hold it.'
       : 'Driving — '+veh.spec.name+'. Space = handbrake, counter-steer to hold the slide. E to get out.',3400);
   },
-  exit:function(){
+  exit:function(force){
+    if(!this.driving||this._anim) return false;
+    if(this.velMag>1.4&&!force){ toast('Stop the car first.',1400); return false; }
+    if(!force&&typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.ready()&&typeof started!=='undefined'&&started){
+      this._anim=true; var self=this;
+      PlayerCharSystem.beginExit(this.veh,function(){ self._anim=false; self._exitNow(); });
+      return true;
+    }
+    return this._exitNow();
+  },
+  _exitNow:function(){
     if(!this.driving) return false;
-    if(this.velMag>1.4){ toast('Stop the car first.',1400); return false; }
     var veh=this.veh, gp=veh.group.position, h=this.heading;
-    // step out on the driver's side, then let the ordinary
-    // collision pass settle him against whatever is there
-    var wx=1.75*Math.cos(h)+0.25*Math.sin(h), wz=-1.75*Math.sin(h)+0.25*Math.cos(h);
-    player.x=gp.x+wx; player.z=gp.z+wz;
+    if(veh._exitPoint){
+      /* the get-out scene already walked him clear of the door */
+      player.x=veh._exitPoint.x; player.z=veh._exitPoint.z; veh._exitPoint=null;
+    }else{
+      var wx=1.75*Math.cos(h)+0.25*Math.sin(h), wz=-1.75*Math.sin(h)+0.25*Math.cos(h);
+      player.x=gp.x+wx; player.z=gp.z+wz;
+    }
     player.yaw=h; camYaw=h; player.pitch=-0.04; camPitch=-0.04;
     collide();
     if(this._audio){ try{ this._audio.stop(); }catch(e){} this._audio=null; }
@@ -9269,6 +9521,7 @@ var DriveSystem={
     this.drifting=false; this.slipDeg=0; this.handbrake=false; this.phys=null;
     this.score.active=false; this.score.points=0; this.score.mult=1; // chain dies with the drive, best is kept
     document.body.classList.remove('driving');
+    if(typeof PlayerCharSystem!=='undefined') PlayerCharSystem.onFoot();
     touchDrive.gas=false; touchDrive.brake=false; touchDrive.drift=false;
     touchDrive.steerL=false; touchDrive.steerR=false;
     DriftFX.reset();
@@ -9364,7 +9617,7 @@ var DriveSystem={
       var pm=Math.sqrt(pushX*pushX+pushZ*pushZ);
       if(pm>0.0001) this._hit=DriftPhysics.collide(s,pushX/pm,pushZ/pm);
     }
-    gp.x=Math.max(-70.6,Math.min(130.4,gp.x)); // pass 1c: drift park included
+    gp.x=Math.max(-70.6,Math.min(486.4,gp.x)); // drift park + drag strip included
     gp.z=Math.max(-9.3,Math.min(98.6,gp.z));
     s.x=gp.x; s.z=gp.z;
     gp.y=0;
@@ -9420,7 +9673,7 @@ var DriveSystem={
     var dh=((camHTarget-this._camH+Math.PI*3)%(Math.PI*2))-Math.PI;
     this._camH+=dh*Math.min(1,dt*3.4);
     var ch=this._camH;
-    var dist=7.4+Math.min(1.8,speed*0.06), height=3.0+Math.min(0.5,speed*0.02);
+    var dist=7.4+Math.min(3.4,speed*0.075), height=3.0+Math.min(0.9,speed*0.02);
     var tx=gp.x-Math.sin(ch)*dist, tz=gp.z-Math.cos(ch)*dist;
     if(!this._camOk){ this._cam.set(tx,height,tz); this._camOk=true; }
     var k=1-Math.exp(-dt*(this.drifting?3.6:4.5));
@@ -9430,7 +9683,7 @@ var DriveSystem={
     camera.position.copy(this._cam);
     camera.lookAt(gp.x+Math.sin(h)*4.2,1.0,gp.z+Math.cos(h)*4.2);
     if(!reduceMotion){
-      var fovT=72+Math.max(0,Math.min(10,speed-14))*0.55+(this.drifting?2:0);
+      var fovT=72+Math.max(0,Math.min(15,speed-14))*0.55+(this.drifting?2:0);
       if(Math.abs(fovT-this._fov)>0.05){
         this._fov+=(fovT-this._fov)*Math.min(1,dt*3);
         camera.fov=this._fov; camera.updateProjectionMatrix();
@@ -9632,7 +9885,7 @@ var GTASystem=(function(){
     if(!c.offDuty&&(typeof target!=='undefined'?target:0)>2&&moved<0.01){ c.stuckT=(c.stuckT||0)+dt; }
     else { c.stuckT=0; }
     c.lastX=gp.x; c.lastZ=gp.z;
-    if((c.stuckT||0)>3){
+    if((c.stuckT||0)>3&&gp.x<72){ // street snap is a town move — never yank a cop out of the drift park
       c.stuckT=0;
       var sxs=[-30,0,30], szs=[22,52,82], sNx=sxs[0], sNz=szs[0], sbdx=1e9, sbdz=1e9, sI, sA;
       for(sI=0;sI<3;sI++){ sA=Math.abs(sxs[sI]-gp.x); if(sA<sbdx){ sbdx=sA; sNx=sxs[sI]; } }
@@ -9641,7 +9894,7 @@ var GTASystem=(function(){
       if(gp.x>-12.9&&gp.x<12.9&&gp.z>-9.9&&gp.z<10.1) gp.z=11.6;
       c.lastX=gp.x; c.lastZ=gp.z;
     }
-    gp.x=Math.max(-70.4,Math.min(130.4,gp.x)); // pass 1c: cops follow into the drift park
+    gp.x=Math.max(-70.4,Math.min(486.4,gp.x)); // cops follow into the drift park
     gp.z=Math.max(-9.2,Math.min(98.4,gp.z));
     c.group.rotation.y=c.heading;
     for(i=0;i<c.spinWheels.length;i++) c.spinWheels[i].rotation.x+=c.speed*dt/0.33;
@@ -9660,7 +9913,7 @@ var GTASystem=(function(){
     if(bustedEl){ bustedEl.classList.add('show'); setTimeout(function(){ bustedEl.classList.remove('show'); },2100); }
     toast('BUSTED — $'+fine+' fine. They keep the cash, not the car.',3400);
     if(typeof LoopSystem!=='undefined'&&LoopSystem.onBusted) LoopSystem.onBusted(fine); // Slice 3: a bust also costs the active job payout
-    if(DriveSystem.driving){ DriveSystem.stop(); DriveSystem.exit(); } // 1b: zero the velocity vector
+    if(DriveSystem.driving){ DriveSystem.stop(); DriveSystem.exit(true); } // busted: out now, no get-out scene
   }
   /* ---- damage smoke: one shared sprite pool, fed by any car
      (garage, traffic, parked, police) whose __dmg passes 0.42 ---- */
@@ -9698,18 +9951,21 @@ var GTASystem=(function(){
     mg.strokeStyle='#2e3640'; mg.lineCap='butt'; mg.lineWidth=8*scale;
     [-30,0,30].forEach(function(x){ mg.beginPath(); mg.moveTo(mx(x),mz(-12)); mg.lineTo(mx(x),mz(102)); mg.stroke(); });
     [22,52,82].forEach(function(z){ mg.beginPath(); mg.moveTo(mx(-74),mz(z)); mg.lineTo(mx(74),mz(z)); mg.stroke(); });
-    /* pass 1c: the drift park — entry straight, roundabout ring,
-       sweeper ribbon, pad connector and the pad itself */
-    mg.lineWidth=10*scale;
-    mg.beginPath(); mg.moveTo(mx(68),mz(52)); mg.lineTo(mx(101),mz(52)); mg.stroke();
-    mg.beginPath(); mg.arc(mx(101),mz(52),9*scale,0,Math.PI*2); mg.stroke();
-    mg.lineWidth=8*scale; mg.lineJoin='round';
+    /* the drift park + drag strip — entry, circuit loop, the
+       big pad, the strip and its return road */
+    mg.lineWidth=12*scale;
+    mg.beginPath(); mg.moveTo(mx(68),mz(52)); mg.lineTo(mx(104),mz(52)); mg.stroke();
+    mg.lineWidth=13*scale; mg.lineJoin='round';
     mg.beginPath();
-    [[101,60],[101,72],[106,82],[116,88.5],[123,84],[126,74],[126,60],[121,48],[114,41]]
+    [[92,52],[112,55],[124,65],[130,78],[142,87],[163,90],[186,88],[202,81],[211,69],[210,57],[199,50],[182,47],[162,47],[142,48],[122,50],[104,52]]
       .forEach(function(p,i){ if(i===0) mg.moveTo(mx(p[0]),mz(p[1])); else mg.lineTo(mx(p[0]),mz(p[1])); });
     mg.stroke();
-    mg.beginPath(); mg.moveTo(mx(101),mz(45)); mg.lineTo(mx(101),mz(35)); mg.stroke();
-    mg.fillStyle='#2e3640'; mg.fillRect(mx(84),mz(16),38*scale,22*scale);
+    mg.lineWidth=8*scale;
+    mg.beginPath(); mg.moveTo(mx(212),mz(64)); mg.lineTo(mx(233),mz(40)); mg.stroke();
+    mg.fillStyle='#2e3640';
+    mg.fillRect(mx(84),mz(14),84*scale,28*scale);       // drift pad
+    mg.fillRect(mx(164),mz(15),306*scale,28*scale);     // drag strip + return road
+    mg.fillRect(mx(467),mz(14),18*scale,30*scale);      // turnaround apron
     mg.fillStyle='rgba(255,176,58,0.28)'; mg.fillRect(mx(-13),mz(-10),26*scale,20*scale);
     mg.strokeStyle='#ffb03a'; mg.lineWidth=2; mg.strokeRect(mx(-13),mz(-10),26*scale,20*scale);
     mg.fillStyle='#3f9e4d'; mg.fillRect(mx(47)-5,mz(63)-5,10,10); // the park on the old club lot
@@ -9843,7 +10099,7 @@ var GTASystem=(function(){
       }
       prevSpeed=asp;
       if(recklessCd>0) recklessCd-=dt;
-      if(asp>15&&player.z>10){
+      if(asp>15&&player.z>10&&player.x<70.5){ // the drift park / drag strip is a track — speed there earns no stars
         recklessT+=dt*(DriveSystem.drifting?0.35:1); // 1b: a held slide is skill, not recklessness — heat builds slower
         if(recklessT>4&&recklessCd<=0){ crime('reckless'); recklessT=0; recklessCd=25; }
       } else recklessT=Math.max(0,recklessT-dt);
@@ -11397,6 +11653,453 @@ var CoolSystem=(function(){
 window.__COOL__=CoolSystem; // headless verification hook, same spirit as __GTA__
 
 
+/* ================= PLAYER CHARACTER (PlayerCharSystem) =================
+   Collin picks who he is at the start screen — Sackboy or
+   Pikachu, the actual models, standing in the garage aisle
+   under the bay lights. On foot the game is third person now:
+   the character walks/runs with his own bones (Sackboy) or
+   Stadium idle bounce (Pikachu), the camera rides over his
+   shoulder and pulls in when a wall or car gets behind it.
+   Getting into a car is a little scene, not a teleport: he
+   walks to the door, reaches for the handle, slides into the
+   driver seat and stays visible there while driving; getting
+   out runs it backwards. One extra skinned model on screen,
+   no new lights — phone FPS guarded. The face fix and the
+   solid-material pass are the same ones the street walkers
+   use, so his face is never see-through. */
+var PlayerCharSystem=(function(){
+  var mode='hidden'; // hidden | select | foot | enter | seated | exit
+  var choice=null, highlight='sack';
+  try{ var saved=localStorage.getItem('autodream-char'); if(saved==='pika'||saved==='sack') highlight=saved; }catch(e){}
+  var heading=0, phase=0, idleT=0, camDist=4.4, justAnim=false;
+  var anim=null;
+  var _q=new THREE.Quaternion(), _xAxis=new THREE.Vector3(1,0,0);
+  function makeChar(isSack){
+    var grp=new THREE.Group();
+    var blob=new THREE.Mesh(new THREE.PlaneGeometry(isSack?0.66:0.9,isSack?0.66:0.9),
+      new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false,opacity:0.85}));
+    blob.rotation.x=-Math.PI/2; blob.position.y=0.013; blob.renderOrder=1; grp.add(blob);
+    var body=new THREE.Group(); grp.add(body);
+    /* capsule stand-in until the real model lands, so the
+       select screen is never empty */
+    var fb=new THREE.Mesh(new THREE.CapsuleGeometry(0.20,0.55,3,10),
+      new THREE.MeshStandardMaterial({color:isSack?0x8a6844:0xf2c230,roughness:0.95}));
+    fb.position.y=0.55; body.add(fb);
+    grp.visible=false; scene.add(grp);
+    var c={grp:grp,body:body,blob:blob,fallback:fb,model:null,bones:null,mixer:null,isSack:isSack};
+    try{
+      var ld=new THREE.GLTFLoader();
+      if(window.MeshoptDecoder) ld.setMeshoptDecoder(window.MeshoptDecoder);
+      var start=function(){ ld.load(isSack?'assets/sackboy.glb':'assets/pikachu.glb',function(gltf){
+        try{ buildModel(c,gltf); }catch(e){ ErrorGuard.report(e,'playerchar-build'); }
+      },undefined,function(){}); };
+      if(window.MeshoptDecoder&&window.MeshoptDecoder.ready) window.MeshoptDecoder.ready.then(start,start);
+      else start();
+    }catch(e){}
+    return c;
+  }
+  function buildModel(c,gltf){
+    var model=gltf.scene;
+    model.traverse(function(o){
+      if(o.isMesh){ o.castShadow=false; o.frustumCulled=false;
+        (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){
+          if(m.envMapIntensity!==undefined&&m.envMapIntensity<0.9) m.envMapIntensity=0.9;
+        });
+      }
+    });
+    if(c.isSack){
+      fixSackboyFace(model);
+      solidifySackboy(model); // solid face, never see-through
+      var armL=model.getObjectByName('l_arm_1'), armR=model.getObjectByName('r_arm_1');
+      var elbL=model.getObjectByName('l_elbow_1'), elbR=model.getObjectByName('r_elbow_1');
+      var tongue=model.getObjectByName('tongue_1_0');
+      if(armL) armL.rotation.z=-1.12;
+      if(armR) armR.rotation.z=1.12;
+      if(elbL) elbL.rotation.x=-0.35;
+      if(elbR) elbR.rotation.x=-0.35;
+      if(tongue) tongue.scale.setScalar(0.001);
+      c.bones={
+        hipL:model.getObjectByName('l_leg_1'), hipR:model.getObjectByName('r_leg_1'),
+        kneeL:model.getObjectByName('l_knee_1'), kneeR:model.getObjectByName('r_knee_1'),
+        armL:armL, armR:armR,
+        armLBase:armL?armL.quaternion.clone():null,
+        armRBase:armR?armR.quaternion.clone():null
+      };
+    }else{
+      model.scale.setScalar(0.045);
+      var mixer=new THREE.AnimationMixer(model), clip=null;
+      (gltf.animations||[]).forEach(function(a){ if(a.name==='idle') clip=a; });
+      if(clip){ var act=mixer.clipAction(clip); act.timeScale=1.4; act.play(); c.mixer=mixer; c.act=act; }
+    }
+    if(c.fallback){ c.body.remove(c.fallback); c.fallback=null; }
+    c.body.add(model); c.model=model;
+  }
+  var chars={sack:makeChar(true), pika:makeChar(false)};
+  chars.sack.grp.position.set(-0.35,0,7.2);
+  chars.pika.grp.position.set(1.15,0,7.2);
+  /* highlight ring on the select screen */
+  var ring=new THREE.Mesh(new THREE.TorusGeometry(0.52,0.035,8,36),
+    new THREE.MeshStandardMaterial({color:0x2a1e08,emissive:0xffb03a,emissiveIntensity:2.2,roughness:0.4}));
+  ring.rotation.x=-Math.PI/2; ring.position.y=0.03; ring.visible=false; scene.add(ring);
+  var SELECT_POS={sack:{x:-0.35,z:7.2},pika:{x:1.15,z:7.2}};
+  function active(){ return choice?chars[choice]:null; }
+  function wrap(a){ return ((a+Math.PI*3)%(Math.PI*2))-Math.PI; }
+  function showSelect(){
+    mode='select';
+    ['sack','pika'].forEach(function(k){
+      var c=chars[k];
+      if(c.grp.parent!==scene) scene.add(c.grp);
+      c.grp.position.set(SELECT_POS[k].x,0,SELECT_POS[k].z);
+      c.grp.rotation.set(0,0,0); c.body.position.y=0; c.body.rotation.set(0,0,0);
+      c.blob.visible=true; c.grp.visible=true;
+      poseStand(c);
+    });
+    ring.visible=true;
+    setHighlight(highlight);
+  }
+  function setHighlight(k){
+    highlight=k;
+    var p=SELECT_POS[k]; ring.position.x=p.x; ring.position.z=p.z;
+  }
+  function choose(k){
+    choice=k||highlight; highlight=choice;
+    try{ localStorage.setItem('autodream-char',choice); }catch(e){}
+    ring.visible=false;
+    var other=chars[choice==='sack'?'pika':'sack'];
+    other.grp.visible=false;
+    var c=active();
+    if(c.grp.parent!==scene) scene.add(c.grp);
+    c.grp.visible=true; c.blob.visible=true;
+    mode='foot';
+    heading=wrap((typeof player!=='undefined'?player.yaw:0)+Math.PI);
+    syncFoot(0);
+    poseStand(c);
+  }
+  function poseStand(c){
+    c.body.scale.setScalar(1);
+    if(c.bones){
+      if(c.bones.hipL) c.bones.hipL.rotation.x=0;
+      if(c.bones.hipR) c.bones.hipR.rotation.x=0;
+      if(c.bones.kneeL) c.bones.kneeL.rotation.x=0;
+      if(c.bones.kneeR) c.bones.kneeR.rotation.x=0;
+      if(c.bones.armL&&c.bones.armLBase) c.bones.armL.quaternion.copy(c.bones.armLBase);
+      if(c.bones.armR&&c.bones.armRBase) c.bones.armR.quaternion.copy(c.bones.armRBase);
+    }
+    c.body.rotation.set(0,0,0);
+  }
+  function poseWalk(c,amt){
+    c.body.scale.setScalar(1);
+    var sw=Math.sin(phase);
+    if(c.bones){
+      if(c.bones.hipL) c.bones.hipL.rotation.x=sw*0.6*amt;
+      if(c.bones.hipR) c.bones.hipR.rotation.x=-sw*0.6*amt;
+      if(c.bones.kneeL) c.bones.kneeL.rotation.x=Math.max(0,-Math.cos(phase))*0.55*amt;
+      if(c.bones.kneeR) c.bones.kneeR.rotation.x=Math.max(0,Math.cos(phase))*0.55*amt;
+      if(c.bones.armL&&c.bones.armLBase){
+        _q.setFromAxisAngle(_xAxis,-sw*0.5*amt);
+        c.bones.armL.quaternion.copy(_q).multiply(c.bones.armLBase);
+      }
+      if(c.bones.armR&&c.bones.armRBase){
+        _q.setFromAxisAngle(_xAxis,sw*0.5*amt);
+        c.bones.armR.quaternion.copy(_q).multiply(c.bones.armRBase);
+      }
+    }
+    c.body.rotation.z=sw*0.05*amt;
+    c.body.position.y=Math.abs(sw)*(c.isSack?0.04:0.03)*amt;
+    if(c.act) c.act.timeScale=1.2+2.2*amt;
+  }
+  function poseSeated(c,amt,steer){
+    c.body.scale.setScalar(1-0.26*amt); // seated height fits under the roof
+    if(c.bones){
+      if(c.bones.hipL) c.bones.hipL.rotation.x=-1.45*amt;
+      if(c.bones.hipR) c.bones.hipR.rotation.x=-1.45*amt;
+      if(c.bones.kneeL) c.bones.kneeL.rotation.x=1.4*amt;
+      if(c.bones.kneeR) c.bones.kneeR.rotation.x=1.4*amt;
+      if(c.bones.armL&&c.bones.armLBase){
+        _q.setFromAxisAngle(_xAxis,-1.05*amt+(steer||0)*0.35);
+        c.bones.armL.quaternion.copy(_q).multiply(c.bones.armLBase);
+      }
+      if(c.bones.armR&&c.bones.armRBase){
+        _q.setFromAxisAngle(_xAxis,-1.05*amt+(steer||0)*0.35);
+        c.bones.armR.quaternion.copy(_q).multiply(c.bones.armRBase);
+      }
+    }
+    c.body.rotation.z=0;
+    if(c.act) c.act.timeScale=0.7;
+  }
+  function syncFoot(dt){
+    var c=active(); if(!c) return;
+    c.grp.position.set(player.x,0,player.z);
+    c.grp.rotation.y=heading;
+  }
+  /* door + seat geometry in car-local space: driver side is
+     local +x (steering wheel side), front is local +z */
+  function carLocal(veh,lx,lz){
+    var gp=veh.group.position, h=veh.group.rotation.y;
+    var ch=Math.cos(h), sh=Math.sin(h);
+    return {x:gp.x+lx*ch+lz*sh, z:gp.z-lx*sh+lz*ch};
+  }
+  function seatLocal(veh){
+    return {x:0.38, y:0.40, z:(veh.doorFront||0.75)-0.55};
+  }
+  function pointBlocked(x,z){
+    for(var i=0;i<colliders.length;i++){
+      var b=colliders[i];
+      if(x>b.minX-0.28&&x<b.maxX+0.28&&z>b.minZ-0.28&&z<b.maxZ+0.28) return true;
+    }
+    return false;
+  }
+  function beginEnter(veh,done){
+    var c=active();
+    if(!c){ done(); return; }
+    mode='enter'; justAnim=true;
+    var gp=veh.group.position, h=veh.group.rotation.y;
+    var dx=player.x-gp.x, dz=player.z-gp.z;
+    var lx=dx*Math.cos(h)-dz*Math.sin(h);
+    var side=lx>=0?1:-1; // get in from whichever side he is standing on
+    var doorZ=(veh.doorFront||0.75)-0.45;
+    var door=carLocal(veh,side*(veh.spec.W/2+0.62),doorZ);
+    var sl=seatLocal(veh), seat=carLocal(veh,sl.x,sl.z);
+    anim={veh:veh,done:done,phase:'walk',t:0,side:side,door:door,seat:seat,seatY:sl.y,
+          fromX:c.grp.position.x,fromZ:c.grp.position.z};
+    c.blob.visible=true;
+  }
+  function beginExit(veh,done){
+    var c=active();
+    if(!c){ done(); return; }
+    mode='exit'; justAnim=true;
+    if(c.grp.parent!==scene) scene.attach(c.grp);
+    c.blob.visible=true;
+    var doorZ=(veh.doorFront||0.75)-0.45;
+    var side=1;
+    var door=carLocal(veh,side*(veh.spec.W/2+0.62),doorZ);
+    if(pointBlocked(door.x,door.z)){
+      var alt=carLocal(veh,-(veh.spec.W/2+0.62),doorZ);
+      if(!pointBlocked(alt.x,alt.z)){ side=-1; door=alt; }
+    }
+    var sl=seatLocal(veh), seat=carLocal(veh,sl.x,sl.z);
+    anim={veh:veh,done:done,phase:'slide',t:0,side:side,door:door,seat:seat,seatY:sl.y,
+          fromX:seat.x,fromZ:seat.z};
+    c.grp.position.set(seat.x,sl.y,seat.z);
+    heading=veh.group.rotation.y; c.grp.rotation.y=heading;
+  }
+  function onSeated(veh){
+    var c=active(); if(!c||mode==='seated') return;
+    if(typeof started!=='undefined'&&!started) return;
+    mode='seated';
+    var sl=seatLocal(veh);
+    veh.group.add(c.grp);
+    c.grp.position.set(sl.x,sl.y,sl.z);
+    c.grp.rotation.set(0,0,0);
+    c.body.position.y=0;
+    c.blob.visible=false; c.grp.visible=true;
+    poseSeated(c,1,0);
+  }
+  function onFoot(){
+    var c=active(); if(!c) return;
+    if(mode!=='exit') mode='foot';
+    if(c.grp.parent!==scene) scene.add(c.grp);
+    c.blob.visible=true; c.grp.visible=true;
+    heading=wrap(player.yaw+Math.PI);
+    syncFoot(0); poseStand(c);
+  }
+  function ease(u){ return u*u*(3-2*u); }
+  function updateAnim(dt){
+    var c=active(); if(!c||!anim) return;
+    var veh=anim.veh, h=veh.group.rotation.y;
+    anim.t+=dt;
+    if(mode==='enter'&&anim.phase==='walk'){
+      var dx=anim.door.x-c.grp.position.x, dz=anim.door.z-c.grp.position.z;
+      var d=Math.hypot(dx,dz);
+      if(d<0.09||anim.t>1.5){ anim.phase='reach'; anim.t=0; }
+      else{
+        var sp=Math.min(2.8,d/Math.max(dt,0.001));
+        c.grp.position.x+=dx/d*sp*dt; c.grp.position.z+=dz/d*sp*dt;
+        heading+=wrap(Math.atan2(dx,dz)-heading)*Math.min(1,dt*10);
+        phase+=dt*9; poseWalk(c,1);
+      }
+      c.grp.position.y=0; c.grp.rotation.y=heading;
+      player.x=c.grp.position.x; player.z=c.grp.position.z;
+      return;
+    }
+    if(mode==='enter'&&anim.phase==='reach'){
+      var faceH=Math.atan2(-anim.side*Math.cos(h),anim.side*Math.sin(h));
+      heading+=wrap(faceH-heading)*Math.min(1,dt*9);
+      c.grp.rotation.y=heading;
+      poseSeated(c,ease(Math.min(1,anim.t/0.3))*0.25,0); // lean in, reach for the handle
+      if(anim.t>=0.3){ anim.phase='slide'; anim.t=0;
+        anim.fromX=c.grp.position.x; anim.fromZ=c.grp.position.z; }
+      return;
+    }
+    if(mode==='enter'&&anim.phase==='slide'){
+      var u=ease(Math.min(1,anim.t/0.6));
+      c.grp.position.x=anim.fromX+(anim.seat.x-anim.fromX)*u;
+      c.grp.position.z=anim.fromZ+(anim.seat.z-anim.fromZ)*u;
+      c.grp.position.y=anim.seatY*u+Math.sin(u*Math.PI)*0.10;
+      heading+=wrap(h-heading)*Math.min(1,dt*8);
+      c.grp.rotation.y=heading;
+      poseSeated(c,0.25+0.75*u,0);
+      if(anim.t>=0.62){
+        var done=anim.done; anim=null;
+        done();              // DriveSystem takes the wheel
+        onSeated(veh);       // and he stays in the seat, visible
+      }
+      return;
+    }
+    if(mode==='exit'&&anim.phase==='slide'){
+      var u2=ease(Math.min(1,anim.t/0.6));
+      c.grp.position.x=anim.seat.x+(anim.door.x-anim.seat.x)*u2;
+      c.grp.position.z=anim.seat.z+(anim.door.z-anim.seat.z)*u2;
+      c.grp.position.y=anim.seatY*(1-u2)+Math.sin(u2*Math.PI)*0.10;
+      var outH=Math.atan2(anim.side*Math.cos(h),-anim.side*Math.sin(h));
+      heading+=wrap(outH-heading)*Math.min(1,dt*8);
+      c.grp.rotation.y=heading;
+      poseSeated(c,1-u2,0);
+      player.x=c.grp.position.x; player.z=c.grp.position.z;
+      if(anim.t>=0.62){ anim.phase='step'; anim.t=0;
+        anim.fromX=c.grp.position.x; anim.fromZ=c.grp.position.z;
+        var away=carLocal(veh,anim.side*(veh.spec.W/2+1.45),(veh.doorFront||0.75)-0.45);
+        anim.away=away;
+      }
+      return;
+    }
+    if(mode==='exit'&&anim.phase==='step'){
+      var u3=ease(Math.min(1,anim.t/0.38));
+      c.grp.position.x=anim.fromX+(anim.away.x-anim.fromX)*u3;
+      c.grp.position.z=anim.fromZ+(anim.away.z-anim.fromZ)*u3;
+      c.grp.position.y=0;
+      phase+=dt*8; poseWalk(c,0.8);
+      player.x=c.grp.position.x; player.z=c.grp.position.z;
+      if(anim.t>=0.4){
+        veh._exitPoint={x:anim.away.x,z:anim.away.z};
+        var done2=anim.done; anim=null; mode='foot';
+        done2();
+        poseStand(c); syncFoot(0);
+      }
+      return;
+    }
+  }
+  function update(dt,move){
+    idleT+=dt;
+    if(mode==='hidden'){
+      /* WorldSystem zone culling forces garage-zone groups
+         visible — re-hide every frame until the select screen */
+      chars.sack.grp.visible=false; chars.pika.grp.visible=false; ring.visible=false;
+      return;
+    }
+    if(mode==='select'){
+      ['sack','pika'].forEach(function(k){
+        var c=chars[k];
+        if(c.mixer) c.mixer.update(dt);
+        var hot=k===highlight;
+        c.body.position.y=hot?Math.abs(Math.sin(idleT*5.2))*0.09:Math.sin(idleT*2+k.length)*0.012;
+        c.body.rotation.y=hot?Math.sin(idleT*2.4)*0.16:0;
+        if(c.bones&&hot){
+          phase+=dt*7; poseWalk(c,0.55); // happy little shuffle on the spot
+          c.body.position.y=Math.abs(Math.sin(idleT*5.2))*0.09;
+        }
+      });
+      var rs=1+Math.sin(idleT*5)*0.05; ring.scale.set(rs,rs,1);
+      return;
+    }
+    ring.visible=false; // zone culling resurrects it otherwise
+    var c=active(); if(!c) return;
+    chars[choice==='sack'?'pika':'sack'].grp.visible=false;
+    if(c.mixer) c.mixer.update(dt);
+    if(typeof BongSystem!=='undefined'&&BongSystem.active){ c.grp.visible=false; return; }
+    c.grp.visible=true;
+    if(mode==='enter'||mode==='exit'){ updateAnim(dt); return; }
+    if(mode==='seated'){
+      var steer=(typeof DriveSystem!=='undefined'&&DriveSystem.phys)?DriveSystem.phys.steerAngle:0;
+      poseSeated(c,1,steer);
+      return;
+    }
+    if(mode!=='foot') return;
+    var f=move?move.f:0, s=move?move.s:0;
+    var moving=Math.hypot(f,s)>0.08;
+    if(moving){
+      /* face where he is actually walking (camera-relative) */
+      var sin=Math.sin(camYaw), cos=Math.cos(camYaw);
+      var mx=-sin*f+cos*s, mz=-cos*f-sin*s;
+      var want=Math.atan2(mx,mz);
+      heading+=wrap(want-heading)*Math.min(1,dt*11);
+      phase+=dt*(move.run>1?12.5:9);
+      poseWalk(c,move.run>1?1:0.82);
+    }else{
+      poseWalk(c,0);
+      c.body.position.y=Math.sin(idleT*2.1)*0.012;
+      if(c.act) c.act.timeScale=1.15;
+    }
+    syncFoot(dt);
+  }
+  /* third-person foot camera: over the shoulder, pulls in
+     when a wall/car is behind him instead of clipping through */
+  function cameraFoot(dt){
+    var indoors=player.z<-20, garage=!indoors&&Math.abs(player.x)<13.5&&player.z<10.5;
+    var wantDist=indoors?2.4:(garage?3.5:4.6);
+    var sin=Math.sin(camYaw), cos=Math.cos(camYaw);
+    var backX=sin, backZ=cos; // camera sits behind the look direction
+    /* segment player -> camera vs colliders, nearest hit wins */
+    var tHit=1;
+    for(var i=0;i<colliders.length;i++){
+      var b=colliders[i];
+      if(b.maxX-b.minX<0.35&&b.maxZ-b.minZ<0.35) continue; // poles don't yank the camera
+      var dx=backX*wantDist, dz=backZ*wantDist;
+      var t0=0.10, t1=1, ok=true;
+      if(Math.abs(dx)<1e-6){ if(player.x<b.minX||player.x>b.maxX) ok=false; }
+      else{
+        var ta=(b.minX-player.x)/dx, tb=(b.maxX-player.x)/dx;
+        t0=Math.max(t0,Math.min(ta,tb)); t1=Math.min(t1,Math.max(ta,tb));
+      }
+      if(ok){
+        if(Math.abs(dz)<1e-6){ if(player.z<b.minZ||player.z>b.maxZ) ok=false; }
+        else{
+          var tc=(b.minZ-player.z)/dz, td=(b.maxZ-player.z)/dz;
+          t0=Math.max(t0,Math.min(tc,td)); t1=Math.min(t1,Math.max(tc,td));
+        }
+      }
+      if(ok&&t0<=t1&&t0<tHit) tHit=t0;
+    }
+    var allowed=Math.max(0.85,wantDist*tHit*0.92);
+    var k=allowed<camDist?1-Math.exp(-dt*18):1-Math.exp(-dt*4.5);
+    camDist+=(allowed-camDist)*k;
+    var horiz=camDist*Math.cos(camPitch*0.65);
+    var rightX=cos, rightZ=-sin;
+    var cx=player.x+backX*horiz+rightX*0.55;
+    var cz=player.z+backZ*horiz+rightZ*0.55;
+    var cy=Math.max(0.45,Math.min(3.8,1.88-camPitch*2.3));
+    camera.position.set(cx,cy,cz);
+    camera.lookAt(player.x-sin*1.6+rightX*0.12,0.98+camPitch*1.3,player.z-cos*1.6+rightZ*0.12);
+  }
+  function cameraAnim(dt){
+    if(!anim) return;
+    var veh=anim.veh, gp=veh.group.position, h=veh.group.rotation.y;
+    var sideX=anim.side*Math.cos(h), sideZ=-anim.side*Math.sin(h);
+    var tx=gp.x+sideX*4.9-Math.sin(h)*0.9;
+    var tz=gp.z+sideZ*4.9-Math.cos(h)*0.9;
+    var k=1-Math.exp(-dt*3.4);
+    camera.position.x+=(tx-camera.position.x)*k;
+    camera.position.z+=(tz-camera.position.z)*k;
+    camera.position.y+=(2.05-camera.position.y)*k;
+    var c=active();
+    camera.lookAt((gp.x+c.grp.position.x)/2,0.85,(gp.z+c.grp.position.z)/2);
+  }
+  function cameraSelect(){
+    camera.position.set(0.4,1.62,11.55);
+    camera.lookAt(0.4,0.72,7.2);
+  }
+  return {
+    showSelect:showSelect, setHighlight:setHighlight, choose:choose,
+    beginEnter:beginEnter, beginExit:beginExit, onSeated:onSeated, onFoot:onFoot,
+    update:update, cameraFoot:cameraFoot, cameraAnim:cameraAnim, cameraSelect:cameraSelect,
+    ready:function(){ return !!active(); },
+    busy:function(){ return mode==='enter'||mode==='exit'; },
+    state:function(){ return {mode:mode,choice:choice,highlight:highlight,
+      loaded:{sack:!!chars.sack.model,pika:!!chars.pika.model}}; }
+  };
+})();
+window.__CHAR__=PlayerCharSystem; // headless verification hook
+
 /* ================= PLAYER ================= */
 var player={x:0.4,z:7.6,yaw:0.12,pitch:-0.04};
 var keys={}, started=false;
@@ -11503,6 +12206,9 @@ function refreshHintUI(){
      the hint can never go stale: it always names the nearest
      interactable in range, and clears completely (text too,
      not just the box) when none is. */
+  if(typeof DriveSystem!=='undefined'&&DriveSystem._anim){
+    currentInter=null; setHintUI('','—','INTERACT',false); return;
+  }
   if(typeof DriveSystem!=='undefined'&&DriveSystem.driving&&started){
     currentInter=null;
     var veh=DriveSystem.veh;
@@ -11525,6 +12231,7 @@ function refreshHintUI(){
   }
 }
 function doInteract(){ if(BongSystem.active) return;
+  if(typeof DriveSystem!=='undefined'&&DriveSystem._anim) return; // mid get-in/out scene
   if(typeof DriveSystem!=='undefined'&&DriveSystem.driving){ DriveSystem.exit(); return; } // v38: E is the way out of any car
   /* Fire what is nearest NOW, not whatever a stale hint last
      showed — the button and E always do the shown action. */
@@ -11709,6 +12416,8 @@ document.getElementById('btnInteract').addEventListener('pointerdown',function(e
 function startGame(){
   if(started) return;
   try{ audio(); }catch(e){}
+  if(typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.state().mode!=='foot'&&PlayerCharSystem.state().mode!=='seated')
+    PlayerCharSystem.choose(PlayerCharSystem.state().highlight);
   started=true; document.body.classList.add('playing');
 }
 var ConsoleUI=null;
@@ -11753,6 +12462,7 @@ try{ ConsoleUI=(function(){
     +'<div class="ctlRow"><b>E / INTERACT</b><span>Use · get in &amp; out of cars</span></div>'
     +'<div class="ctlRow"><b>SHIFT / RUN</b><span>Run (handbrake while driving)</span></div>'
     +'<div class="ctlRow"><b>ARROWS / &#9664; &#9654;</b><span>Turn (touch)</span></div>'
+    +'<div class="ctlRow"><b>CHARACTER</b><span>Sackboy or Pikachu — pick on the start screen, third person on foot</span></div>'
     +'<p class="tagline" style="margin-top:12px">The garage is a safe zone — the heat can\'t follow you in.</p>';
   var CREDITS='<h3>CREDITS</h3>'
     +'<p class="tagline">An AUTO DREAM production. Built in a browser, best with the sound on.</p>'
@@ -11859,18 +12569,52 @@ try{ ConsoleUI=(function(){
     }
     renderPanel();
   }
+  var charScr=document.getElementById('charScr');
+  var charCards=charScr?[].slice.call(charScr.querySelectorAll('.charCard')):[];
+  var charSel=(typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.state().highlight==='pika')?1:0;
+  function paintChar(){
+    charCards.forEach(function(card,i){ card.classList.toggle('sel',i===charSel); });
+    if(typeof PlayerCharSystem!=='undefined')
+      PlayerCharSystem.setHighlight(charSel===1?'pika':'sack');
+  }
+  function showCharSelect(){
+    stage='char'; level='menu';
+    menuScr.classList.add('hidden');
+    if(charScr) charScr.classList.remove('hidden');
+    if(typeof PlayerCharSystem!=='undefined') PlayerCharSystem.showSelect();
+    paintChar();
+  }
+  function chooseChar(){
+    if(typeof PlayerCharSystem!=='undefined')
+      PlayerCharSystem.choose(charSel===1?'pika':'sack');
+    if(charScr) charScr.classList.add('hidden');
+    startGame();
+  }
+  charCards.forEach(function(card,i){
+    card.addEventListener('click',function(){
+      if(stage!=='char') return;
+      if(charSel!==i){ charSel=i; paintChar(); return; } // first tap highlights, second plays
+      chooseChar();
+    });
+    card.addEventListener('mouseenter',function(){
+      if(stage==='char'&&charSel!==i){ charSel=i; paintChar(); }
+    });
+  });
   function select(){
     var act=items[sel].getAttribute('data-act');
     if(act==='continue'&&!menuHasSave()) return; // greyed: no save data
     if(act==='continue'||act==='newgame'){
-      if(BootReady.gameReady) startGame();
+      if(BootReady.gameReady) showCharSelect();
       else { paintSel(); paintStatus(); }
       return;
     }
     if(act==='options'){ level='options'; renderPanel(); return; }
     paintSel();
   }
-  function back(){ if(level==='options'){ level='menu'; renderPanel(); } else if(stage==='menu'){ showTitle(); } }
+  function back(){
+    if(stage==='char'){ if(charScr) charScr.classList.add('hidden'); showMenu(); return; }
+    if(level==='options'){ level='menu'; renderPanel(); } else if(stage==='menu'){ showTitle(); }
+  }
   function move(d){
     if(level==='options'){ optSel=(optSel+d+2)%2; renderPanel(); return; }
     sel=(sel+d+items.length)%items.length; paintSel();
@@ -11894,6 +12638,14 @@ try{ ConsoleUI=(function(){
     if(started||stage==='boot') return;
     if(stage==='title'){ if(e.key==='Enter'||e.key===' '||e.key.indexOf('Arrow')===0){ e.preventDefault(); showLoadingThenMenu(); } return; }
     if(stage==='loading'){ e.preventDefault(); return; }
+    if(stage==='char'){
+      if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A'||e.key==='ArrowRight'||e.key==='d'||e.key==='D'){
+        e.preventDefault(); charSel=charSel===1?0:1; paintChar();
+      }
+      else if(e.key==='Enter'||e.key===' '){ e.preventDefault(); chooseChar(); }
+      else if(e.key==='Escape'||e.key==='Backspace'){ e.preventDefault(); back(); }
+      return;
+    }
     if(stage==='menu'){
       if(e.key==='ArrowDown'||e.key==='s'||e.key==='S'){ e.preventDefault(); move(1); }
       else if(e.key==='ArrowUp'||e.key==='w'||e.key==='W'){ e.preventDefault(); move(-1); }
@@ -11941,7 +12693,7 @@ function clampZone(){
     // is the only clamp out here; the garage's own walls hold
     // the player (and cars) in or out via the wall
     // colliders, with gaps only at the three bay doors.
-    player.x=Math.max(-71,Math.min(130.5,player.x)); // pass 1c: town + drift park; fence colliders guard the rest
+    player.x=Math.max(-71,Math.min(486.5,player.x)); // town + drift park + drag strip; fence colliders guard the rest
     player.z=Math.max(-9.45,Math.min(99,player.z));
   }
 }
@@ -11985,7 +12737,7 @@ function collide(){
 var stuckT=0;
 function pointFree(x,z){
   if(player.z<-20){ if(x<-5.08||x>5.08||z<-32.42||z>-25.38) return false; }
-  else if(x<-71||x>130.5||z<-9.45||z>99) return false; // pass 1c
+  else if(x<-71||x>486.5||z<-9.45||z>99) return false;
   var r=PLAYER_R*0.92;
   for(var i=0;i<colliders.length;i++){
     var b=colliders[i];
@@ -12052,9 +12804,10 @@ function step(dt,t){
   // the player position while it is active, and the walk input
   // below is skipped so the two can never fight over him
   var drivingNow=(typeof DriveSystem!=='undefined'&&DriveSystem.driving&&started);
-  if(drivingNow) DriveSystem.driveStep(dt,t);
+  var charAnim=(typeof DriveSystem!=='undefined'&&DriveSystem._anim);
+  if(drivingNow&&!charAnim) DriveSystem.driveStep(dt,t);
   var f=0,s=0;
-  if(started&&!drivingNow){
+  if(started&&!drivingNow&&!charAnim){
     if(keys['KeyW']||keys['ArrowUp'])f+=1;
     if(keys['KeyS']||keys['ArrowDown'])f-=1;
     if(keys['KeyA']||keys['ArrowLeft'])s-=1;
@@ -12064,6 +12817,7 @@ function step(dt,t){
   var len=Math.sqrt(f*f+s*s); if(len>1){ f/=len; s/=len; }
   if(BongSystem.active){ f=0; s=0; } // v25: rooted while hitting the bong
   var run=(keys['ShiftLeft']||keys['ShiftRight']||runBtn)?1.65:1;
+  var moveInfo={f:f,s:s,run:run};
   var sp=3.1*run;
   // walk relative to what you actually see (the smoothed heading), so
   // look and movement can never disagree mid-gesture
@@ -12097,13 +12851,22 @@ function step(dt,t){
   // reduced-motion users get the still camera instead).
   var yaw=camYaw, pitch=camPitch;
   if(!started){ yaw+=Math.sin(t*0.16)*0.22; pitch+=-0.02+Math.sin(t*0.11)*0.02; }
-  var bob=0;
-  if(started&&(f||s)&&!reduceMotion) bob=Math.sin(t*9*run)*0.022;
-  if(drivingNow){ DriveSystem.chaseCam(dt); } // v38: the chase camera owns the view while driving
+  if(typeof PlayerCharSystem!=='undefined')
+    SimulationSystem.guard('playerchar',function(){ PlayerCharSystem.update(dt,moveInfo); });
+  if(typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.state().mode==='select'){
+    PlayerCharSystem.cameraSelect(); // framed on the two of them in the aisle
+  }
+  else if(charAnim&&typeof PlayerCharSystem!=='undefined'){
+    PlayerCharSystem.cameraAnim(dt); // side view of the get-in/out scene
+  }
+  else if(drivingNow){ DriveSystem.chaseCam(dt); } // the chase camera owns the view while driving
+  else if(started&&typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.ready()){
+    PlayerCharSystem.cameraFoot(dt); // third person, over his shoulder
+  }
   else{
     var mdx=0, mdz=0;
     if(!started&&!reduceMotion){ mdx=Math.sin(t*0.045)*1.9; mdz=Math.cos(t*0.033)*1.5; }
-    camera.position.set(player.x+mdx,1.62+bob,player.z+mdz);
+    camera.position.set(player.x+mdx,1.62,player.z+mdz);
     camera.rotation.order='YXZ';
     camera.rotation.y=yaw; camera.rotation.x=pitch; camera.rotation.z=0;
   }
