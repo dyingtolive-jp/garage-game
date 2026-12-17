@@ -1015,6 +1015,20 @@ function boot(){
    (queue + dedupe + texture caps), and the adaptive quality tier
    starts at 'balanced' — the post chain is earned, never assumed. */
 AssetSystem.install();
+/* warm the street-walker models first so Sackboy/Pikachu are
+   parsed and cached before the car queue builds up behind them;
+   TrafficSystem's walker loads dedupe onto these */
+try{
+  var _warmPed=function(url){
+    var ld=new THREE.GLTFLoader();
+    if(window.MeshoptDecoder) ld.setMeshoptDecoder(window.MeshoptDecoder);
+    var start=function(){ ld.load(url,function(){},undefined,function(){}); };
+    if(window.MeshoptDecoder&&window.MeshoptDecoder.ready) window.MeshoptDecoder.ready.then(start,start);
+    else start();
+  };
+  _warmPed('assets/sackboy.glb');
+  _warmPed('assets/pikachu.glb');
+}catch(e){ /* walkers just load live in TrafficSystem instead */ }
 var quality='balanced';
 /* ---- preload gate + honest boot readiness.
    The boot splash's bar and the title screen's PRESS START key
@@ -7633,6 +7647,7 @@ var TrafficSystem=(function(){
      GTASystem can knock one down (ped.down); he stays down a
      few seconds, then gets up back at his loop's start. */
   var ambPeds=[];
+  var _pedQ=new THREE.Quaternion(), _pedX=new THREE.Vector3(1,0,0);
   /* rectangles paced on the sidewalk bands around each block,
      offset from the props that share those bands — the old
      loops walked the z=49.5 and z=79.5 lines straight down
@@ -7643,23 +7658,20 @@ var TrafficSystem=(function(){
     [[-57.6,56.5],[-34.55,56.5],[-34.55,77.4],[-57.6,77.4]],
     [[34.65,26.35],[66,26.35],[66,47.4],[34.65,47.4]]
   ];
-  /* Street walkers, per Collin: every ambient NPC is now an
-     actual Sackboy or Pikachu model - one of each on every
-     sidewalk loop, alternating. These are proper little
-     character models built in-engine, not recoloured people:
-     Sackboy gets the lathe-turned sack head and pear body in a
-     woven knit texture, button eyes, a stitched grin and head
-     seam, and his zipper; Pikachu gets the chubby egg body,
-     long black-tipped ears, red cheek discs, back stripes and
-     an extruded lightning-bolt tail. Each model is built once
-     as a template, its static parts merged per material (the
-     car builder's mergeStaticMeshes), then cloned per walker -
-     so eight characters cost a handful of draw calls each and
-     share all geometry. Hips, arms and Pikachu's tail stay as
-     named pivots so the walk cycle can swing them. Same loops
-     and same knockdown as the walkers they replace. */
-  var pedMatCache={};
-  function pedMat(c){ if(!pedMatCache[c]) pedMatCache[c]=new THREE.MeshStandardMaterial({color:c,roughness:0.92}); return pedMatCache[c]; }
+  /* Street walkers, per Collin: every ambient NPC is Sackboy or
+     Pikachu - the ACTUAL models, not in-engine interpretations
+     (the hand-built versions were deleted at his word). Sackboy
+     is the real Sackboy: A Big Adventure model (PS4 rip, 84-bone
+     rig, original knit albedo), converted to GLB, texture cut
+     4096->512, meshopt-compressed to ~226 KB. Pikachu is the
+     real Pokemon Stadium model (N64, via Nostalgia64) with its
+     own idle clip; the other 12 clips were stripped and the
+     file meshopt-compressed 2.2 MB -> ~612 KB. Both stream
+     through AssetSystem like every GLB here: one parse each,
+     SkeletonUtils clones per walker, geometry and textures
+     shared across all eight. Sackboy walks on his own leg and
+     arm bones; Pikachu plays his Stadium idle, sped up, over
+     the same sidewalk loops. Same loops, same knockdown. */
   var pedTagCache={};
   function pedTag(name){
     if(!pedTagCache[name]){
@@ -7676,200 +7688,84 @@ var TrafficSystem=(function(){
     spr.scale.set(1.30,0.285,1);
     return spr;
   }
-  /* Sackboy's woven knit: rows of V stitches on burlap, used as
-     map and bump so the sack reads as fabric, not plastic */
-  function knitTexture(base,dark,light){
-    var t=makeTex(256,256,function(g,w,h){
-      g.fillStyle=base; g.fillRect(0,0,w,h);
-      for(var y=0;y<h;y+=10) for(var x=-12;x<w;x+=12){
-        var ox=((y/10)%2)*6;
-        g.strokeStyle=dark; g.lineWidth=3;
-        g.beginPath(); g.moveTo(x+ox,y+2); g.lineTo(x+ox+6,y+9); g.lineTo(x+ox+12,y+2); g.stroke();
-        g.strokeStyle=light; g.lineWidth=1.4;
-        g.beginPath(); g.moveTo(x+ox,y+1); g.lineTo(x+ox+6,y+8); g.lineTo(x+ox+12,y+1); g.stroke();
+  /* if a model file ever fails, a plain capsule stands in so the
+     walker (and his name tag) never floats bodiless */
+  function ambPedFallback(ped){
+    if(ped.model) return;
+    var body=new THREE.Mesh(new THREE.CapsuleGeometry(0.20,0.55,3,10),
+      new THREE.MeshStandardMaterial({color:ped.isSack?0x8a6844:0xf2c230,roughness:0.95}));
+    body.position.y=0.55; ped.body.add(body);
+    ped.model=body;
+  }
+  function buildAmbPedModel(ped,gltf){
+    var model=gltf.scene;
+    model.traverse(function(o){
+      if(o.isMesh){ o.castShadow=false; o.frustumCulled=false;
+        (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){
+          if(m.envMapIntensity!==undefined&&m.envMapIntensity<0.9) m.envMapIntensity=0.9;
+        });
       }
-      for(var i=0;i<2400;i++){ g.fillStyle='rgba(70,44,20,'+(Math.random()*0.10)+')';
-        g.fillRect(Math.random()*w,Math.random()*h,2,1.4); }
     });
-    t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(3,3);
-    return t;
-  }
-  var knitTex=knitTexture('#b0824f','rgba(90,58,28,0.55)','rgba(232,196,148,0.35)');
-  var bellyTex=knitTexture('#cda26b','rgba(110,74,36,0.50)','rgba(246,220,178,0.40)');
-  var knitMat=new THREE.MeshStandardMaterial({map:knitTex,bumpMap:knitTex,bumpScale:0.25,roughness:0.96});
-  var bellyMat=new THREE.MeshStandardMaterial({map:bellyTex,bumpMap:bellyTex,bumpScale:0.25,roughness:0.96});
-  /* the zipper down Sackboy's belly: tape, teeth, centre line */
-  var zipTex=makeTex(64,256,function(g,w,h){
-    g.fillStyle='#7d6a4a'; g.fillRect(0,0,w,h);
-    g.fillStyle='#4c4232'; g.fillRect(w/2-3,0,6,h);
-    for(var y=4;y<h;y+=11){
-      g.fillStyle='#c8ccd2'; g.fillRect(w/2-13,y,11,6); g.fillRect(w/2+2,y+5,11,6);
-      g.fillStyle='#8b9096'; g.fillRect(w/2-13,y+4,11,2); g.fillRect(w/2+2,y+9,11,2);
+    if(ped.isSack){
+      /* bind pose is a T-pose: drop the arms to his sides, bend
+         the elbows a touch, close the jaw onto the tongue */
+      var armL=model.getObjectByName('l_arm_1'), armR=model.getObjectByName('r_arm_1');
+      var elbL=model.getObjectByName('l_elbow_1'), elbR=model.getObjectByName('r_elbow_1');
+      var jaw=model.getObjectByName('jaw_1');
+      if(armL) armL.rotation.z=-1.12;
+      if(armR) armR.rotation.z=1.12;
+      if(elbL) elbL.rotation.x=-0.35;
+      if(elbR) elbR.rotation.x=-0.35;
+      if(jaw) jaw.rotation.x=0.75;
+      ped.bones={
+        hipL:model.getObjectByName('l_leg_1'), hipR:model.getObjectByName('r_leg_1'),
+        armL:armL, armR:armR,
+        armLBase:armL?armL.quaternion.clone():null,
+        armRBase:armR?armR.quaternion.clone():null
+      };
+    }else{
+      model.scale.setScalar(0.045); // Stadium units: 22.5 tall -> ~1.0 m
+      var mixer=new THREE.AnimationMixer(model);
+      var clip=null;
+      (gltf.animations||[]).forEach(function(a){ if(a.name==='idle') clip=a; });
+      if(clip){
+        var act=mixer.clipAction(clip);
+        act.timeScale=1.7; // idle bounce at walking pace
+        act.time=ped.phase%(clip.duration||1);
+        act.play();
+        ped.mixer=mixer;
+      }
     }
-  });
-  var zipMat=new THREE.MeshStandardMaterial({map:zipTex,roughness:0.6,metalness:0.35});
-  /* a sewn-on button eye: rim, four holes, tan thread cross */
-  var buttonTex=makeTex(128,128,function(g,w,h){
-    g.fillStyle='#17130f'; g.beginPath(); g.arc(64,64,63,0,7); g.fill();
-    g.strokeStyle='#3d3428'; g.lineWidth=7; g.beginPath(); g.arc(64,64,55,0,7); g.stroke();
-    g.fillStyle='#241d15'; g.beginPath(); g.arc(64,64,42,0,7); g.fill();
-    g.fillStyle='#050403';
-    [[48,48],[80,48],[48,80],[80,80]].forEach(function(p){ g.beginPath(); g.arc(p[0],p[1],8,0,7); g.fill(); });
-    g.strokeStyle='#c9a86a'; g.lineWidth=7; g.lineCap='round';
-    g.beginPath(); g.moveTo(48,48); g.lineTo(80,80); g.moveTo(80,48); g.lineTo(48,80); g.stroke();
-    g.fillStyle='rgba(255,255,255,0.20)'; g.beginPath(); g.arc(42,36,13,0,7); g.fill();
-  });
-  var buttonMat=new THREE.MeshStandardMaterial({map:buttonTex,roughness:0.45});
-  function part(parent,geo,mat,x,y,z){
-    var m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); parent.add(m); return m;
+    ped.body.add(model);
+    ped.model=model;
   }
-  function ball(parent,r,mat,x,y,z,sx,sy,sz){
-    var m=part(parent,new THREE.SphereGeometry(r,18,14),mat,x,y,z);
-    if(sx) m.scale.set(sx,sy,sz); return m;
-  }
-  function lathe(parent,pts,mat,zScale){
-    var v=pts.map(function(p){ return new THREE.Vector2(p[0],p[1]); });
-    var m=part(parent,new THREE.LatheGeometry(v,26),mat,0,0,0);
-    if(zScale) m.scale.z=zScale; return m;
-  }
-  function pivot(parent,name,x,y,z,tilt){
-    var g=new THREE.Group(); g.name=name; g.position.set(x,y,z); g.rotation.z=tilt||0;
-    parent.add(g); return g;
-  }
-  function buildSackboy(){
-    var body=new THREE.Group();
-    var STITCH=pedMat(0x5d3d1e);
-    /* stubby legs, rounded sack feet */
-    [-1,1].forEach(function(s){
-      var hip=pivot(body,s>0?'hipL':'hipR',0.10*s,0.30,0,0);
-      part(hip,new THREE.CapsuleGeometry(0.075,0.10,3,12),knitMat,0,-0.10,0);
-      ball(hip,0.09,knitMat,0,-0.255,0.045,0.95,0.55,1.5);
-    });
-    /* pear-shaped sack body, lighter belly, zipper, sewn patch */
-    lathe(body,[[0.001,0.26],[0.16,0.27],[0.215,0.36],[0.235,0.48],[0.22,0.60],[0.17,0.70],[0.10,0.76],[0.001,0.78]],knitMat,0.88);
-    ball(body,0.17,bellyMat,0,0.47,0.12,0.80,1.0,0.5);
-    var zip=part(body,new THREE.PlaneGeometry(0.055,0.34),zipMat,0,0.55,0.215);
-    zip.rotation.x=-0.22;
-    var pull=part(body,new THREE.TorusGeometry(0.028,0.008,6,14),pedMat(0x9aa1a8),0,0.70,0.20);
-    pull.rotation.x=0.3;
-    var patch=part(body,new THREE.BoxGeometry(0.11,0.11,0.015),pedMat(0x7a4a3a),0.13,0.38,0.155);
-    patch.rotation.set(-0.15,0.5,0.3);
-    /* floppy arms with mitten hands and thumbs */
-    [-1,1].forEach(function(s){
-      var arm=pivot(body,s>0?'armL':'armR',0.20*s,0.66,0,0.5*s);
-      part(arm,new THREE.CapsuleGeometry(0.06,0.16,3,12),knitMat,0,-0.13,0);
-      ball(arm,0.075,knitMat,0,-0.30,0,0.9,1.1,0.9);
-      ball(arm,0.032,knitMat,-0.05*s,-0.28,0.04);
-    });
-    /* the big sack head */
-    lathe(body,[[0.001,0.70],[0.14,0.71],[0.235,0.78],[0.285,0.90],[0.29,1.00],[0.255,1.10],[0.17,1.17],[0.001,1.20]],knitMat,0.92);
-    /* button eyes */
-    [-1,1].forEach(function(s){
-      ball(body,0.045,pedMat(0x17130f),0.105*s,1.00,0.23,1,1,0.5);
-      var eye=part(body,new THREE.CircleGeometry(0.042,20),buttonMat,0.105*s,1.00,0.262);
-      eye.rotation.y=0.35*s;
-    });
-    /* stitched grin: a row of thread dashes along the smile */
-    for(var mi=0;mi<7;mi++){
-      var ma=(200+mi*23.3)*Math.PI/180, mx=0.11*Math.cos(ma);
-      var dash=part(body,new THREE.BoxGeometry(0.034,0.013,0.010),STITCH,
-        mx,0.93+0.11*Math.sin(ma),0.252-0.9*mx*mx);
-      dash.rotation.z=ma+Math.PI/2;
-    }
-    /* stitched seam over the top of the head, forehead to back */
-    for(var si2=0;si2<9;si2++){
-      var sa=(55-si2*22.5)*Math.PI/180;
-      var sd=part(body,new THREE.BoxGeometry(0.009,0.032,0.009),STITCH,
-        0,0.95+0.262*Math.cos(sa),0.268*Math.sin(sa));
-      sd.rotation.x=sa+Math.PI/2;
-    }
-    body.children.slice().forEach(function(o){ if(o.isGroup) mergeStaticMeshes(o); });
-    mergeStaticMeshes(body);
-    return body;
-  }
-  function buildPikachu(){
-    var body=new THREE.Group();
-    var YEL=pedMat(0xf7c948), BROWN=pedMat(0x8a5a22), DARK=pedMat(0x22242a);
-    /* short legs, long flat feet */
-    [-1,1].forEach(function(s){
-      var hip=pivot(body,s>0?'hipL':'hipR',0.11*s,0.26,0,0);
-      ball(hip,0.10,YEL,0,-0.08,0,0.9,1.1,1);
-      ball(hip,0.085,YEL,0,-0.225,0.07,0.85,0.42,1.9);
-    });
-    /* chubby egg body with the two brown back stripes */
-    lathe(body,[[0.001,0.20],[0.17,0.22],[0.24,0.34],[0.255,0.50],[0.23,0.64],[0.16,0.74],[0.001,0.78]],YEL,0.9);
-    [[0.60,0.222],[0.45,0.242]].forEach(function(s2){
-      var geo=new THREE.TorusGeometry(s2[1],0.03,8,24,Math.PI*0.78);
-      geo.rotateX(Math.PI/2); geo.rotateY(2.80); // arc centred on the back
-      var stripe=part(body,geo,BROWN,0,s2[0],0);
-      stripe.scale.set(1,0.55,0.92);
-    });
-    /* stubby arms with little paws */
-    [-1,1].forEach(function(s){
-      var arm=pivot(body,s>0?'armL':'armR',0.23*s,0.62,0.06,0.45*s);
-      part(arm,new THREE.CapsuleGeometry(0.048,0.12,3,12),YEL,0,-0.10,0);
-      ball(arm,0.055,YEL,0,-0.22,0,0.9,1.15,0.9);
-    });
-    /* round head, wide cheeks, small muzzle */
-    ball(body,0.255,YEL,0,0.86,0,1.08,0.92,0.96);
-    ball(body,0.11,YEL,0,0.79,0.17,1.25,0.75,0.8);
-    /* long ears with black tips, flattened like the real thing */
-    [-1,1].forEach(function(s){
-      var ear=part(body,new THREE.ConeGeometry(0.065,0.46,14),YEL,0.17*s,1.13,0);
-      ear.scale.z=0.62; ear.rotation.z=-0.5*s;
-      var tip=part(body,new THREE.ConeGeometry(0.045,0.20,14),DARK,0.25*s,1.275,0);
-      tip.scale.z=0.62; tip.rotation.z=-0.5*s;
-    });
-    /* eyes with highlights, red cheek discs, nose, little mouth */
-    [-1,1].forEach(function(s){
-      ball(body,0.037,pedMat(0x1c1a18),0.10*s,0.90,0.225,1,1.2,0.55);
-      ball(body,0.013,pedMat(0xffffff),0.088*s,0.925,0.248);
-      var cheek=ball(body,0.062,pedMat(0xd23b2e),0.20*s,0.80,0.155,1,1,0.45);
-      cheek.rotation.y=0.55*s;
-    });
-    ball(body,0.012,DARK,0,0.845,0.252,1.4,0.7,0.6);
-    var mouth=part(body,new THREE.TorusGeometry(0.035,0.006,6,14,Math.PI*0.8),BROWN,0,0.825,0.245);
-    mouth.rotation.z=Math.PI*1.1;
-    /* the lightning-bolt tail: an extruded zigzag silhouette on
-       a brown base, kept unmerged so it can wag as he walks */
-    var base=part(body,new THREE.BoxGeometry(0.09,0.16,0.15),BROWN,0.01,0.34,-0.24);
-    base.rotation.z=0.4;
-    var tp=[[0.07,0],[0.16,0.15],[0.08,0.19],[0.24,0.35],[0.15,0.39],[0.32,0.56],[0.14,0.62],[0.20,0.44],[0.04,0.38],[0.12,0.24],[-0.02,0.20],[0.03,0.08],[-0.03,0.02]];
-    var ts=new THREE.Shape();
-    ts.moveTo(tp[0][0],tp[0][1]);
-    for(var ti2=1;ti2<tp.length;ti2++) ts.lineTo(tp[ti2][0],tp[ti2][1]);
-    ts.closePath();
-    var tailGeo=new THREE.ExtrudeGeometry(ts,{depth:0.045,bevelEnabled:true,bevelThickness:0.008,bevelSize:0.008,bevelSegments:1});
-    tailGeo.translate(0,0,-0.022);
-    var tail=part(body,tailGeo,YEL,-0.05,0.32,-0.28);
-    tail.name='tail'; tail.rotation.y=-0.12;
-    body.children.slice().forEach(function(o){ if(o.isGroup) mergeStaticMeshes(o); });
-    mergeStaticMeshes(body,[tail]);
-    return body;
-  }
-  var sackTemplate=null, pikaTemplate=null;
   function makeAmbPed(li,off){
     var isSack=(off%2===0); // one Sackboy and one Pikachu per loop
     var grp=new THREE.Group();
-    var blob=new THREE.Mesh(new THREE.PlaneGeometry(0.62,0.62),
+    var blobSize=isSack?0.62:0.85;
+    var blob=new THREE.Mesh(new THREE.PlaneGeometry(blobSize,blobSize),
       new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false,opacity:0.85}));
     blob.rotation.x=-Math.PI/2; blob.position.y=0.013; blob.renderOrder=1; grp.add(blob);
-    if(isSack){ if(!sackTemplate) sackTemplate=buildSackboy(); }
-    else if(!pikaTemplate) pikaTemplate=buildPikachu();
-    var body=(isSack?sackTemplate:pikaTemplate).clone(true);
-    grp.add(body);
-    var hipL=body.getObjectByName('hipL'), hipR=body.getObjectByName('hipR');
-    var armL=body.getObjectByName('armL'), armR=body.getObjectByName('armR');
-    var tail=body.getObjectByName('tail')||null;
-    var tagY=isSack?1.38:1.56;
-    var tag=pedTag(isSack?'SACKBOY':'PIKACHU'); tag.position.y=tagY; grp.add(tag);
+    var body=new THREE.Group(); grp.add(body);
+    var tag=pedTag(isSack?'SACKBOY':'PIKACHU');
+    tag.position.y=isSack?1.45:1.22; grp.add(tag);
     scene.add(grp);
     var loop=PED_LOOPS[li%PED_LOOPS.length];
-    var ped={grp:grp,body:body,hipL:hipL,hipR:hipR,armL:armL,armR:armR,tail:tail,tag:tag,loop:loop,wp:(off*2)%loop.length,
+    var ped={grp:grp,body:body,tag:tag,loop:loop,wp:(off*2)%loop.length,
+      isSack:isSack,bones:null,mixer:null,mixerDt:0,model:null,
       phase:Math.random()*6,down:0,speed:1.2+((li+off)%3)*0.14};
     grp.position.set(loop[ped.wp][0],0,loop[ped.wp][1]);
     ped.wp=(ped.wp+1)%loop.length;
     ambPeds.push(ped);
+    try{
+      var ld=new THREE.GLTFLoader();
+      if(window.MeshoptDecoder) ld.setMeshoptDecoder(window.MeshoptDecoder);
+      var start=function(){ ld.load(isSack?'assets/sackboy.glb':'assets/pikachu.glb',function(gltf){
+        try{ buildAmbPedModel(ped,gltf); }catch(e){ ErrorGuard.report(e,'ambped-build'); ambPedFallback(ped); }
+      },undefined,function(){ ambPedFallback(ped); }); };
+      if(window.MeshoptDecoder&&window.MeshoptDecoder.ready) window.MeshoptDecoder.ready.then(start,start);
+      else start();
+    }catch(e){ ambPedFallback(ped); }
     return ped;
   }
   for(var li2=0;li2<4;li2++){ makeAmbPed(li2,0); makeAmbPed(li2,1); }
@@ -8001,18 +7897,28 @@ var TrafficSystem=(function(){
         scene.remove(ped.grp); peds.splice(i,1);
       }
     }
-    // v45: ambient pedestrians on their sidewalk loops
+    // v45: ambient pedestrians on their sidewalk loops -
+    // Sackboy swings his own leg/arm bones, Pikachu plays his
+    // Stadium idle clip (mixer only ticks near the player;
+    // SimulationSystem LOD - far walkers still travel the loop)
     for(i=0;i<ambPeds.length;i++){
       var ap=ambPeds[i];
       if(ap.tag) ap.tag.visible=!(ap.down>0); // v46: no name tag floating over a knocked-down hero
       if(ap.down>0){
         ap.down-=dt;
         ap.body.rotation.x=-Math.PI/2*0.92; ap.body.rotation.z=0; ap.body.position.y=0.12;
-        ap.hipL.rotation.x=0.3; ap.hipR.rotation.x=-0.2;
-        if(ap.armL){ ap.armL.rotation.x=0.7; ap.armR.rotation.x=-0.5; }
-        if(ap.tail) ap.tail.rotation.z=0;
+        if(ap.bones){
+          if(ap.bones.hipL) ap.bones.hipL.rotation.x=0.3;
+          if(ap.bones.hipR) ap.bones.hipR.rotation.x=-0.2;
+        }
         if(ap.down<=0){
           ap.body.rotation.x=0; ap.body.position.y=0;
+          if(ap.bones){
+            if(ap.bones.hipL) ap.bones.hipL.rotation.x=0;
+            if(ap.bones.hipR) ap.bones.hipR.rotation.x=0;
+            if(ap.bones.armL&&ap.bones.armLBase) ap.bones.armL.quaternion.copy(ap.bones.armLBase);
+            if(ap.bones.armR&&ap.bones.armRBase) ap.bones.armR.quaternion.copy(ap.bones.armRBase);
+          }
           ap.grp.position.set(ap.loop[0][0],0,ap.loop[0][1]); ap.wp=1;
         }
         continue;
@@ -8025,12 +7931,27 @@ var TrafficSystem=(function(){
       ap.grp.position.z+=adz/ad*ap.speed*dt;
       ap.grp.rotation.y=Math.atan2(adx,adz);
       ap.phase+=dt*7.5;
-      var sw=Math.sin(ap.phase)*0.5;
-      ap.hipL.rotation.x=sw; ap.hipR.rotation.x=-sw;
-      if(ap.armL){ ap.armL.rotation.x=-sw*0.75; ap.armR.rotation.x=sw*0.75; }
-      if(ap.tail) ap.tail.rotation.z=Math.sin(ap.phase*0.5)*0.07;
-      ap.body.rotation.z=Math.sin(ap.phase)*0.045; // waddle sway
-      ap.body.position.y=Math.abs(Math.sin(ap.phase))*0.03;
+      var sw=Math.sin(ap.phase);
+      if(ap.bones){
+        if(ap.bones.hipL) ap.bones.hipL.rotation.x=sw*0.55;
+        if(ap.bones.hipR) ap.bones.hipR.rotation.x=-sw*0.55;
+        if(ap.bones.armL&&ap.bones.armLBase){
+          _pedQ.setFromAxisAngle(_pedX,-sw*0.45);
+          ap.bones.armL.quaternion.copy(_pedQ).multiply(ap.bones.armLBase);
+        }
+        if(ap.bones.armR&&ap.bones.armRBase){
+          _pedQ.setFromAxisAngle(_pedX,sw*0.45);
+          ap.bones.armR.quaternion.copy(_pedQ).multiply(ap.bones.armRBase);
+        }
+      }
+      if(ap.mixer){
+        ap.mixerDt+=dt;
+        var pdx3=player.x-ap.grp.position.x, pdz3=player.z-ap.grp.position.z;
+        if(pdx3*pdx3+pdz3*pdz3<4900){ ap.mixer.update(ap.mixerDt); ap.mixerDt=0; }
+        else if(ap.mixerDt>2) ap.mixerDt=2; // cap the catch-up jump
+      }
+      ap.body.rotation.z=sw*0.045; // waddle sway
+      ap.body.position.y=Math.abs(sw)*(ap.isSack?0.035:0.015);
     }
   }
   return {
@@ -8045,8 +7966,8 @@ var TrafficSystem=(function(){
 
 /* ================= AIR TRAFFIC (AirTrafficSystem) =================
    Ambient flyovers on final approach over the garage building:
-   two airliners and two helicopters, built in-engine like the
-   Sackboy/Pikachu walkers (no downloads, no new lights, static
+   two airliners and two helicopters, built in-engine
+   (no downloads, no new lights, static
    parts merged per material, only ONE aircraft awake at a time).
    Timing is the point: the first plane is cued a few seconds
    after the player first steps outside, then one aircraft
@@ -11257,7 +11178,7 @@ try{ ConsoleUI=(function(){
     +'<p class="tagline" style="margin-top:12px">The garage is a safe zone — the heat can\'t follow you in.</p>';
   var CREDITS='<h3>CREDITS</h3>'
     +'<p class="tagline">An AUTO DREAM production. Built in a browser, best with the sound on.</p>'
-    +'<p class="credits">Cars: blender aboba · Socksthecat · Artem P — Shop gear: jjchalupnik · jimbogies · Sargone · dinoxwave · ZiemniaQ · farsmok · blackalder · sousinho · PILIGRIMGames · kryik1023 — all CC BY 4.0 · HDRI: Poly Haven CC0 · Apartment wall art: Van Gogh · Vermeer · Hokusai · Cézanne — public domain via Wikimedia Commons · Traffic car: "Toyota Prius 2012" by Doz3 (Sketchfab) — CC BY 4.0 · Other traffic cars: Kenney Car Kit — CC0 · The driver: "Soldier" character by Mixamo, via the three.js examples · PBR surface textures (oak floor, concrete, diamond plate): Poly Haven — CC0</p>';
+    +'<p class="credits">Cars: blender aboba · Socksthecat · Artem P — Shop gear: jjchalupnik · jimbogies · Sargone · dinoxwave · ZiemniaQ · farsmok · blackalder · sousinho · PILIGRIMGames · kryik1023 — all CC BY 4.0 · HDRI: Poly Haven CC0 · Apartment wall art: Van Gogh · Vermeer · Hokusai · Cézanne — public domain via Wikimedia Commons · Traffic car: "Toyota Prius 2012" by Doz3 (Sketchfab) — CC BY 4.0 · Other traffic cars: Kenney Car Kit — CC0 · The driver: "Soldier" character by Mixamo, via the three.js examples · PBR surface textures (oak floor, concrete, diamond plate): Poly Haven — CC0 · Street walkers: Sackboy from Sackboy: A Big Adventure (Sumo Digital / Sony) and Pikachu from Pokémon Stadium (Nintendo / Game Freak, via Nostalgia64) — fan use</p>';
   function optHTML(){
     return '<h3>OPTIONS</h3>'
       +'<div class="optRow'+(optSel===0?' sel':'')+'" data-opt="0"><span>SOUND</span><span class="optVal">'+(MUTED?'OFF':'ON')+'</span></div>'
