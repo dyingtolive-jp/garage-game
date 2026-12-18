@@ -11685,7 +11685,14 @@ var PlayerCharSystem=(function(){
     var fb=new THREE.Mesh(new THREE.CapsuleGeometry(0.20,0.55,3,10),
       new THREE.MeshStandardMaterial({color:isSack?0x8a6844:0xf2c230,roughness:0.95}));
     fb.position.y=0.55; body.add(fb);
-    grp.visible=false; scene.add(grp);
+    /* keepHidden is load-bearing: WorldSystem's zone scan runs
+       AFTER this system's update and forces every top-level
+       garage object visible, so a plain visible=false gets
+       resurrected for exactly one frame per scan (~0.4 s) —
+       Collin's "blinking too fast to screenshot" leftover.
+       keepHidden is the scan's own opt-out; whoever shows a
+       character clears it, whoever hides one sets it. */
+    grp.visible=false; grp.userData.keepHidden=true; scene.add(grp);
     var c={grp:grp,body:body,blob:blob,fallback:fb,model:null,bones:null,mixer:null,isSack:isSack};
     try{
       var ld=new THREE.GLTFLoader();
@@ -11740,7 +11747,8 @@ var PlayerCharSystem=(function(){
   /* highlight ring on the select screen */
   var ring=new THREE.Mesh(new THREE.TorusGeometry(0.52,0.035,8,36),
     new THREE.MeshStandardMaterial({color:0x2a1e08,emissive:0xffb03a,emissiveIntensity:2.2,roughness:0.4}));
-  ring.rotation.x=-Math.PI/2; ring.position.y=0.03; ring.visible=false; scene.add(ring);
+  ring.rotation.x=-Math.PI/2; ring.position.y=0.03; ring.visible=false;
+  ring.userData.keepHidden=true; scene.add(ring);
   var SELECT_POS={sack:{x:-0.35,z:7.2},pika:{x:1.15,z:7.2}};
   function active(){ return choice?chars[choice]:null; }
   function wrap(a){ return ((a+Math.PI*3)%(Math.PI*2))-Math.PI; }
@@ -11751,10 +11759,10 @@ var PlayerCharSystem=(function(){
       if(c.grp.parent!==scene) scene.add(c.grp);
       c.grp.position.set(SELECT_POS[k].x,0,SELECT_POS[k].z);
       c.grp.rotation.set(0,0,0); c.body.position.y=0; c.body.rotation.set(0,0,0);
-      c.blob.visible=true; c.grp.visible=true;
+      c.blob.visible=true; c.grp.visible=true; c.grp.userData.keepHidden=false;
       poseStand(c);
     });
-    ring.visible=true;
+    ring.visible=true; ring.userData.keepHidden=false;
     setHighlight(highlight);
   }
   function setHighlight(k){
@@ -11764,12 +11772,12 @@ var PlayerCharSystem=(function(){
   function choose(k){
     choice=k||highlight; highlight=choice;
     try{ localStorage.setItem('autodream-char',choice); }catch(e){}
-    ring.visible=false;
+    ring.visible=false; ring.userData.keepHidden=true;
     var other=chars[choice==='sack'?'pika':'sack'];
-    other.grp.visible=false;
+    other.grp.visible=false; other.grp.userData.keepHidden=true; // the one he didn't pick stays gone — no zone-scan resurrection
     var c=active();
     if(c.grp.parent!==scene) scene.add(c.grp);
-    c.grp.visible=true; c.blob.visible=true;
+    c.grp.visible=true; c.grp.userData.keepHidden=false; c.blob.visible=true;
     mode='foot';
     heading=wrap((typeof player!=='undefined'?player.yaw:0)+Math.PI);
     syncFoot(0);
@@ -11983,8 +11991,11 @@ var PlayerCharSystem=(function(){
     idleT+=dt;
     if(mode==='hidden'){
       /* WorldSystem zone culling forces garage-zone groups
-         visible — re-hide every frame until the select screen */
-      chars.sack.grp.visible=false; chars.pika.grp.visible=false; ring.visible=false;
+         visible — keepHidden (not visible=false, which the
+         scan undoes for one frame) holds them down */
+      chars.sack.grp.visible=false; chars.sack.grp.userData.keepHidden=true;
+      chars.pika.grp.visible=false; chars.pika.grp.userData.keepHidden=true;
+      ring.visible=false; ring.userData.keepHidden=true;
       return;
     }
     if(mode==='select'){
@@ -12002,11 +12013,15 @@ var PlayerCharSystem=(function(){
       var rs=1+Math.sin(idleT*5)*0.05; ring.scale.set(rs,rs,1);
       return;
     }
-    ring.visible=false; // zone culling resurrects it otherwise
+    ring.visible=false; ring.userData.keepHidden=true; // zone scan resurrects it otherwise
     var c=active(); if(!c) return;
-    chars[choice==='sack'?'pika':'sack'].grp.visible=false;
+    var other=chars[choice==='sack'?'pika':'sack'];
+    other.grp.visible=false; other.grp.userData.keepHidden=true;
     if(c.mixer) c.mixer.update(dt);
-    if(typeof BongSystem!=='undefined'&&BongSystem.active){ c.grp.visible=false; return; }
+    if(typeof BongSystem!=='undefined'&&BongSystem.active){
+      c.grp.visible=false; c.grp.userData.keepHidden=true; return;
+    }
+    c.grp.userData.keepHidden=false;
     c.grp.visible=true;
     if(mode==='enter'||mode==='exit'){ updateAnim(dt); return; }
     if(mode==='seated'){
@@ -12095,7 +12110,10 @@ var PlayerCharSystem=(function(){
     ready:function(){ return !!active(); },
     busy:function(){ return mode==='enter'||mode==='exit'; },
     state:function(){ return {mode:mode,choice:choice,highlight:highlight,
-      loaded:{sack:!!chars.sack.model,pika:!!chars.pika.model}}; }
+      loaded:{sack:!!chars.sack.model,pika:!!chars.pika.model},
+      visible:{sack:chars.sack.grp.visible,pika:chars.pika.grp.visible,ring:ring.visible},
+      keepHidden:{sack:!!chars.sack.grp.userData.keepHidden,
+        pika:!!chars.pika.grp.userData.keepHidden,ring:!!ring.userData.keepHidden}}; }
   };
 })();
 window.__CHAR__=PlayerCharSystem; // headless verification hook
