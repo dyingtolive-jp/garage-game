@@ -271,6 +271,34 @@
     letter-spacing:.14em;color:var(--ink);opacity:0;transition:opacity .22s;pointer-events:none;
     white-space:nowrap;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
   #dragHud.show{opacity:1;}
+  /* ---------- addict layer: nitro / combo / rival ---------- */
+  #nitroHud{position:absolute;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    width:min(240px,52vw);display:none;pointer-events:none;text-align:center;
+    font-family:"Barlow Condensed","Arial Narrow",sans-serif;}
+  body.playing.driving #nitroHud{display:block;}
+  body.touch.driving #nitroHud{left:18px;transform:none;width:164px;bottom:calc(172px + env(safe-area-inset-bottom));}
+  #nitroHud .nLabel{font-size:12px;font-weight:700;letter-spacing:.3em;color:#5ec8ff;text-shadow:0 1px 3px rgba(0,0,0,.85);}
+  #nitroWrap{height:9px;background:rgba(255,255,255,.14);border:1px solid rgba(94,200,255,.45);border-radius:5px;overflow:hidden;margin-top:2px;}
+  #nitroBar{height:100%;width:0%;background:linear-gradient(90deg,#1f7fd6,#5ec8ff,#c9f2ff);border-radius:4px;}
+  #nitroHud.full .nLabel{color:#c9f2ff;}
+  #nitroHud.burning #nitroBar{background:linear-gradient(90deg,#5ec8ff,#ffffff);}
+  #comboHud{position:absolute;left:12px;top:calc(104px + env(safe-area-inset-top));
+    background:var(--plate);border:1px solid #ff5ca8;border-radius:8px;padding:5px 12px 7px;
+    font-family:"Barlow Condensed","Arial Narrow",sans-serif;opacity:0;transition:opacity .2s;pointer-events:none;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
+  #comboHud.show{opacity:1;}
+  #comboTxt{font-size:19px;font-weight:700;letter-spacing:.1em;color:#ff8ac2;line-height:1.05;}
+  #comboWrap{height:4px;background:rgba(255,255,255,.14);border-radius:2px;overflow:hidden;margin-top:3px;}
+  #comboBar{height:100%;width:100%;background:#ff5ca8;}
+  #rivalHud{position:absolute;left:50%;top:calc(252px + env(safe-area-inset-top));transform:translateX(-50%);
+    background:var(--plate);border:1px solid #ff4b33;border-radius:8px;padding:5px 14px;
+    font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:16px;font-weight:700;
+    letter-spacing:.14em;color:var(--ink);opacity:0;transition:opacity .22s;pointer-events:none;white-space:nowrap;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
+  #rivalHud.show{opacity:1;}
+  #btnBoost{left:18px;bottom:calc(112px + env(safe-area-inset-bottom));width:164px;height:52px;border-radius:16px;
+    font-size:17px;font-weight:700;letter-spacing:.14em;border-color:rgba(94,200,255,.65);color:#5ec8ff;}
+  #btnBoost.held{background:#5ec8ff;border-color:#5ec8ff;color:#0a1622;box-shadow:0 0 0 3px rgba(94,200,255,.4);}
   /* speedometer — bottom centre while driving; on touch it rides
      above the pedals so the thumbs never cover it */
   #speedo{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);
@@ -459,6 +487,9 @@
   <div id="driftHud"><div class="dTop"><span class="dLabel">DRIFT</span><span id="driftAngle">0&deg;</span><span id="driftMult">x1</span></div><div id="driftPts">0</div><div id="driftBarWrap"><div id="driftBar"></div></div></div>
   <div id="courseHud"></div>
   <div id="dragHud"></div>
+  <div id="rivalHud"></div>
+  <div id="comboHud"><div id="comboTxt">COMBO x2</div><div id="comboWrap"><div id="comboBar"></div></div></div>
+  <div id="nitroHud"><div class="nLabel">NITRO</div><div id="nitroWrap"><div id="nitroBar"></div></div></div>
   <div id="speedo"><span id="speedoNum">0</span><small><span id="speedoGear">N</span> &middot; KM/H <span id="speedoHb">&middot; HANDBRAKE</span></small></div>
   <div id="gtaHud"><div id="gtaStars"><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span></div><div id="gtaMoney">$200</div></div>
   <canvas id="minimap" width="296" height="296"></canvas>
@@ -490,9 +521,10 @@
   <button class="tbtn driveBtn" id="btnBrake">BRAKE</button>
   <button class="tbtn driveBtn" id="btnDrift">DRIFT</button>
   <button class="tbtn driveBtn" id="btnGas">GAS</button>
+  <button class="tbtn driveBtn" id="btnBoost">BOOST</button>
 </div>
 
-<div id="keysHint"><b>WASD</b> walk / drive &nbsp;<b>Space</b> handbrake &nbsp;<b>Mouse</b> look &nbsp;<b>E</b> interact / get in &amp; out &nbsp;<b>Shift</b> run &nbsp;<b>Click scene</b> lock mouse</div>
+<div id="keysHint"><b>WASD</b> walk / drive &nbsp;<b>Space</b> handbrake &nbsp;<b>Mouse</b> look &nbsp;<b>E</b> interact / get in &amp; out &nbsp;<b>Shift</b> run &nbsp;<b>F</b> nitro &nbsp;<b>Click scene</b> lock mouse</div>
 
 <div id="consoleUI">
   <div id="bootScr">
@@ -9566,6 +9598,7 @@ var DriveSystem={
        car, S15 = natural slider, Gallardo = grip). */
     var perf=(typeof LoopSystem!=='undefined')?LoopSystem.perfFor(veh.spec.id):null;
     var tune=DriftPhysics.tuneFor(perf,veh.spec.id,veh.spec.wb||2.65);
+    if(typeof AddictSystem!=='undefined'&&AddictSystem.boosting()){ tune.top*=1.34; tune.accel*=1.9; } // nitro: the meter lives in AddictSystem
     s.x=gp.x; s.z=gp.z; // a cop bump may have moved the body — physics starts from where it is
     DriftPhysics.step(s,{throttle:th,steer:st,handbrake:hb,analog:analog},tune,dt);
     gp.x=s.x; gp.z=s.z; this.heading=s.heading;
@@ -11653,6 +11686,700 @@ var CoolSystem=(function(){
 window.__COOL__=CoolSystem; // headless verification hook, same spirit as __GTA__
 
 
+/* ================= ADDICT SYSTEM =================
+   Six retention features in two batches, one self-contained
+   module, pooled and cheap (no new lights, no downloads):
+   Batch 1 — the moment-to-moment loop:
+     1. NITRO: a boost meter filled by drifting, near misses,
+        air time and crates; hold F / BOOST to burn it for
+        real accel + top speed (DriveSystem reads boosting()
+        and stretches the tune), blue flames, FOV kick.
+     2. HIDDEN CASH CRATES: 12 glowing crates stashed around
+        the garage, town, park and strip. No markers — you
+        find them by exploring. Each pays more than the last;
+        the set resets on a new day once cleared.
+     3. COMBO FRENZY: chain stunts (drift banks, near
+        misses, jumps, crates) inside a 6 s window to raise
+        a cash multiplier up to x5. A hard hit kills it.
+   Batch 2 — reasons to come back:
+     4. THE RIVAL: "GHOST" waits on Main Street in a red
+        coupe. Walk up, take the race, beat him around the
+        borough. Every win he comes back faster and pays
+        more. His level persists.
+     5. STUNT RAMPS: five ramps (pad, streets, drag return)
+        with real air time — height, distance and landing
+        quality all pay, and feed nitro + combo.
+     6. NIGHT CONTRACTS: three jobs a day on the board by
+        the garage's east wall, seeded by the date. Progress
+        tracks silently; finishing pays big, clearing all
+        three pays a bonus. Discovered at the board, never
+        prompted.
+   Everything sleeps far from the player; per-frame work is
+   a handful of distance checks. State persists beside the
+   loop save, same localStorage pattern. */
+var AddictSystem=(function(){
+  var SAVE_KEY='auto-dream-addict-v1';
+  var root=new THREE.Group(); root.name='addict'; scene.add(root);
+  function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+  function angWrap(a){ return ((a+Math.PI*3)%(Math.PI*2))-Math.PI; }
+  function today(){ var d=new Date(); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); }
+  function seedOf(str){ var h=2166136261; for(var i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=(h*16777619)>>>0; } return h; }
+
+  /* ---------- persistent state ---------- */
+  var save={crates:[],crateDay:'',rivalLevel:1,rivalWins:0,bestAir:0,
+    contractDate:'',contractIds:[],contractProg:{},contractDone:{},contractBonus:false};
+  try{
+    var raw=localStorage.getItem(SAVE_KEY);
+    if(raw){ var d=JSON.parse(raw); if(d) for(var k in save) if(d[k]!==undefined) save[k]=d[k]; }
+  }catch(e){}
+  function persist(){ try{ localStorage.setItem(SAVE_KEY,JSON.stringify(save)); }catch(e){} }
+
+  /* ---------- night contracts (batch 2 #6, defined first:
+     every other feature reports progress into it) ---------- */
+  var CONTRACTS=[
+    {id:'drift3', name:'Bank 3 drift chains',        target:3,   pay:110, fmt:function(p){return p+'/3';}},
+    {id:'crate2', name:'Find 2 hidden crates',       target:2,   pay:120, fmt:function(p){return p+'/2';}},
+    {id:'air4',   name:'4s of air time total',       target:4,   pay:100, fmt:function(p){return p.toFixed(1)+'/4s';}},
+    {id:'speed',  name:'Hit 155 km/h anywhere',      target:155, pay:130, fmt:function(p){return Math.floor(p)+'/155';}},
+    {id:'near4',  name:'4 near misses',              target:4,   pay:110, fmt:function(p){return p+'/4';}},
+    {id:'evade',  name:'Lose a 2-star wanted level', target:1,   pay:150, fmt:function(p){return p+'/1';}},
+    {id:'rival',  name:'Beat GHOST, the rival',      target:1,   pay:160, fmt:function(p){return p+'/1';}},
+    {id:'nitro8', name:'Burn 8s of nitro',           target:8,   pay:90,  fmt:function(p){return p.toFixed(1)+'/8s';}},
+    {id:'combo4', name:'Reach a x4 combo',           target:4,   pay:140, fmt:function(p){return 'x'+Math.max(1,p)+'/x4';}},
+    {id:'jump2',  name:'Land 2 stunt jumps',         target:2,   pay:100, fmt:function(p){return p+'/2';}}
+  ];
+  function contractDef(id){ for(var i=0;i<CONTRACTS.length;i++) if(CONTRACTS[i].id===id) return CONTRACTS[i]; return null; }
+  function rollContracts(){
+    var day=today();
+    if(save.contractDate===day&&save.contractIds.length===3) return;
+    var pool=CONTRACTS.slice(), s=seedOf('contracts-'+day), ids=[];
+    for(var i=0;i<3;i++){ s=(s*1103515245+12345)&0x7fffffff; ids.push(pool.splice(s%pool.length,1)[0].id); }
+    save.contractDate=day; save.contractIds=ids;
+    save.contractProg={}; save.contractDone={}; save.contractBonus=false;
+    persist(); drawBoard();
+  }
+  var cSaveT=0;
+  function cEvent(id,amt,maxMode){
+    if(save.contractIds.indexOf(id)<0||save.contractDone[id]) return;
+    var def=contractDef(id); if(!def) return;
+    var p=save.contractProg[id]||0;
+    p=maxMode?Math.max(p,amt):p+amt;
+    save.contractProg[id]=p;
+    if(p>=def.target){
+      save.contractDone[id]=true;
+      GTASystem.earn(def.pay); LoopSystem.addRep(2);
+      toast('CONTRACT DONE — '+def.name+'. +$'+def.pay+' · +2 rep',3400);
+      chime(880,1320);
+      var all=true;
+      save.contractIds.forEach(function(cid){ if(!save.contractDone[cid]) all=false; });
+      if(all&&!save.contractBonus){
+        save.contractBonus=true;
+        GTASystem.earn(200); LoopSystem.addRep(3);
+        toast('ALL CONTRACTS CLEARED — bonus +$200 · +3 rep. New board tomorrow.',4200);
+      }
+    }
+    var now=Date.now();
+    if(save.contractDone[id]||now-cSaveT>2000){ cSaveT=now; persist(); drawBoard(); }
+  }
+
+  /* ---------- combo frenzy (batch 1 #3) ---------- */
+  var combo={chain:0,mult:1,timer:0};
+  var comboEl=document.getElementById('comboHud'), comboTxt=document.getElementById('comboTxt'),
+      comboBar=document.getElementById('comboBar');
+  function stunt(kind){
+    combo.chain++;
+    combo.mult=Math.min(5,combo.chain);
+    combo.timer=6;
+    if(combo.mult>=2) cEvent('combo4',combo.mult,true);
+    drawCombo();
+  }
+  function comboKill(why){
+    if(combo.mult>=2&&why) toast('COMBO LOST — '+why,1600);
+    combo.chain=0; combo.mult=1; combo.timer=0; drawCombo();
+  }
+  function drawCombo(){
+    if(!comboEl) return;
+    if(combo.mult>=2){ comboTxt.textContent='COMBO x'+combo.mult; comboEl.classList.add('show'); }
+    else comboEl.classList.remove('show');
+  }
+  /* stunt cash, multiplied by the live combo */
+  function award(base){
+    return Math.round(base*combo.mult);
+  }
+
+  /* ---------- nitro (batch 1 #1) ---------- */
+  var nitro=35, burning=false, boostTouch=false, boostFov=0, wasBurning=false;
+  var nitroEl=document.getElementById('nitroHud'), nitroBar=document.getElementById('nitroBar');
+  var flameTex=makeTex(64,64,function(g){
+    var gr=g.createRadialGradient(32,32,2,32,32,30);
+    gr.addColorStop(0,'rgba(220,245,255,1)'); gr.addColorStop(0.35,'rgba(94,200,255,0.85)');
+    gr.addColorStop(1,'rgba(30,90,255,0)');
+    g.fillStyle=gr; g.fillRect(0,0,64,64);
+  });
+  var flames=[];
+  for(var fi=0;fi<2;fi++){
+    var fs=new THREE.Sprite(new THREE.SpriteMaterial({map:flameTex,transparent:true,opacity:0,
+      depthWrite:false,blending:THREE.AdditiveBlending}));
+    fs.visible=false; root.add(fs); flames.push(fs);
+  }
+  var boostBtn=document.getElementById('btnBoost');
+  if(boostBtn){
+    var bDown=function(e){ e.preventDefault(); e.stopPropagation(); boostTouch=true; boostBtn.classList.add('held'); audio(); };
+    var bUp=function(e){ boostTouch=false; boostBtn.classList.remove('held'); };
+    boostBtn.addEventListener('pointerdown',bDown);
+    boostBtn.addEventListener('pointerup',bUp);
+    boostBtn.addEventListener('pointercancel',bUp);
+    boostBtn.addEventListener('pointerleave',bUp);
+  }
+  var whoosh=null;
+  function whooshStart(){
+    var ac=audio(); if(!ac||whoosh) return;
+    try{
+      var src=ac.createBufferSource(); src.buffer=noiseBuffer(ac,1); src.loop=true;
+      var bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=1.1;
+      bp.frequency.setValueAtTime(500,ac.currentTime);
+      bp.frequency.exponentialRampToValueAtTime(2400,ac.currentTime+0.5);
+      var g=ac.createGain(); g.gain.setValueAtTime(0.0001,ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.16,ac.currentTime+0.12);
+      src.connect(bp); bp.connect(g); g.connect(ac.destination); src.start();
+      whoosh={src:src,g:g};
+    }catch(e){ whoosh=null; }
+  }
+  function whooshStop(){
+    if(!whoosh) return;
+    var ac=audio(), w=whoosh; whoosh=null;
+    try{
+      w.g.gain.setTargetAtTime(0.0001,ac.currentTime,0.06);
+      setTimeout(function(){ try{ w.src.stop(); }catch(e){} },300);
+    }catch(e){}
+  }
+  function chime(f1,f2){
+    var ac=audio(); if(!ac) return;
+    try{
+      [f1,f2].forEach(function(f,i){
+        var o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+i*0.09;
+        o.type='sine'; o.frequency.value=f;
+        g.gain.setValueAtTime(0.0001,t);
+        g.gain.exponentialRampToValueAtTime(0.14,t+0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001,t+0.4);
+        o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t+0.45);
+      });
+    }catch(e){}
+  }
+
+  /* ---------- hidden cash crates (batch 1 #2) ---------- */
+  var CRATE_SPOTS=[
+    [-11.8,-8.6],[25.5,29],[44.5,60.5],[15,90],[-34,47],[34,19],
+    [-34,85],[34,55],[88,17],[164,39],[158,66],[432,20]
+  ];
+  if(save.crateDay!==today()&&save.crates.length>=CRATE_SPOTS.length){
+    save.crates=[]; save.crateDay=today(); persist(); // cleared set restocks on a new day
+  }
+  var crateGlowTex=makeTex(64,64,function(g){
+    var gr=g.createRadialGradient(32,32,2,32,32,30);
+    gr.addColorStop(0,'rgba(255,214,120,0.9)'); gr.addColorStop(1,'rgba(255,176,58,0)');
+    g.fillStyle=gr; g.fillRect(0,0,64,64);
+  });
+  var crateMat=new THREE.MeshStandardMaterial({color:0x8a5a1e,roughness:0.55,metalness:0.25,
+    emissive:0xffb03a,emissiveIntensity:0.55});
+  var crateTrim=new THREE.MeshStandardMaterial({color:0xffd678,roughness:0.35,metalness:0.6,
+    emissive:0xffb03a,emissiveIntensity:1.1});
+  var crates=CRATE_SPOTS.map(function(sp,i){
+    var grp=new THREE.Group(); grp.position.set(sp[0],0,sp[1]);
+    var body=new THREE.Mesh(new THREE.BoxGeometry(0.58,0.58,0.58),crateMat);
+    body.position.y=0.62; grp.add(body);
+    var band=new THREE.Mesh(new THREE.BoxGeometry(0.62,0.12,0.62),crateTrim);
+    band.position.y=0.62; grp.add(band);
+    var glow=new THREE.Sprite(new THREE.SpriteMaterial({map:crateGlowTex,transparent:true,opacity:0.75,
+      depthWrite:false,blending:THREE.AdditiveBlending}));
+    glow.scale.set(2.4,2.4,1); glow.position.y=0.62; grp.add(glow);
+    var found=save.crates.indexOf(i)>=0;
+    grp.visible=!found;
+    root.add(grp);
+    return {i:i,x:sp[0],z:sp[1],grp:grp,body:body,band:band,found:found,phase:i*1.37};
+  });
+
+  /* ---------- stunt ramps (batch 2 #5) ---------- */
+  var RAMP_LEN=7.5, RAMP_H=2.0, RAMP_W=4.6;
+  var rampAngle=Math.atan2(RAMP_H,RAMP_LEN);
+  var chevTex=makeTex(256,256,function(g,w,h){
+    g.fillStyle='#1d1f23'; g.fillRect(0,0,w,h);
+    g.fillStyle='#ffb03a';
+    for(var y=0;y<4;y++){
+      g.beginPath();
+      g.moveTo(28,y*64+44); g.lineTo(w/2,y*64+8); g.lineTo(w-28,y*64+44);
+      g.lineTo(w-28,y*64+62); g.lineTo(w/2,y*64+26); g.lineTo(28,y*64+62);
+      g.closePath(); g.fill();
+    }
+  });
+  chevTex.wrapS=chevTex.wrapT=THREE.RepeatWrapping;
+  var rampSideMat=new THREE.MeshStandardMaterial({color:0x2a2c30,roughness:0.8,metalness:0.3});
+  var rampTopMat=new THREE.MeshStandardMaterial({map:chevTex,roughness:0.85});
+  /* [x,z,dirX,dirZ] — start point is the foot of the ramp */
+  var RAMP_SPOTS=[
+    [156,28,1,0],      // drift pad, east — launches onto the strip slab
+    [96,20,-1,0],      // drift pad, west — back toward the entry
+    [42,22,1,0],       // Main Street eastbound
+    [-42,82,-1,0],     // north street westbound
+    [312,37.5,-1,0]    // drag return road — the big one
+  ];
+  var ramps=RAMP_SPOTS.map(function(sp){
+    var grp=new THREE.Group();
+    grp.position.set(sp[0],0,sp[1]);
+    grp.rotation.y=Math.atan2(-sp[3],sp[2]);
+    var shape=new THREE.Shape();
+    shape.moveTo(0,0); shape.lineTo(RAMP_LEN,0); shape.lineTo(RAMP_LEN,RAMP_H); shape.closePath();
+    var solid=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:RAMP_W,bevelEnabled:false}),rampSideMat);
+    solid.position.z=-RAMP_W/2; grp.add(solid);
+    var slopeLen=Math.sqrt(RAMP_LEN*RAMP_LEN+RAMP_H*RAMP_H);
+    var top=new THREE.Mesh(new THREE.BoxGeometry(slopeLen,0.07,RAMP_W),rampTopMat);
+    top.position.set(RAMP_LEN/2,RAMP_H/2+0.03,0); top.rotation.z=rampAngle; grp.add(top);
+    var lip=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.22,RAMP_W),
+      new THREE.MeshStandardMaterial({color:0xff5ca8,roughness:0.4,emissive:0xff5ca8,emissiveIntensity:0.9}));
+    lip.position.set(RAMP_LEN,RAMP_H+0.05,0); grp.add(lip);
+    root.add(grp);
+    return {x:sp[0],z:sp[1],dx:sp[2],dz:sp[3],cool:0};
+  });
+  var air=null; // {t,vy,y,sx,sz,peak}
+
+  /* ---------- the rival (batch 2 #4) ---------- */
+  var RIVAL_PARK={x:18,z:25.6,h:Math.PI/2};
+  var RACE_ROUTE=[[28,24],[28,80],[-28,80],[-28,24],[18,24]];
+  var rivalBuilt=buildTrafficCar('coupe',0x8a1f1f);
+  var rival={group:rivalBuilt.group,spinWheels:rivalBuilt.spinWheels,
+    wheelFL:rivalBuilt.wheelFL,wheelFR:rivalBuilt.wheelFR,
+    heading:RIVAL_PARK.h,speed:0,cp:0,state:'parked',col:null};
+  rivalBuilt.onSwap=function(){ rival.wheelFL=rivalBuilt.wheelFL; rival.wheelFR=rivalBuilt.wheelFR; };
+  rival.group.position.set(RIVAL_PARK.x,0,RIVAL_PARK.z);
+  rival.group.rotation.y=RIVAL_PARK.h;
+  root.add(rival.group);
+  function rivalParkCollider(on){
+    if(on&&!rival.col){
+      rival.col={minX:RIVAL_PARK.x-2.5,maxX:RIVAL_PARK.x+2.5,minZ:RIVAL_PARK.z-1.15,maxZ:RIVAL_PARK.z+1.15};
+      colliders.push(rival.col);
+    }else if(!on&&rival.col){
+      var i=colliders.indexOf(rival.col); if(i>=0) colliders.splice(i,1); rival.col=null;
+    }
+  }
+  rivalParkCollider(true);
+  var race=null; // {phase:'wait'|'count'|'run',t,count,cp,clock}
+  var rivalHud=document.getElementById('rivalHud'), rivalHudTxt='';
+  function setRivalHud(txt){
+    if(txt===rivalHudTxt) return; rivalHudTxt=txt;
+    if(rivalHud){ rivalHud.textContent=txt; rivalHud.classList.toggle('show',!!txt); }
+  }
+  function rivalPay(){ return 120+40*save.rivalLevel; }
+  addDecor('rival',
+    function(){
+      if(race) return 'GHOST is racing — finish it';
+      return 'Race GHOST (Lv '+save.rivalLevel+') — win $'+rivalPay();
+    },
+    new THREE.Vector3(RIVAL_PARK.x-0.5,1.0,RIVAL_PARK.z+2.1), null,
+    function(it){ it.on=false; it.target=0; startRivalRace(); }, true);
+  function startRivalRace(){
+      if(race){ toast('The race is already on.',1600); return false; }
+      if(rival.state!=='parked'){ toast('GHOST is still rolling back. Give him a second.',2000); return false; }
+      race={phase:'wait',t:0,count:3,cp:0,clock:0};
+      rival.cp=0; rival.speed=0; rival.state='racing';
+      rivalParkCollider(false);
+      toast(DriveSystem.driving
+        ? 'GHOST revs it up — line up anywhere, the checkpoints are the borough loop.'
+        : 'GHOST is waiting. Get in a car and the countdown starts.',3400);
+      chime(392,587);
+      return true;
+  }
+
+  /* ---------- contracts board (batch 2 #6) ---------- */
+  var boardCanvas=document.createElement('canvas'); boardCanvas.width=512; boardCanvas.height=384;
+  var boardTex=new THREE.CanvasTexture(boardCanvas); boardTex.colorSpace=THREE.SRGBColorSpace;
+  function drawBoard(){
+    var g=boardCanvas.getContext('2d');
+    g.fillStyle='#14161a'; g.fillRect(0,0,512,384);
+    g.strokeStyle='#ffb03a'; g.lineWidth=6; g.strokeRect(10,10,492,364);
+    g.fillStyle='#ffb03a'; g.font='700 44px "Barlow Condensed","Arial Narrow",sans-serif';
+    g.textAlign='center'; g.fillText('NIGHT CONTRACTS',256,64);
+    g.fillStyle='#8f8c84'; g.font='600 22px "Barlow Condensed","Arial Narrow",sans-serif';
+    g.fillText('three jobs · pays on completion · new board daily',256,96);
+    g.textAlign='left';
+    save.contractIds.forEach(function(id,i){
+      var def=contractDef(id); if(!def) return;
+      var y=152+i*72, done=!!save.contractDone[id], p=save.contractProg[id]||0;
+      g.fillStyle=done?'#7dd87d':'#e8e6df';
+      g.font='700 31px "Barlow Condensed","Arial Narrow",sans-serif';
+      g.fillText((done?'✓ ':'· ')+def.name,36,y);
+      g.fillStyle='#8f8c84'; g.font='600 24px "Barlow Condensed","Arial Narrow",sans-serif';
+      g.fillText(done?'PAID $'+def.pay:(def.fmt(p)+'  ·  pays $'+def.pay),58,y+30);
+    });
+    if(save.contractBonus){
+      g.fillStyle='#7dd87d'; g.font='700 26px "Barlow Condensed","Arial Narrow",sans-serif';
+      g.textAlign='center'; g.fillText('ALL CLEARED — BONUS PAID',256,362);
+    }
+    boardTex.needsUpdate=true;
+  }
+  (function buildBoard(){
+    var grp=new THREE.Group(); grp.position.set(12.55,1.75,4.5); grp.rotation.y=-Math.PI/2;
+    var back=new THREE.Mesh(new THREE.BoxGeometry(2.3,1.75,0.08),
+      new THREE.MeshStandardMaterial({color:0x1a1c20,roughness:0.7}));
+    grp.add(back);
+    var face=new THREE.Mesh(new THREE.PlaneGeometry(2.14,1.6),
+      new THREE.MeshBasicMaterial({map:boardTex}));
+    face.position.z=0.05; grp.add(face);
+    root.add(grp);
+  })();
+  addDecor('contracts',
+    function(){
+      var left=save.contractIds.filter(function(id){ return !save.contractDone[id]; }).length;
+      return left?('Tonight\'s contracts — '+left+' open'):'Contracts cleared — new board tomorrow';
+    },
+    new THREE.Vector3(11.6,1.2,4.5), null,
+    function(it){
+      it.on=false; it.target=0;
+      var lines=save.contractIds.map(function(id){
+        var def=contractDef(id), p=save.contractProg[id]||0;
+        return (save.contractDone[id]?'✓ ':'')+def.name+' ('+def.fmt(p)+') $'+def.pay;
+      });
+      toast(lines.join('  ·  '),5200);
+      clickSnd();
+    }, true);
+  rollContracts(); drawBoard();
+
+  /* ---------- race beacon (player checkpoint ring) ---------- */
+  var beacon=new THREE.Mesh(new THREE.TorusGeometry(3,0.14,8,40),
+    new THREE.MeshBasicMaterial({color:0xff4b33,transparent:true,opacity:0.9,side:THREE.DoubleSide,depthWrite:false}));
+  beacon.rotation.x=-Math.PI/2; beacon.position.y=0.15; beacon.visible=false; root.add(beacon);
+
+  /* ---------- per-frame ---------- */
+  var prevBankPts=-1, prevHit=0, hitCool=0, prevWanted=0, peakWantedSeen=0;
+  var hudT=0;
+  function playerPos(){
+    if(DriveSystem.driving&&DriveSystem.veh) return DriveSystem.veh.group.position;
+    return player;
+  }
+  function update(dt,t){
+    if(typeof started!=='undefined'&&!started) return;
+    rollContracts();
+    var driving=DriveSystem.driving&&DriveSystem.veh;
+    var pp=playerPos();
+    var speed=driving?Math.abs(DriveSystem.velMag):0;
+
+    /* --- combo timer --- */
+    if(combo.timer>0){
+      combo.timer-=dt;
+      if(comboBar) comboBar.style.transform='scaleX('+clamp(combo.timer/6,0,1)+')';
+      if(comboBar) comboBar.style.transformOrigin='left center';
+      if(combo.timer<=0) comboKill(null);
+    }
+    if(hitCool>0) hitCool-=dt;
+    if(driving&&DriveSystem._hit>4.5&&prevHit<=4.5&&hitCool<=0){
+      hitCool=1.2; comboKill('hard hit.');
+    }
+    prevHit=driving?DriveSystem._hit:0;
+
+    /* --- drift bank = stunt --- */
+    if(driving&&DriveSystem.score.lastEvent==='bank'&&DriveSystem.score.lastPoints!==prevBankPts){
+      prevBankPts=DriveSystem.score.lastPoints;
+      stunt('drift'); nitro=clamp(nitro+14,0,100); cEvent('drift3',1);
+    }
+
+    /* --- near misses (combo/nitro only; CoolSystem pays) --- */
+    if(driving&&speed>9){
+      var gp=DriveSystem.veh.group.position;
+      var fx=Math.sin(DriveSystem.heading), fz=Math.cos(DriveSystem.heading);
+      var tv=TrafficSystem.vehicles();
+      for(var vi=0;vi<tv.length;vi++){
+        var q=tv[vi];
+        if(q===DriveSystem.veh||(q.state!=='traffic'&&q.state!=='parked')) continue;
+        var qx=q.group.position.x-gp.x, qz=q.group.position.z-gp.z;
+        var qd2=qx*qx+qz*qz;
+        if(qd2>64){ q.__adArmed=false; q.__adMin=99; continue; }
+        var ahead=qx*fx+qz*fz;
+        if(ahead>1.5) q.__adArmed=true;
+        if(q.__adArmed){
+          var qd=Math.sqrt(qd2);
+          if(qd<(q.__adMin||99)) q.__adMin=qd;
+          if(ahead<-1.5){
+            q.__adArmed=false;
+            if(q.__adMin>2.1&&q.__adMin<3.7){
+              stunt('near'); nitro=clamp(nitro+18,0,100); cEvent('near4',1);
+            }
+            q.__adMin=99;
+          }
+        }
+      }
+    }
+
+    /* --- nitro fill / burn --- */
+    if(driving&&DriveSystem.drifting) nitro=clamp(nitro+dt*(7+Math.abs(DriveSystem.slipDeg)*0.22),0,100);
+    if(air) nitro=clamp(nitro+dt*16,0,100);
+    var wantBoost=driving&&nitro>0.5&&((typeof keys!=='undefined'&&keys['KeyF'])||boostTouch)&&DriveSystem.speed>-1;
+    burning=!!wantBoost;
+    if(burning){
+      nitro=Math.max(0,nitro-dt*30);
+      cEvent('nitro8',dt);
+      if(!wasBurning) whooshStart();
+    }else if(wasBurning) whooshStop();
+    wasBurning=burning;
+    boostFov+= ((burning?6.5:0)-boostFov)*Math.min(1,dt*5);
+    if(driving&&boostFov>0.05&&!(typeof reduceMotion!=='undefined'&&reduceMotion)){
+      camera.fov=DriveSystem._fov+boostFov; camera.updateProjectionMatrix();
+    }
+    /* blue flames at the exhausts */
+    var showFlames=burning&&driving;
+    flames.forEach(function(fs,i){
+      fs.visible=!!showFlames;
+      if(!showFlames) return;
+      var veh=DriveSystem.veh, h=DriveSystem.heading, gp2=veh.group.position;
+      var offs=(veh.spec.exhausts&&veh.spec.exhausts.length)?veh.spec.exhausts:[0.35];
+      var off=offs[Math.min(i,offs.length-1)];
+      var back=(veh.spec.L||4.6)/2+0.35;
+      fs.position.set(gp2.x-Math.sin(h)*back+Math.cos(h)*off,
+        0.34+(air?air.y:0),
+        gp2.z-Math.cos(h)*back-Math.sin(h)*off);
+      var sc=0.85+Math.random()*0.55;
+      fs.scale.set(sc*0.8,sc*0.8,1);
+      fs.material.opacity=0.85;
+    });
+    hudT-=dt;
+    if(hudT<=0){
+      hudT=0.08;
+      if(nitroBar) nitroBar.style.width=nitro.toFixed(1)+'%';
+      if(nitroEl){
+        nitroEl.classList.toggle('full',nitro>97);
+        nitroEl.classList.toggle('burning',burning);
+      }
+    }
+
+    /* --- crates: spin/bob near, collect on touch --- */
+    for(var ci=0;ci<crates.length;ci++){
+      var cr=crates[ci];
+      if(cr.found) continue;
+      var dx=cr.x-pp.x, dz=cr.z-pp.z, d2=dx*dx+dz*dz;
+      if(d2<3600){
+        var bob=0.62+Math.sin(t*2.2+cr.phase)*0.09;
+        cr.body.position.y=bob; cr.band.position.y=bob;
+        cr.body.rotation.y=t*1.4+cr.phase; cr.band.rotation.y=t*1.4+cr.phase;
+      }
+      var grabR=driving?2.3:1.5;
+      if(d2<grabR*grabR){
+        cr.found=true; cr.grp.visible=false;
+        save.crates.push(cr.i); save.crateDay=today(); persist();
+        stunt('crate');
+        var pay=award(35+save.crates.length*5);
+        GTASystem.earn(pay);
+        nitro=clamp(nitro+30,0,100);
+        toast('HIDDEN CRATE '+save.crates.length+'/'+CRATE_SPOTS.length+' — +$'+pay+
+          (combo.mult>1?' (combo x'+combo.mult+')':'')+' · nitro topped',3000);
+        chime(660,990);
+        cEvent('crate2',1);
+        if(save.crates.length>=CRATE_SPOTS.length){
+          GTASystem.earn(500); LoopSystem.addRep(5);
+          toast('EVERY CRATE FOUND — +$500 · +5 rep. They restock tomorrow.',4600);
+        }
+      }
+    }
+
+    /* --- ramps + air time --- */
+    if(driving){
+      var veh2=DriveSystem.veh, gp3=veh2.group.position;
+      if(air){
+        air.t+=dt; air.vy-=13.5*dt; air.y+=air.vy*dt;
+        if(air.y>air.peak) air.peak=air.y;
+        veh2.group.position.y=air.y;
+        veh2.group.rotation.x=clamp(-air.vy*0.045,-0.38,0.30);
+        camera.position.y+=air.y*0.45;
+        if(air.y<=0){
+          var dist=Math.hypot(gp3.x-air.sx,gp3.z-air.sz);
+          var sketchy=Math.abs(DriveSystem.slipDeg)>38;
+          var base=10+air.t*26+dist*1.1;
+          if(sketchy) base*=0.5;
+          stunt('jump');
+          var airPay=award(Math.round(base));
+          GTASystem.earn(airPay);
+          toast((sketchy?'SKETCHY LANDING':'AIR TIME')+' — '+air.t.toFixed(1)+'s · '+
+            Math.round(dist)+'m · +$'+airPay+(combo.mult>1?' (combo x'+combo.mult+')':''),3000);
+          clunk(0.5,90);
+          cEvent('air4',air.t); cEvent('jump2',1);
+          if(air.t>save.bestAir){ save.bestAir=Math.round(air.t*100)/100; persist(); }
+          veh2.group.position.y=0; veh2.group.rotation.x=0;
+          air=null;
+        }
+      }else{
+        for(var ri=0;ri<ramps.length;ri++){
+          var rp=ramps[ri];
+          if(rp.cool>0) rp.cool-=dt;
+          var rx=gp3.x-rp.x, rz=gp3.z-rp.z;
+          if(rx*rx+rz*rz>144) continue;
+          var u=rx*rp.dx+rz*rp.dz;          // along the ramp
+          var v=-rx*rp.dz+rz*rp.dx;         // across the ramp
+          if(Math.abs(v)>RAMP_W/2+0.3) continue;
+          var dirSpeed=(DriveSystem.phys?DriveSystem.phys.vx*rp.dx+DriveSystem.phys.vz*rp.dz:0);
+          if(u>0&&u<RAMP_LEN&&dirSpeed>1){
+            /* climbing the slope — ride the surface up */
+            veh2.group.position.y=RAMP_H*(u/RAMP_LEN);
+            veh2.group.rotation.x=-rampAngle*0.85;
+          }
+          if(u>=RAMP_LEN-1.4&&u<RAMP_LEN+1.2&&dirSpeed>7&&rp.cool<=0){
+            rp.cool=2.5;
+            air={t:0,vy:dirSpeed*Math.sin(rampAngle)*1.05+1.4,y:RAMP_H,sx:gp3.x,sz:gp3.z,peak:RAMP_H};
+            veh2.group.position.y=air.y;
+            toast('AIRBORNE',1100);
+            whooshStart(); setTimeout(whooshStop,650);
+            break;
+          }
+        }
+      }
+    }else if(air){ air=null; }
+
+    /* --- speed + evade contracts (polled) --- */
+    if(driving&&speed*3.6>(save.contractProg.speed||0)+1) cEvent('speed',speed*3.6,true);
+    var wanted=GTASystem.state().wanted;
+    if(wanted>peakWantedSeen) peakWantedSeen=wanted;
+    if(prevWanted>=2&&wanted===0){ cEvent('evade',1); peakWantedSeen=0; }
+    if(wanted===0) peakWantedSeen=0;
+    prevWanted=wanted;
+
+    /* --- the rival --- */
+    updateRival(dt,t,driving);
+  }
+
+  function updateRival(dt,t,driving){
+    var gp=rival.group.position;
+    if(!race){
+      if(rival.state==='returning'){
+        /* cruise home and park back up */
+        var dx=RIVAL_PARK.x-gp.x, dz=RIVAL_PARK.z-gp.z;
+        var dist=Math.hypot(dx,dz);
+        if(dist<2.6){
+          gp.set(RIVAL_PARK.x,0,RIVAL_PARK.z); rival.heading=RIVAL_PARK.h;
+          rival.speed=0; rival.state='parked'; rivalParkCollider(true);
+        }else{
+          driveRivalToward(RIVAL_PARK.x,RIVAL_PARK.z,9,dt);
+        }
+      }
+      rival.group.rotation.y=rival.heading;
+      spinRivalWheels(dt);
+      setRivalHud('');
+      beacon.visible=false;
+      return;
+    }
+    race.t+=dt;
+    if(race.phase==='wait'){
+      setRivalHud('GHOST IS WAITING — GET IN A CAR');
+      if(driving){ race.phase='count'; race.count=3; race.t=0; }
+      if(race.t>90) endRace('GHOST got bored and left.');
+      return;
+    }
+    if(race.phase==='count'){
+      var n=Math.ceil(3-race.t);
+      setRivalHud(n>0?('RIVAL RACE — '+n):'GO!');
+      if(race.t>=3){ race.phase='run'; race.clock=0; toast('GO — beat GHOST around the borough!',2000); chime(587,880); }
+      return;
+    }
+    /* run */
+    race.clock+=dt;
+    var target=RACE_ROUTE[rival.cp];
+    var topSpeed=Math.min(22.5,15+save.rivalLevel*1.1);
+    /* rubber band on progress gap so it stays a race */
+    var pTarget=RACE_ROUTE[race.cp];
+    var pProg=race.cp*100-(driving?Math.hypot(DriveSystem.veh.group.position.x-pTarget[0],
+      DriveSystem.veh.group.position.z-pTarget[1]):100);
+    var rProg=rival.cp*100-Math.hypot(gp.x-target[0],gp.z-target[1]);
+    var gap=rProg-pProg;
+    if(gap>55) topSpeed*=0.87; else if(gap<-55) topSpeed*=1.10;
+    driveRivalToward(target[0],target[1],topSpeed,dt);
+    if(Math.hypot(gp.x-target[0],gp.z-target[1])<8){
+      rival.cp++;
+      if(rival.cp>=RACE_ROUTE.length){ endRace('GHOST takes it. He is still out there — run it back.'); return; }
+    }
+    /* player checkpoints */
+    if(driving){
+      var vp=DriveSystem.veh.group.position;
+      beacon.visible=true;
+      beacon.position.set(pTarget[0],0.15,pTarget[1]);
+      var bs=1+0.07*Math.sin(t*4); beacon.scale.set(bs,1,bs);
+      if(Math.hypot(vp.x-pTarget[0],vp.z-pTarget[1])<7.5){
+        race.cp++;
+        if(race.cp>=RACE_ROUTE.length){
+          var pay=rivalPay();
+          GTASystem.earn(pay); LoopSystem.addRep(3);
+          save.rivalWins++; save.rivalLevel++; persist();
+          stunt('rival');
+          toast('YOU BEAT GHOST in '+Math.floor(race.clock)+'s — +$'+pay+' · +3 rep. He will be faster next time (Lv '+save.rivalLevel+').',4600);
+          chime(784,1175);
+          cEvent('rival',1);
+          endRace(null);
+          return;
+        }
+        toast('Checkpoint '+race.cp+' of '+RACE_ROUTE.length+' — '+(gap>0?'GHOST is ahead!':'you are ahead!'),1600);
+      }
+    }else beacon.visible=false;
+    setRivalHud('RIVAL · CP '+(race.cp+1)+'/'+RACE_ROUTE.length+' · '+Math.floor(race.clock)+'s'+
+      (gap>12?' · GHOST AHEAD':(gap<-12?' · YOU LEAD':'')));
+    if(race.clock>170) endRace('Race over — GHOST called it.');
+  }
+  function driveRivalToward(tx,tz,topSpeed,dt){
+    var gp=rival.group.position;
+    var dx=tx-gp.x, dz=tz-gp.z, dist=Math.hypot(dx,dz);
+    var turn=angWrap(Math.atan2(dx,dz)-rival.heading);
+    rival.heading+=clamp(turn,-1.7*dt,1.7*dt);
+    var target=topSpeed*clamp(1-Math.abs(turn)*0.55,0.32,1);
+    if(dist<10) target=Math.min(target,Math.max(6,dist*1.4));
+    rival.speed+=(target-rival.speed)*Math.min(1,dt*1.6);
+    gp.x+=Math.sin(rival.heading)*rival.speed*dt;
+    gp.z+=Math.cos(rival.heading)*rival.speed*dt;
+    /* lite collider push-out, same as the cops */
+    var cr=1.05;
+    for(var i=0;i<colliders.length;i++){
+      var b=colliders[i];
+      if(b===rival.col) continue;
+      if(gp.x<b.minX-cr||gp.x>b.maxX+cr||gp.z<b.minZ-cr||gp.z>b.maxZ+cr) continue;
+      var nx=clamp(gp.x,b.minX,b.maxX), nz=clamp(gp.z,b.minZ,b.maxZ);
+      var ddx=gp.x-nx, ddz=gp.z-nz, d2=ddx*ddx+ddz*ddz;
+      if(d2>=cr*cr) continue;
+      if(d2>0.000001){ var dd=Math.sqrt(d2); gp.x+=ddx/dd*(cr-dd); gp.z+=ddz/dd*(cr-dd); }
+      else gp.x=b.maxX+cr;
+    }
+    gp.x=clamp(gp.x,-70.4,486.4); gp.z=clamp(gp.z,-9.2,98.4);
+    rival.group.rotation.y=rival.heading;
+    if(rival.wheelFL) rival.wheelFL.rotation.y=clamp(turn,-0.5,0.5);
+    if(rival.wheelFR) rival.wheelFR.rotation.y=clamp(turn,-0.5,0.5);
+    spinRivalWheels(dt);
+    /* shove off the player's car instead of overlapping it */
+    if(DriveSystem.driving&&DriveSystem.veh){
+      var vp=DriveSystem.veh.group.position;
+      var vx=gp.x-vp.x, vz=gp.z-vp.z, vd=Math.hypot(vx,vz);
+      if(vd<2.7&&vd>0.001){ gp.x=vp.x+vx/vd*2.7; gp.z=vp.z+vz/vd*2.7; }
+    }
+  }
+  function spinRivalWheels(dt){
+    for(var i=0;i<rival.spinWheels.length;i++)
+      rival.spinWheels[i].rotation.x+=rival.speed*dt/0.33;
+  }
+  function endRace(msg){
+    race=null; rival.state='returning';
+    setRivalHud(''); beacon.visible=false;
+    if(msg) toast(msg,3200);
+  }
+
+  return {
+    update:update,
+    boosting:function(){ return burning; },
+    startRivalRace:startRivalRace,
+    state:function(){ return {
+      nitro:Math.round(nitro),burning:burning,
+      combo:{chain:combo.chain,mult:combo.mult},
+      crates:save.crates.length+'/'+CRATE_SPOTS.length,
+      rivalLevel:save.rivalLevel,rivalWins:save.rivalWins,
+      race:race?{phase:race.phase,cp:race.cp,rivalCp:rival.cp}:null,
+      air:air?Math.round(air.t*10)/10:null,bestAir:save.bestAir,
+      contracts:save.contractIds.map(function(id){
+        return {id:id,prog:save.contractProg[id]||0,done:!!save.contractDone[id]};
+      })
+    }; }
+  };
+})();
+window.__ADDICT__=AddictSystem; // headless verification hook, same spirit as __COOL__
+
 /* ================= PLAYER CHARACTER (PlayerCharSystem) =================
    Collin picks who he is at the start screen — Sackboy or
    Pikachu, the actual models, standing in the garage aisle
@@ -12949,6 +13676,7 @@ function step(dt,t){
   SimulationSystem.guard('loop',function(){ LoopSystem.update(dt,t); }); // Slice 3: jobs, races, photo spots, shop HUD + persistence
   SimulationSystem.guard('apt-lux',function(){ ApartmentLux.update(dt,t); }); // v69: fans, fish, fireplace, vacuum — apartment only
   SimulationSystem.guard('cool',function(){ CoolSystem.update(dt,t); }); // fireflies, meteors, emotes, birds, near-miss, backfire
+  SimulationSystem.guard('addict',function(){ AddictSystem.update(dt,t); }); // nitro, crates, combo, rival, ramps, contracts
 }
 
 buildAtmosphere();
