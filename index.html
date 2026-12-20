@@ -3631,9 +3631,12 @@ function buildApartment(){
   box(0.07,1.1,2.0,black,5.44,1.3,-28.9); // TV body
   APT.tvMat=new THREE.MeshStandardMaterial({map:aptTvTex,emissive:0xffffff,emissiveMap:aptTvTex,emissiveIntensity:0.06,color:0x2a2a2a,roughness:0.25});
   box(0.03,0.98,1.86,APT.tvMat,5.39,1.3,-28.9); // the screen
-  box(0.24,0.34,0.24,black,5.18,0.59,-27.85); // speakers + receiver (the stereo)
-  box(0.24,0.34,0.24,black,5.18,0.59,-29.95);
-  box(0.4,0.09,0.5,black,5.18,0.47,-28.9);
+  // the stereo lives on the left (fridge) end of the kitchen
+  // counter now, facing into the room — speakers flanking the
+  // receiver on the quartz top (surface y 0.91)
+  box(0.24,0.3,0.16,black,-5.12,1.06,-31.73); // speakers + receiver (the stereo)
+  box(0.24,0.3,0.16,black,-5.12,1.06,-31.37);
+  box(0.26,0.1,0.2,black,-5.14,0.96,-31.55);
   box(0.85,0.12,2.2,fabricDark,0.35,0.06,-29); // the couch
   box(0.95,0.38,2.3,fabric,0.35,0.31,-29);
   box(0.8,0.16,1.05,fabricLight,0.4,0.56,-29.55);
@@ -3847,7 +3850,7 @@ function buildApartment(){
 }
 /* v25 — the bong: clean beaker-style glass built from primitives
    (no download, ~14 small meshes, no shadows). Sits on the island
-   top; BongSystem runs the POV hit. Parts BongSystem animates —
+   top; BongSystem runs the hit animation. Parts BongSystem animates —
    the milk chamber and the water bubbles — hang off APT. */
 function buildBong(bx,by,bz){
   var grp=new THREE.Group(); grp.position.set(bx,by,bz); scene.add(grp);
@@ -4084,8 +4087,8 @@ buildPolish(); buildApartment();
   // kitchen, dressed: runner, board, knives, coffee, towels, pans
   box(0.95,0.016,3.1,new THREE.MeshStandardMaterial({map:fabricTex,color:0x39545c,roughness:1}),-4.52,0.009,-29.7,scene,false);
   var board2=box(0.02,0.42,0.34,new THREE.MeshStandardMaterial({color:0xb08c5a,roughness:0.7}),-5.42,1.13,-30.3,scene,false); board2.rotation.z=-0.18;
-  box(0.14,0.24,0.22,rvDarkWood,-5.25,1.03,-31.55);
-  [-31.62,-31.55,-31.48].forEach(function(kz){ box(0.02,0.09,0.03,rvBlackMetal,-5.25,1.18,kz,scene,false); });
+  box(0.14,0.24,0.22,rvDarkWood,-5.12,1.03,-30.3);
+  [-30.37,-30.3,-30.23].forEach(function(kz){ box(0.02,0.09,0.03,rvBlackMetal,-5.12,1.18,kz,scene,false); });
   box(0.26,0.3,0.28,rvBlackMetal,-5.18,1.06,-27.55);
   rvCyl(0.045,0.045,0.11,new THREE.MeshStandardMaterial({color:0x2a3438,roughness:0.15,metalness:0.2}),-5.02,0.965,-27.55,12);
   rvCyl(0.035,0.035,0.07,new THREE.MeshStandardMaterial({color:0xe8e6df,roughness:0.5}),-5.1,0.945,-27.2,12);
@@ -4615,15 +4618,17 @@ var ApartmentLux=(function(){
   PL(1.58,0.32,glassMat,4.885,0.22,-28.9,-Math.PI/2);
   flameLight=new THREE.PointLight(0xff8a4a,2.6,4.2,1.9);
   flameLight.position.set(4.55,0.45,-28.9); scene.add(flameLight);
-  /* speaker cones, VU meters, console + router on the stand */
-  [-27.85,-29.95].forEach(function(sz2){
-    CY(0.078,0.03,charcoal,5.05,0.6,sz2,0,Math.PI/2);
-    SP(0.032,blackMetal,5.03,0.6,sz2,0.5,1,1);
-    CY(0.03,0.025,brass,5.05,0.72,sz2,0,Math.PI/2);
+  /* speaker cones + VU meters on the stereo (left end of the
+     kitchen counter, facing east into the room); console +
+     router stay on the TV stand */
+  [-31.73,-31.37].forEach(function(sz2){
+    CY(0.055,0.03,charcoal,-4.99,1.03,sz2,0,Math.PI/2);
+    SP(0.024,blackMetal,-4.97,1.03,sz2,0.5,1,1);
+    CY(0.022,0.025,brass,-4.99,1.16,sz2,0,Math.PI/2);
   });
   for(var vu=0;vu<10;vu++){
-    var bar=B(0.012,0.05,0.028,emissive(vu<6?0x51ff7a:(vu<8?0xffb03a:0xff3b30),1.8),
-      4.97,0.47,-29.08+vu*0.04);
+    var bar=B(0.012,0.05,0.01,emissive(vu<6?0x51ff7a:(vu<8?0xffb03a:0xff3b30),1.8),
+      -5.0,0.955,-31.62+vu*0.016);
     bar.userData.ph=vu*0.7; anim.vu.push(bar);
   }
   B(0.09,0.42,0.05,cream,5.16,0.66,-27.66,0,0,0.06);          /* game console */
@@ -4893,9 +4898,9 @@ var ApartmentLux=(function(){
     cookbooks.push([-5.34,1.05,-27.95+i*0.045,0.2,0.28,0.035,0,0,0.06,c]);
   });
   inst(unitBox,M(0xffffff,0.8),cookbooks);
-  B(0.24,0.16,0.16,chrome,-5.2,0.99,-31.85);
-  B(0.16,0.02,0.035,blackMetal,-5.2,1.075,-31.88);
-  B(0.16,0.02,0.035,blackMetal,-5.2,1.075,-31.82);
+  B(0.24,0.16,0.16,chrome,-5.18,0.99,-30.0);
+  B(0.16,0.02,0.035,blackMetal,-5.18,1.075,-30.03);
+  B(0.16,0.02,0.035,blackMetal,-5.18,1.075,-29.97);
   /* island: waterfall sides, toe-kick LED, stool backs, place settings */
   B(0.78,0.88,0.045,marble,-3.55,0.46,-30.66);
   B(0.78,0.88,0.045,marble,-3.55,0.46,-28.74);
@@ -5099,7 +5104,7 @@ var ApartmentLux=(function(){
     for(i=0;i<anim.vu.length;i++){
       var bar=anim.vu[i];
       var lvl=0.35+0.65*Math.abs(Math.sin(t*7+bar.userData.ph)*Math.sin(t*2.3+i));
-      bar.scale.y=0.05*lvl; bar.position.y=0.445+0.025*lvl;
+      bar.scale.y=0.05*lvl; bar.position.y=0.93+0.025*lvl;
     }
     for(i=0;i<anim.rgb.length;i++){
       anim.rgb[i].emissive.setHSL((t*0.035+i*0.16)%1,0.78,0.6);
@@ -5183,7 +5188,7 @@ addDecor('apt-tv',function(it){ return 'Turn the TV '+(it.on?'off':'on'); },
   new THREE.Vector3(4.9,1.3,-28.6),
   function(v){ if(APT.tvMat) APT.tvMat.emissiveIntensity=0.06+v*1.6; });
 addDecor('apt-stereo',function(it){ return (it.on?'Stop':'Play')+' the stereo'; },
-  new THREE.Vector3(4.9,0.75,-29.95), null,
+  new THREE.Vector3(-4.8,1.05,-31.55), null,
   function(it){ setStereo(it.on); if(it.on) toast('The stereo hums a soft loop through the apartment.',2200); });
 addDecor('apt-lamp',function(it){ return 'Turn the lamp '+(it.on?'off':'on'); },
   new THREE.Vector3(3.18,0.8,-32.45),
@@ -5191,11 +5196,21 @@ addDecor('apt-lamp',function(it){ return 'Turn the lamp '+(it.on?'off':'on'); },
     if(APT.lampShadeMat) APT.lampShadeMat.emissiveIntensity=0.08+v*2.4; });
 /* v25: the bong — a repeatable find. The first hit counts toward
    the objective (markFound guards repeats); every hit runs the
-   POV animation and stacks +45s on the high timer. BongSystem
-   resets it.on when the animation ends so it can be hit again. */
+   third-person hit animation and stacks +45s on the high timer.
+   BongSystem resets it.on when the animation ends so it can be
+   hit again. */
 var bongInter=addDecor('apt-bong',function(it){ return 'Take a hit from the bong'; },
   new THREE.Vector3(-3.62,1.15,-30.35), null,
   function(it){ BongSystem.startHit(it); });
+/* the couch: sit down and sink in, get up with the same
+   button or a push on the stick (step() watches for it) */
+var couchInter=addDecor('apt-couch',function(it){ return it.on?'Get up from the couch':'Sit on the couch'; },
+  new THREE.Vector3(1.15,0.7,-29), null,
+  function(it){
+    if(typeof PlayerCharSystem==='undefined'||!PlayerCharSystem.ready()){ it.on=false; it.target=0; return; }
+    if(it.on){ if(!PlayerCharSystem.beginSit()){ it.on=false; it.target=0; } }
+    else PlayerCharSystem.beginStand();
+  }, true);
 /* the bed is plain furniture now — no girl, no bed hint
    (see the removal note at FollowerSystem's old home). */
 function teleport(x,z,yaw,msg){
@@ -5282,7 +5297,7 @@ var HighSystem={
     this.fx.style.opacity=(I*0.92).toFixed(3);
     this.fx.style.transform='scale(1.05) rotate('+(Math.sin(t*0.21)*0.7*I).toFixed(3)+'deg) translate('
       +(Math.sin(t*0.13)*6*I).toFixed(1)+'px,'+(Math.cos(t*0.17)*5*I).toFixed(1)+'px)';
-    if(!BongSystem.active){ // the POV camera owns the frame during a hit
+    if(!BongSystem.active){ // the hit camera owns the frame during a hit
       var sway=reduceMotion?0.3:1;
       camera.rotation.z+=Math.sin(t*0.45)*0.011*I*sway+Math.sin(t*0.83)*0.004*I*sway;
       camera.fov=72+Math.sin(t*0.6)*1.7*I*sway;
@@ -5292,21 +5307,24 @@ var HighSystem={
 };
 
 /* ================= v25: BongSystem =================
-   The POV bong hit, its own module. startHit() freezes the
+   The bong hit, its own module. startHit() freezes the
    player (step() checks .active: no walk, no look, no second
-   interact) and flies the camera through four poses — lean in,
-   mouth on the piece while the water bubbles and the chamber
-   milks up, tip back and exhale a little smoke, then settle
-   back to exactly where the player was standing. At the
-   exhale it calls HighSystem.addHit(). All state is local;
-   the only writes out are the camera (restored at the end),
-   the interactable's on flag (reset so it can be hit again)
-   and the high timer. Audio is two small synth voices —
-   a bubbling loop for the inhale, a soft noise breath out —
-   both guarded like every other effect in this game. */
+   interact) and plays it in third person: he walks up to the
+   island, folds over the piece with a hand to his mouth
+   while the water bubbles and the chamber milks up, tips
+   back and exhales a little smoke, then settles back to
+   exactly where he was standing. The camera frames him from
+   the side; PlayerCharSystem owns the body (bongFrame). At
+   the exhale it calls HighSystem.addHit(). All state is
+   local; the only writes out are the camera (restored at
+   the end), the interactable's on flag (reset so it can be
+   hit again) and the high timer. Audio is two small synth
+   voices — a bubbling loop for the inhale, a soft noise
+   breath out — both guarded like every other effect. */
 var BongSystem={
   active:false, t:0, it:null, poses:[], bounds:[0,1.0,2.4,3.3,5.2],
   smoke:[], _smokeReady:false, _bub:null, _hitDone:false,
+  from:null, stand:null, faceH:0,
   startHit:function(it){
     if(this.active||!APT.bongMouth) return;
     this.active=true; this.t=0; this.it=it; this._hitDone=false;
@@ -5314,18 +5332,56 @@ var BongSystem={
     var M=APT.bongMouth, up=new THREE.Vector3(0,1,0);
     var dir=new THREE.Vector3(player.x-M.x,0,player.z-M.z);
     if(dir.lengthSq()<0.0001) dir.set(1,0,0); dir.normalize();
-    function pose(px,py,pz,tx,ty,tz){
-      var p=new THREE.Vector3(px,py,pz);
-      var m=new THREE.Matrix4().lookAt(p,new THREE.Vector3(tx,ty,tz),up);
+    /* where he stands to hit it: just off the island on the
+       side he approached from — searched around the piece if
+       that spot is inside a collider (island, stools) */
+    function blocked(x,z){
+      for(var i=0;i<colliders.length;i++){
+        var b=colliders[i];
+        if(x>b.minX-0.3&&x<b.maxX+0.3&&z>b.minZ-0.3&&z<b.maxZ+0.3) return true;
+      }
+      return false;
+    }
+    var stand={x:M.x+dir.x*0.58,z:M.z+dir.z*0.58};
+    if(blocked(stand.x,stand.z)){
+      var best=null,bd=1e9;
+      for(var a=0;a<24;a++){
+        var ang=a/24*Math.PI*2;
+        for(var r=0.58;r<=0.92;r+=0.17){
+          var cx=M.x+Math.sin(ang)*r, cz=M.z+Math.cos(ang)*r;
+          if(blocked(cx,cz)) continue;
+          var dd=(cx-player.x)*(cx-player.x)+(cz-player.z)*(cz-player.z);
+          if(dd<bd){ bd=dd; best={x:cx,z:cz}; }
+        }
+      }
+      if(best) stand=best;
+    }
+    this.from={x:player.x,z:player.z};
+    this.stand=stand;
+    this.faceH=Math.atan2(M.x-stand.x,M.z-stand.z);
+    if(typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.ready())
+      PlayerCharSystem.beginBong();
+    /* side framing: perpendicular to his approach, flipped if
+       it would put the camera through a wall or the island */
+    var midX=(stand.x+M.x)/2, midZ=(stand.z+M.z)/2;
+    var px=-dir.z, pz=dir.x;
+    function camOk(s){
+      var cx=midX+px*1.85*s, cz=midZ+pz*1.85*s;
+      return cx>-5.15&&cx<5.15&&cz>-32.65&&cz<-25.45&&!blocked(cx,cz);
+    }
+    var side=camOk(1)?1:-1;
+    function pose(dist,py,ty){
+      var p=new THREE.Vector3(midX+px*dist*side,py,midZ+pz*dist*side);
+      var m=new THREE.Matrix4().lookAt(p,new THREE.Vector3(midX,ty,midZ),up);
       return {pos:p,quat:new THREE.Quaternion().setFromRotationMatrix(m)};
     }
     var start={pos:camera.position.clone(),quat:camera.quaternion.clone()};
     this.poses=[
       start,
-      pose(M.x+dir.x*0.34,M.y+0.05,M.z+dir.z*0.34, M.x,M.y-0.01,M.z),          // lean in
-      pose(M.x+dir.x*0.155,M.y+0.008,M.z+dir.z*0.155, M.x,M.y-0.03,M.z),      // on the mouthpiece
-      pose(M.x+dir.x*0.45,M.y+0.17,M.z+dir.z*0.45, M.x,M.y+0.13,M.z),         // tip back, exhale
-      start                                                                          // settle back
+      pose(1.85,1.42,0.92),   // walk up, framed from the side
+      pose(1.55,1.3,0.98),    // push in on the inhale
+      pose(1.95,1.55,1.0),    // ease wide as he tips back
+      start                   // settle back
     ];
     hintEl.classList.remove('show');
   },
@@ -5338,13 +5394,15 @@ var BongSystem={
     }
   },
   _spawnSmoke:function(){
-    var fwd=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+    /* out of his mouth, up and over the island */
+    var M=APT.bongMouth;
+    var fwd=new THREE.Vector3(M.x-this.stand.x,0,M.z-this.stand.z).normalize();
+    var mouth=new THREE.Vector3(this.stand.x+fwd.x*0.16,1.22,this.stand.z+fwd.z*0.16);
     for(var i=0;i<this.smoke.length;i++){
       var p=this.smoke[i]; if(p.life<p.max) continue;
       p.max=1.3+Math.random()*0.9; p.life=0.0001;
-      p.spr.position.copy(camera.position).addScaledVector(fwd,0.22);
-      p.spr.position.y-=0.03;
-      p.vel.copy(fwd).multiplyScalar(0.32);
+      p.spr.position.copy(mouth);
+      p.vel.copy(fwd).multiplyScalar(0.3);
       p.vel.x+=(Math.random()-0.5)*0.07; p.vel.z+=(Math.random()-0.5)*0.07; p.vel.y=0.20+Math.random()*0.08;
       p.spr.visible=true;
       if(i>5) break; // one breath = a soft cloud, not a fog bank
@@ -5388,6 +5446,7 @@ var BongSystem={
     if(APT.bongMilk) APT.bongMilk.material.opacity=0;
     if(APT.bongBubbles) APT.bongBubbles.forEach(function(b){ b.material.opacity=0; });
     if(this.it){ this.it.on=false; this.it.target=0; }
+    if(typeof PlayerCharSystem!=='undefined') PlayerCharSystem.endBong();
     if(currentInter===this.it) hintEl.classList.add('show');
     toast('Every hit stacks the high higher.',2400);
   },
@@ -5414,6 +5473,30 @@ var BongSystem={
     var u=(T-B[seg])/(B[seg+1]-B[seg]); u=u*u*(3-2*u); // smoothstep per segment
     camera.position.lerpVectors(this.poses[seg].pos,this.poses[seg+1].pos,u);
     camera.quaternion.slerpQuaternions(this.poses[seg].quat,this.poses[seg+1].quat,u);
+    /* the body: walk up to the island, fold over the piece
+       for the inhale (hand to mouth, slight tremble), tip
+       back for the exhale, walk back to where he stood */
+    if(typeof PlayerCharSystem!=='undefined'&&this.stand){
+      var dist=Math.hypot(this.stand.x-this.from.x,this.stand.z-this.from.z);
+      var cx=this.stand.x, cz=this.stand.z, lean=0, arm=0, walk=0, head=this.faceH;
+      if(seg===0){
+        cx=this.from.x+(this.stand.x-this.from.x)*u;
+        cz=this.from.z+(this.stand.z-this.from.z)*u;
+        walk=dist>0.3?0.85*(1-u*0.6):0;
+        if(dist>0.4&&u<0.7) head=Math.atan2(this.stand.x-this.from.x,this.stand.z-this.from.z);
+        lean=0.3*u; arm=0.35*u;
+      }else if(seg===1){
+        lean=0.85+Math.sin(T*29)*0.015; arm=1;
+      }else if(seg===2){
+        lean=0.85-1.1*u; arm=1-u;
+      }else{
+        cx=this.stand.x+(this.from.x-this.stand.x)*u;
+        cz=this.stand.z+(this.from.z-this.stand.z)*u;
+        walk=dist>0.3?0.8*Math.sin(Math.min(1,u*1.15)*Math.PI):0;
+        lean=-0.25*(1-u); arm=0;
+      }
+      PlayerCharSystem.bongFrame({x:cx,z:cz,heading:head,lean:lean,arm:arm,walk:walk,dt:dt});
+    }
     // inhale (segment 1): bubbles rise, the chamber milks, FOV
     // pulls in a touch, and the camera trembles just slightly
     var inhaling=(seg===1);
@@ -10205,18 +10288,33 @@ var DriveSystem={
   _exitNow:function(){
     if(!this.driving) return false;
     var veh=this.veh, gp=veh.group.position, h=this.heading;
+    var outX,outZ;
     if(veh._exitPoint){
       /* the get-out scene already walked him clear of the door */
-      player.x=veh._exitPoint.x; player.z=veh._exitPoint.z; veh._exitPoint=null;
+      player.x=veh._exitPoint.x; player.z=veh._exitPoint.z;
+      outX=veh._exitPoint.x-gp.x; outZ=veh._exitPoint.z-gp.z; veh._exitPoint=null;
     }else{
       var wx=1.75*Math.cos(h)+0.25*Math.sin(h), wz=-1.75*Math.sin(h)+0.25*Math.cos(h);
-      player.x=gp.x+wx; player.z=gp.z+wz;
+      player.x=gp.x+wx; player.z=gp.z+wz; outX=wx; outZ=wz;
     }
-    /* foot yaw convention: look dir is (-sin yaw,-cos yaw), so
-       facing the way the car faces is yaw=heading+PI. Setting
-       yaw=h flipped the camera to the car's nose and made
-       forward walk him back past the rear — walking backwards. */
-    player.yaw=h+Math.PI; camYaw=h+Math.PI; player.pitch=-0.04; camPitch=-0.04;
+    /* Face AWAY from the car, the way the get-out scene left
+       him standing: camera behind him, character facing out
+       the door, forward input walks him away from the car.
+       (Aiming the camera down the car's nose instead left him
+       side-on to the view, so the first step read as walking
+       backwards.) Foot yaw convention: look dir is
+       (-sin yaw,-cos yaw), so yaw=atan2(-outX,-outZ) looks
+       along the out-of-the-door direction. */
+    var ol=Math.hypot(outX,outZ)||1; outX/=ol; outZ/=ol;
+    player.yaw=Math.atan2(-outX,-outZ); camYaw=player.yaw;
+    player.pitch=-0.04; camPitch=-0.04;
+    /* Whatever drive input is still held (brake stick pulled
+       back, S key down) must not become a backwards walk the
+       instant his feet touch ground: foot movement stays
+       latched off until the input returns to neutral. */
+    footInputLatch=true;
+    if(typeof joy!=='undefined'&&joy.active){ joy.active=false; joy.id=null; joy.x=0; joy.y=0;
+      if(typeof knob!=='undefined'&&knob) knob.style.transform=''; }
     collide();
     if(this._audio){ try{ this._audio.stop(); }catch(e){} this._audio=null; }
     if(veh.state!==undefined){ if(veh.state==='stolen') veh.state='parked'; } // v45: any traffic vehicle (taxi, SUV, sedan…) parks like a Prius; garage cars carry no state field
@@ -13257,6 +13355,58 @@ var PlayerCharSystem=(function(){
     c.body.rotation.z=0;
     if(c.act) c.act.timeScale=0.7;
   }
+  /* couch sit: sunk into the cushions, leaned back, hands in
+     his lap. amt 0..1 is the lower-into-the-seat blend; the
+     seated idle (breathing, sway, leg bounce) layers on top
+     in updateSit. */
+  function poseCouch(c,amt){
+    c.body.scale.setScalar(1-0.08*amt);
+    c.body.rotation.x=-0.17*amt; // leaned back into the cushions
+    c.body.position.z=-0.06*amt;
+    c.body.position.y=0;
+    if(c.bones){
+      if(c.bones.hipL) c.bones.hipL.rotation.x=-1.5*amt;
+      if(c.bones.hipR) c.bones.hipR.rotation.x=-1.5*amt;
+      if(c.bones.kneeL) c.bones.kneeL.rotation.x=1.45*amt;
+      if(c.bones.kneeR) c.bones.kneeR.rotation.x=1.45*amt;
+      if(c.bones.armL&&c.bones.armLBase){
+        _q.setFromAxisAngle(_xAxis,-0.38*amt);
+        c.bones.armL.quaternion.copy(_q).multiply(c.bones.armLBase);
+      }
+      if(c.bones.armR&&c.bones.armRBase){
+        _q.setFromAxisAngle(_xAxis,-0.38*amt);
+        c.bones.armR.quaternion.copy(_q).multiply(c.bones.armRBase);
+      }
+    }
+    c.body.rotation.z=0;
+    if(c.act) c.act.timeScale=0.55;
+  }
+  /* bong hit: lean 0..1 folds him over the piece (negative
+     tips him back for the exhale), arm 0..1 brings the right
+     hand up to his mouth while the left reaches for the bowl. */
+  function poseBong(c,lean,arm){
+    var fwd=Math.max(0,lean);
+    c.body.scale.setScalar(1);
+    c.body.rotation.x=lean*0.55;
+    c.body.rotation.z=0;
+    c.body.position.y=-0.05*fwd;
+    c.body.position.z=0.10*lean;
+    if(c.bones){
+      if(c.bones.hipL) c.bones.hipL.rotation.x=-0.35*fwd;
+      if(c.bones.hipR) c.bones.hipR.rotation.x=-0.35*fwd;
+      if(c.bones.kneeL) c.bones.kneeL.rotation.x=0.42*fwd;
+      if(c.bones.kneeR) c.bones.kneeR.rotation.x=0.42*fwd;
+      if(c.bones.armL&&c.bones.armLBase){
+        _q.setFromAxisAngle(_xAxis,-1.0*fwd-0.15*arm);
+        c.bones.armL.quaternion.copy(_q).multiply(c.bones.armLBase);
+      }
+      if(c.bones.armR&&c.bones.armRBase){
+        _q.setFromAxisAngle(_xAxis,-(0.35+1.95*arm));
+        c.bones.armR.quaternion.copy(_q).multiply(c.bones.armRBase);
+      }
+    }
+    if(c.act) c.act.timeScale=0.7+0.6*arm;
+  }
   function syncFoot(dt){
     var c=active(); if(!c) return;
     c.grp.position.set(player.x,0,player.z);
@@ -13336,14 +13486,141 @@ var PlayerCharSystem=(function(){
   }
   function onFoot(){
     var c=active(); if(!c) return;
-    /* coming out of the get-out scene he is already facing away
-       from the door — keep that heading instead of snapping him
-       around; the first step turns him where he walks */
-    if(mode!=='exit') heading=wrap(player.yaw+Math.PI);
+    /* _exitNow aims the yaw out of the door, so the character
+       heading derived from it faces away from the car too —
+       camera, body and forward input all agree */
+    heading=wrap(player.yaw+Math.PI);
     mode='foot';
     if(c.grp.parent!==scene) scene.add(c.grp);
     c.blob.visible=true; c.grp.visible=true;
     syncFoot(0); poseStand(c);
+  }
+  /* ---- couch sit ---- he walks to the front of the couch
+     (around the coffee table, never through it), turns to
+     face the TV and lowers into the seat; seated idle until
+     he gets up (interact or a push on the stick). Player
+     logic position stays where he triggered it, so collision
+     never fights the couch collider — only the visible
+     character travels. */
+  var COUCH_FRONT={x:1.18,z:-29}, COUCH_SEAT={x:0.42,z:-29};
+  function beginSit(){
+    var c=active();
+    if(!c||mode!=='foot') return false;
+    mode='sit'; justAnim=true;
+    var pts=[];
+    if(c.grp.position.x>1.35){ pts.push({x:2.62,z:-27.9}); pts.push({x:1.18,z:-27.72}); } // around ottoman + coffee table
+    else if(c.grp.position.z<-30.35) pts.push({x:1.3,z:-30.62}); // around the couch's north arm
+    else if(c.grp.position.z>-27.95) pts.push({x:1.18,z:-27.72}); // around the couch's south arm
+    pts.push({x:COUCH_FRONT.x,z:COUCH_FRONT.z});
+    anim={phase:'walk',t:0,pts:pts,pi:0};
+    c.blob.visible=true; c.grp.visible=true; c.grp.userData.keepHidden=false;
+    return true;
+  }
+  function beginStand(){
+    if(mode!=='sit'||!anim||anim.phase!=='seated') return false;
+    anim.phase='stand'; anim.t=0;
+    return true;
+  }
+  function sitting(){ return mode==='sit'; }
+  function seatedIdle(){ return mode==='sit'&&!!anim&&anim.phase==='seated'; }
+  function updateSit(dt){
+    var c=active(); if(!c||!anim) return;
+    anim.t+=dt;
+    if(anim.phase==='walk'){
+      var p=anim.pts[anim.pi];
+      var dx=p.x-c.grp.position.x, dz=p.z-c.grp.position.z;
+      var d=Math.hypot(dx,dz);
+      if(d<0.08||anim.t>2.2){
+        anim.pi++; anim.t=0;
+        if(anim.pi>=anim.pts.length){ anim.phase='lower'; anim.t=0; }
+      }else{
+        var sp=Math.min(2.4,d/Math.max(dt,0.001));
+        c.grp.position.x+=dx/d*sp*dt; c.grp.position.z+=dz/d*sp*dt;
+        heading+=wrap(Math.atan2(dx,dz)-heading)*Math.min(1,dt*10);
+        phase+=dt*9; poseWalk(c,0.85);
+      }
+      c.grp.position.y=0; c.grp.rotation.y=heading;
+      return;
+    }
+    if(anim.phase==='lower'){
+      var u=ease(Math.min(1,anim.t/0.7));
+      c.grp.position.x=COUCH_FRONT.x+(COUCH_SEAT.x-COUCH_FRONT.x)*u;
+      c.grp.position.z=COUCH_FRONT.z+(COUCH_SEAT.z-COUCH_FRONT.z)*u;
+      c.grp.position.y=0.22*u;
+      heading+=wrap(Math.PI/2-heading)*Math.min(1,dt*9); // face the TV
+      c.grp.rotation.y=heading;
+      poseCouch(c,u);
+      if(anim.t>=0.72){ anim.phase='seated'; anim.t=0; }
+      return;
+    }
+    if(anim.phase==='seated'){
+      poseCouch(c,1);
+      /* alive on the couch: breathing, a slow sway, one leg
+         bouncing to whatever the stereo is playing */
+      c.body.position.y=Math.sin(idleT*1.7)*0.01;
+      c.body.rotation.z=Math.sin(idleT*0.7)*0.035;
+      c.body.rotation.x=-0.17+Math.sin(idleT*0.45)*0.03;
+      if(c.bones&&c.bones.kneeR)
+        c.bones.kneeR.rotation.x=1.45+Math.max(0,Math.sin(idleT*2.3))*0.1;
+      c.grp.position.set(COUCH_SEAT.x,0.22,COUCH_SEAT.z);
+      heading=Math.PI/2; c.grp.rotation.y=heading;
+      return;
+    }
+    if(anim.phase==='stand'){
+      var u2=ease(Math.min(1,anim.t/0.65));
+      c.grp.position.x=COUCH_SEAT.x+(COUCH_FRONT.x-COUCH_SEAT.x)*u2;
+      c.grp.position.z=COUCH_FRONT.z;
+      c.grp.position.y=0.22*(1-u2);
+      c.grp.rotation.y=heading;
+      poseCouch(c,1-u2);
+      if(anim.t>=0.67){
+        anim=null; mode='foot';
+        player.x=COUCH_FRONT.x; player.z=COUCH_FRONT.z;
+        /* face south out of the couch/table gap so the first
+           step walks clear instead of into the coffee table */
+        player.yaw=Math.PI; camYaw=Math.PI; player.pitch=-0.04; camPitch=-0.04;
+        heading=wrap(player.yaw+Math.PI);
+        poseStand(c); syncFoot(0);
+      }
+      return;
+    }
+  }
+  /* seated framing: front three-quarter from the TV side so
+     his face and the lean-back read; eases back toward the
+     gap while he stands */
+  function cameraSit(dt){
+    var standing=anim&&anim.phase==='stand';
+    var tx=standing?1.18:2.55, ty=standing?1.85:1.5, tz=standing?-30.7:-27.5;
+    var k=1-Math.exp(-dt*3.2);
+    camera.position.x+=(tx-camera.position.x)*k;
+    camera.position.y+=(ty-camera.position.y)*k;
+    camera.position.z+=(tz-camera.position.z)*k;
+    var c=active();
+    camera.lookAt(c?c.grp.position.x:COUCH_SEAT.x,0.78,c?c.grp.position.z:COUCH_SEAT.z);
+  }
+  /* ---- bong hit ---- BongSystem owns the timeline and calls
+     bongFrame every frame with where he stands and how far
+     he is folded over the piece; this system owns the body. */
+  function beginBong(){
+    var c=active(); if(!c||mode!=='foot') return false;
+    mode='bong'; justAnim=true;
+    c.blob.visible=true; c.grp.visible=true; c.grp.userData.keepHidden=false;
+    return true;
+  }
+  function bongFrame(o){
+    var c=active(); if(!c||mode!=='bong') return;
+    c.grp.position.set(o.x,0,o.z);
+    heading+=wrap(o.heading-heading)*Math.min(1,(o.dt||0.016)*9);
+    c.grp.rotation.y=heading;
+    if(o.walk>0.05){
+      phase+=(o.dt||0.016)*9; poseWalk(c,o.walk);
+      c.body.rotation.x=o.lean*0.45; // fold in as he arrives
+    }else poseBong(c,o.lean,o.arm);
+  }
+  function endBong(){
+    var c=active(); if(mode!=='bong') return;
+    mode='foot';
+    if(c){ poseStand(c); syncFoot(0); }
   }
   function ease(u){ return u*u*(3-2*u); }
   function updateAnim(dt){
@@ -13410,6 +13687,9 @@ var PlayerCharSystem=(function(){
       c.grp.position.x=anim.fromX+(anim.away.x-anim.fromX)*u3;
       c.grp.position.z=anim.fromZ+(anim.away.z-anim.fromZ)*u3;
       c.grp.position.y=0;
+      var outH2=Math.atan2(anim.side*Math.cos(h),-anim.side*Math.sin(h));
+      heading+=wrap(outH2-heading)*Math.min(1,dt*10);
+      c.grp.rotation.y=heading;
       phase+=dt*8; poseWalk(c,0.8);
       player.x=c.grp.position.x; player.z=c.grp.position.z;
       if(anim.t>=0.4){
@@ -13452,11 +13732,10 @@ var PlayerCharSystem=(function(){
     var other=chars[choice==='sack'?'pika':'sack'];
     other.grp.visible=false; other.grp.userData.keepHidden=true;
     if(c.mixer) c.mixer.update(dt);
-    if(typeof BongSystem!=='undefined'&&BongSystem.active){
-      c.grp.visible=false; c.grp.userData.keepHidden=true; return;
-    }
     c.grp.userData.keepHidden=false;
     c.grp.visible=true;
+    if(mode==='sit'){ updateSit(dt); return; }
+    if(mode==='bong') return; // BongSystem poses him via bongFrame
     if(mode==='enter'||mode==='exit'){ updateAnim(dt); return; }
     if(mode==='seated'){
       var steer=(typeof DriveSystem!=='undefined'&&DriveSystem.phys)?DriveSystem.phys.steerAngle:0;
@@ -13540,7 +13819,10 @@ var PlayerCharSystem=(function(){
   return {
     showSelect:showSelect, setHighlight:setHighlight, choose:choose,
     beginEnter:beginEnter, beginExit:beginExit, onSeated:onSeated, onFoot:onFoot,
+    beginSit:beginSit, beginStand:beginStand, sitting:sitting, seatedIdle:seatedIdle,
+    beginBong:beginBong, bongFrame:bongFrame, endBong:endBong,
     update:update, cameraFoot:cameraFoot, cameraAnim:cameraAnim, cameraSelect:cameraSelect,
+    cameraSit:cameraSit,
     ready:function(){ return !!active(); },
     busy:function(){ return mode==='enter'||mode==='exit'; },
     state:function(){ var ac=active(); return {mode:mode,choice:choice,highlight:highlight,
@@ -13557,6 +13839,7 @@ window.__CHAR__=PlayerCharSystem; // headless verification hook
 
 /* ================= PLAYER ================= */
 var player={x:0.4,z:7.6,yaw:0.12,pitch:-0.04};
+var footInputLatch=false; // set on car exit: held drive input can't walk him backwards
 var keys={}, started=false;
 var isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
 if(isTouch) document.body.classList.add('touch');
@@ -13643,6 +13926,7 @@ function interactButtonLabel(it){
                                                      :{main:'Return',small:'GARAGE'};
     case 'steal': return {main:it.labelFn(it),small:'CAR'};
     case 'diner': return {main:'Order burger',small:'$12'};
+    case 'apt-couch': return {main:it.on?'Get up':'Sit down',small:'COUCH'};
     default: return {main:it.labelFn(it),small:'INTERACT'};
   }
 }
@@ -13671,6 +13955,13 @@ function refreshHintUI(){
     if(currentCar){ currentCar=null; plateDismissedFor=null; refreshPlate(); }
     return;
   }
+  if(typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.sitting()){
+    currentInter=couchInter;
+    if(PlayerCharSystem.seatedIdle())
+      setHintUI('Get up from the couch','Get up','COUCH',true);
+    else setHintUI('','—','INTERACT',false);
+    return;
+  }
   var n=nearest();
   currentInter=n.inter;
   if(n.car!==currentCar){
@@ -13686,6 +13977,10 @@ function refreshHintUI(){
   }
 }
 function doInteract(){ if(BongSystem.active) return;
+  if(typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.sitting()){
+    if(PlayerCharSystem.seatedIdle()){ couchInter.on=false; couchInter.target=0; PlayerCharSystem.beginStand(); }
+    refreshHintUI(); return;
+  }
   if(typeof DriveSystem!=='undefined'&&DriveSystem._anim) return; // mid get-in/out scene
   if(typeof DriveSystem!=='undefined'&&DriveSystem.driving){ DriveSystem.exit(); return; } // v38: E is the way out of any car
   /* Fire what is nearest NOW, not whatever a stale hint last
@@ -14235,9 +14530,10 @@ function unstickPlayer(){
   return true;
 }
 function step(dt,t){
+  var sittingNow=(typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.sitting());
   // drain the look queue: hard cap per frame, excess is dropped — this
   // is the guarantee that no single glitchy move can whip the view
-  if(BongSystem.active){ lookQueueX=0; lookQueueY=0; } // v25: the POV hit owns the camera
+  if(BongSystem.active||sittingNow){ lookQueueX=0; lookQueueY=0; } // the hit / couch camera owns the frame
   if(lookQueueX||lookQueueY){
     var qx=Math.max(-52,Math.min(52,lookQueueX)), qy=Math.max(-52,Math.min(52,lookQueueY));
     lookQueueX=0; lookQueueY=0;
@@ -14245,8 +14541,8 @@ function step(dt,t){
     player.yaw-=qx*sens; player.pitch-=qy*sens;
     player.pitch=Math.max(-1.15,Math.min(1.15,player.pitch));
   }
-  if(turnL&&!BongSystem.active)player.yaw+=1.7*dt;
-  if(turnR&&!BongSystem.active)player.yaw-=1.7*dt;
+  if(turnL&&!BongSystem.active&&!sittingNow)player.yaw+=1.7*dt;
+  if(turnR&&!BongSystem.active&&!sittingNow)player.yaw-=1.7*dt;
   // ease the rendered heading toward the target: on touch this absorbs
   // any surviving nudge over ~3 frames; mouse-lock and desktop stay 1:1
   if(locked||!isTouch||!started){ camYaw=player.yaw; camPitch=player.pitch; }
@@ -14270,7 +14566,21 @@ function step(dt,t){
     f+=-joy.y; s+=joy.x;
   }
   var len=Math.sqrt(f*f+s*s); if(len>1){ f/=len; s/=len; }
-  if(BongSystem.active){ f=0; s=0; } // v25: rooted while hitting the bong
+  if(footInputLatch){
+    /* just got out of the car: held drive input (brake stick,
+       S key) stays dead until it returns to neutral, so he
+       never starts walking backwards off the door */
+    if(Math.abs(f)<0.15&&Math.abs(s)<0.15) footInputLatch=false;
+    else { f=0; s=0; }
+  }
+  if(BongSystem.active){ f=0; s=0; } // rooted while hitting the bong
+  if(sittingNow){
+    /* a real push on the stick gets him up off the couch */
+    if(PlayerCharSystem.seatedIdle()&&Math.hypot(f,s)>0.55){
+      couchInter.on=false; couchInter.target=0; PlayerCharSystem.beginStand();
+    }
+    f=0; s=0; // rooted while seated / sitting / standing
+  }
   var run=(keys['ShiftLeft']||keys['ShiftRight']||runBtn)?1.65:1;
   var moveInfo={f:f,s:s,run:run};
   var sp=3.1*run;
@@ -14296,7 +14606,7 @@ function step(dt,t){
      E key fires, so the round trip works hands-free on touch. The
      landing spots sit outside both trigger bands, so a teleport
      can never chain into the opposite door. */
-  if(started&&!BongSystem.active&&!drivingNow){
+  if(started&&!BongSystem.active&&!sittingNow&&!drivingNow){
     if(player.z<-20){ if(Math.abs(player.x)<0.62&&player.z>-25.72) toggleInter(doorToGarage); }
     else if(Math.abs(player.x-10.6)<0.95&&player.z<-8.95) toggleInter(doorToApartment);
   }
@@ -14313,6 +14623,9 @@ function step(dt,t){
   }
   else if(charAnim&&typeof PlayerCharSystem!=='undefined'){
     PlayerCharSystem.cameraAnim(dt); // side view of the get-in/out scene
+  }
+  else if(sittingNow&&typeof PlayerCharSystem!=='undefined'){
+    PlayerCharSystem.cameraSit(dt); // couch framing
   }
   else if(drivingNow){ DriveSystem.chaseCam(dt); } // the chase camera owns the view while driving
   else if(started&&typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.ready()){
@@ -14374,7 +14687,7 @@ function step(dt,t){
   // when nothing is in range. While driving the only hint is
   // the way out and the bay plate stays down.
   refreshHintUI();
-  BongSystem.update(dt,t); // v25: POV hit camera + smoke (no-op unless a hit is playing)
+  BongSystem.update(dt,t); // v25: hit camera + character + smoke (no-op unless a hit is playing)
   HighSystem.update(dt,t); // v25: high timer, screen wash + camera sway (no-op at zero)
   SimulationSystem.guard('traffic',function(){ TrafficSystem.update(dt); }); // v38: NPC Priuses + their drivers, guarded like every actor
   SimulationSystem.guard('air',function(){ AirTrafficSystem.update(dt,t); }); // planes + helicopters on final approach over the building
