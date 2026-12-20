@@ -668,6 +668,7 @@
 <div id="errBox"><span id="errMsg"></span><button id="errClose" type="button" aria-label="Dismiss">&times;</button></div>
 
 <script src="assets/three.min.js"></script>
+<script src="assets/vehicle-generator.js"></script>
 <script src="assets/meshopt_decoder.js"></script>
 <script src="assets/postprocessing.min.js"></script>
 <script>
@@ -3086,7 +3087,10 @@ function buildCar(spec){
 /* Collin (2026-12-15): the R34 and the RX-7 are OUT of the
    garage for good — do not add them back, in the bays, the
    shop, the unlock chain or anywhere else. Bay 1 keeps the
-   lift, Bay 5 stays empty; the three cars below are the shop. */
+   lift. Bay 5 (2026-12-19, his pick) pilots the free
+   vehicle-generator hero coupe: a parametric body whose mods
+   are molded to its own curves instead of bolt-on boxes, so
+   he can judge it before anything else migrates. */
 var CAR_SPECS=[
  { id:'s15', bay:2, x:-5, name:'Nissan Silvia S15', short:'S15', tag:'THE DRIFT CAR',
    spec:'SR20DET 2.0L turbo four · RWD · 5-speed',
@@ -3108,7 +3112,14 @@ var CAR_SPECS=[
    color:0xb01a12, valveColor:0x1c1d20, duffelColor:0x3a3f45, rimColor:0x1c1d20, spokes:5,
    L:4.35,W:1.9,wb:2.56,wr:0.33,belt:0.78,roof:1.12,tail:0.86,nose:0.52,cabinF:0.55,cabinR:-1.05,
    doorFront:0.6,
-   spoiler:'none', exhausts:[-0.4,0.4], plateX:-0.3, idleHz:68, crankHz:36 }
+   spoiler:'none', exhausts:[-0.4,0.4], plateX:-0.3, idleHz:68, crankHz:36 },
+ { id:'hero', bay:5, x:10, name:'Hero Coupe', short:'Hero', tag:'PILOT BUILD',
+   spec:'2.0L turbo four · RWD · 6-speed · molded-part pilot',
+   note:'The pilot for a new way of building cars: the body and every part on it — body kit, widebody arches, spoiler, wheels — are generated molded to this coupe\'s own curves, not bolted on as boxes. Open the SHOP, build it, drive it, and judge whether the other bays should switch.',
+   color:0xd9d7d2, valveColor:0x1c1d20, duffelColor:0x22242a, rimColor:0xb9bec4, spokes:10,
+   L:4.6,W:1.9,wb:2.75,wr:0.335,belt:0.92,roof:1.34,tail:1.03,nose:0.76,cabinF:0.6,cabinR:-1.15,
+   fourDoor:false, doorFront:0.6,
+   spoiler:'none', exhausts:[-0.42,0.42], idleHz:62, crankHz:32 }
 ];
 /* ---- Bay 3: your Civic — a real EK-generation GLB, meshopt-
    compressed at build time. The loader is measurement-driven:
@@ -3591,7 +3602,173 @@ function buildGLBCar(spec){
   return car;
 }
 
+/* ---- Bay 5 pilot: the vehicle-generator hero coupe ----
+   The generator (assets/vehicle-generator.js, MIT, vendored
+   coupe-only) builds the whole car from a spec: panel gaps,
+   cut wheel arches, interior, rigged doors/hood/wheels, and
+   mods placed against the body's own curves. A mod change is
+   a rebuild from the new spec (~0.3 s), paint is a material
+   update. HeroCarSystem owns the spec translation so the
+   builder and LoopSystem's shop share one mapping; the shop
+   record is the same shape as every other car's, plus the
+   molded-part slots (bodyKit / widebody / spoilerStyle /
+   scoop / exhaust). LOD0 in and around the bay, LOD2 past
+   ~28 m; the LOD1 middle step is skipped to keep rebuilds
+   and memory down on a phone. */
+var HeroCarSystem=(function(){
+  var WHEEL_SETS={
+    street:{rim:'spoke',spokes:5,size:1.03,rimRatio:0.72,width:1.08,offset:0.02},
+    drift:{rim:'deepdish',spokes:5,size:1.05,rimRatio:0.7,width:1.16,offset:0.03},
+    track:{rim:'mesh',spokes:8,size:1.04,rimRatio:0.74,width:1.1,offset:0.025}
+  };
+  var FINISH={gloss:'solid',metallic:'metallic',matte:'matte',pearl:'pearl'};
+  function hexCss(hex,fallback){
+    if(hex===null||hex===undefined) return fallback;
+    var s=(hex>>>0).toString(16);
+    while(s.length<6) s='0'+s;
+    return '#'+s;
+  }
+  /* shop record -> generator spec. Every field defaults, so a
+     save from before the pilot (or no save at all) builds stock. */
+  function specFor(m){
+    m=m||{};
+    var spec=JSON.parse(JSON.stringify(window.VehicleGen.preset('coupe')));
+    /* archGap/rideHeight are lifted together so the shop's
+       Sport/Slammed drops have somewhere to go: the generator
+       clamps ride height at -(archGap-0.012), which at the
+       preset's 0.045 gap would swallow the slammed drop. */
+    spec.body.archGap=0.085;
+    spec.chassis.rideHeight=0.03;
+    spec.paint.primary=hexCss(m.paint,'#d9d7d2');
+    spec.paint.secondary='#17181b';
+    spec.paint.twoTone='roof';
+    spec.paint.finish=FINISH[m.finish]||'pearl';
+    spec.paint.rim=hexCss(m.wheels,'#b9bec4');
+    spec.paint.rimFinish='satin';
+    spec.paint.trim='#141518';
+    spec.paint.caliper='#c22a1e';
+    spec.paint.tint=0.45;
+    var mods=[];
+    if(m.bodyKit>0){
+      var k=m.bodyKit>=2?1:0.55;
+      mods.push({kind:'bodyKit',params:{splitter:k,skirts:k,diffuser:k}});
+    }
+    if(m.widebody>0)
+      mods.push({kind:'widebody',params:{flare:m.widebody>=2?0.085:0.045,rivets:m.widebody>=2?1:0}});
+    if(m.spoilerStyle&&m.spoilerStyle!=='none')
+      mods.push({kind:'spoiler',params:{style:m.spoilerStyle,
+        size:m.spoilerStyle==='wing'?1.15:1.05,height:0.26}});
+    if(m.scoop>0) mods.push({kind:'hoodScoop',params:{size:1}});
+    if(m.exhaust>0)
+      mods.push({kind:'exhaust',params:{tips:m.exhaust>=2?4:2,style:'round',size:m.exhaust>=2?1.15:1.05}});
+    if(m.rideHeight>0)
+      mods.push({kind:'suspension',params:{height:m.rideHeight>=2?-0.095:-0.055}});
+    var camberDeg=[0,2,4,6][m.camber||0]||0;
+    var set=WHEEL_SETS[m.wheelStyle];
+    if(set||camberDeg>0){
+      var p=set?{rim:set.rim,spokes:set.spokes,size:set.size,rimRatio:set.rimRatio,
+                 width:set.width,offset:set.offset}
+               :{rim:'multispoke',spokes:10,size:1,rimRatio:0.7,width:1,offset:0};
+      p.camber=-camberDeg*Math.PI/180;
+      mods.push({kind:'wheelSet',params:p});
+    }
+    spec.mods=mods;
+    return spec;
+  }
+  /* geometry-affecting fields only: paint/finish/rim colour
+     ride the shared materials and never rebuild the car */
+  function geoSig(m){
+    m=m||{};
+    return [m.bodyKit||0,m.widebody||0,m.spoilerStyle||'none',m.scoop||0,
+      m.exhaust||0,m.rideHeight||0,m.wheelStyle||'stock',m.camber||0].join('|');
+  }
+  function savedMod(){
+    try{
+      var d=JSON.parse(localStorage.getItem('garage-loop-v1')||'null');
+      return (d&&d.mods&&d.mods.hero)||null;
+    }catch(e){ return null; }
+  }
+  /* (Re)build the generated car inside car.group, keeping the
+     shared material set so a rebuild never recompiles shaders.
+     Returns false when the generator is unavailable. */
+  function buildInto(car,m){
+    if(!window.VehicleGen) return false;
+    var veh;
+    try{
+      veh=window.VehicleGen.generateVehicle(specFor(m),{
+        lods:[0,2],lodDistances:[0,0,28],
+        materials:car._vgMats||undefined});
+    }catch(e){ ErrorGuard.report(e,'hero-gen'); return false; }
+    var spin=car._vgRig?car._vgRig.getWheelSpin():0;
+    var steer=car._vgRig?car._vgRig.getSteer():0;
+    if(car._vg){ car.group.remove(car._vg.group); car._vg.dispose(); }
+    car._vg=veh; car._vgRig=veh.rig; car._vgMats=veh.materials;
+    car._vgSig=geoSig(m);
+    veh.group.traverse(function(o){
+      if(!o.isMesh) return;
+      o.receiveShadow=false; // like the GLB bay cars: cast only, no self-shadow acne
+      if(o.name.indexOf('_glass')>=0||o.name.indexOf('_lens')>=0) o.castShadow=false;
+    });
+    car.group.add(veh.group);
+    veh.rig.setWheelSpin(spin); veh.rig.setSteer(steer);
+    car.headMat=veh.materials.lightHead;
+    car.tailMat=veh.materials.lightTail;
+    car.allMats=Object.keys(veh.materials).map(function(k){ return veh.materials[k]; });
+    if(car._lightsOn){ car.headMat.emissiveIntensity=2.46; car.tailMat.emissiveIntensity=1.85; }
+    renderer.shadowMap.needsUpdate=true;
+    return true;
+  }
+  /* paint/finish/rim colour without touching geometry */
+  function repaint(car,m){
+    if(!car._vg) return;
+    car._vg.setPaint(specFor(m).paint);
+  }
+  return {specFor:specFor,geoSig:geoSig,savedMod:savedMod,buildInto:buildInto,repaint:repaint};
+})();
+function buildHeroCar(spec){
+  var g=new THREE.Group();
+  var blob=new THREE.Mesh(new THREE.PlaneGeometry(spec.W+0.85,spec.L+0.85),
+    new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false}));
+  blob.rotation.x=-Math.PI/2; blob.position.y=0.012; blob.renderOrder=1; g.add(blob);
+  var hoodPivot=new THREE.Group(); g.add(hoodPivot);
+  var engineGroup=new THREE.Group(); engineGroup.visible=false; g.add(engineGroup);
+  var beams=[];
+  [1,-1].forEach(function(sd){
+    var cone=new THREE.Mesh(new THREE.ConeGeometry(0.85,3.0,20,1,true),
+      new THREE.MeshBasicMaterial({color:0xffe9b0,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+    cone.rotation.x=Math.PI/2+0.1; cone.position.set(sd*(spec.W/2-0.36),0.52,spec.L/2+1.55); cone.renderOrder=5; g.add(cone);
+    cone.visible=false; beams.push(cone);
+  });
+  var pool=new THREE.Mesh(new THREE.CircleGeometry(1.5,22),
+    new THREE.MeshBasicMaterial({color:0xffdf9e,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+  pool.rotation.x=-Math.PI/2; pool.position.set(0,0.02,spec.L/2+2.6); pool.renderOrder=4; pool.visible=false; g.add(pool);
+  var car={spec:spec,group:g,hoodPivot:hoodPivot,hoodTilt:0,hoodDir:-0.66,
+    engineGroup:engineGroup,allMats:[],
+    headMat:null,tailMat:null,popups:null,beams:beams,pool:pool,glowMats:[],
+    doorCenterZ:0,doorFront:spec.doorFront||0.6,engineOn:false,lightsOn:false,_audio:null};
+  g.position.set(spec.x,0,-2);
+  scene.add(g);
+  addCollider(spec.x,-2,spec.W/2+0.08,spec.L/2+0.08);
+  if(!HeroCarSystem.buildInto(car,HeroCarSystem.savedMod())){
+    /* generator missing/failed: the procedural body stands in
+       so Bay 5 is never an empty hole in the shop */
+    var fb=buildCar(spec);
+    car.hoodPivot=fb.hoodPivot; car.hoodTilt=fb.hoodTilt||0; car.engineGroup=fb.engineGroup;
+    car.headMat=fb.headMat; car.tailMat=fb.tailMat; car.popups=fb.popups;
+    car.beams=fb.beams; car.pool=fb.pool; car.glowMats=null;
+    car.spinWheels=fb.spinWheels; car.wheelFL=fb.wheelFL; car.wheelFR=fb.wheelFR;
+    return car;
+  }
+  [-1,1].forEach(function(sd){
+    var gm=new THREE.MeshBasicMaterial({color:0xd6e6ff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
+    var quad=new THREE.Mesh(new THREE.PlaneGeometry(0.36,0.14),gm);
+    quad.position.set(sd*0.62,0.68,spec.L/2-0.02); quad.renderOrder=6; g.add(quad);
+    car.glowMats.push(gm);
+  });
+  return car;
+}
 var cars=CAR_SPECS.map(function(spec){
+  if(spec.id==='hero') return buildHeroCar(spec);
   if(spec.id==='lambo'){
     spec.glb='assets/lambo.glb'; spec.fitLen=spec.L;
     return buildGLBCar(spec);
@@ -5635,6 +5812,7 @@ cars.forEach(function(car){
     function(v){
       if(car.headMat) car.headMat.emissiveIntensity=0.06+v*2.4;
       if(car.tailMat){ if(Array.isArray(car.tailMat)) car.tailMat.forEach(function(m){ m.emissiveIntensity=0.35+v*1.5; }); else car.tailMat.emissiveIntensity=0.35+v*1.5; }
+      car._lightsOn=v>0.5;
       if(car.glowMats) car.glowMats.forEach(function(m){ m.opacity=v*0.85; });
       car.beams.forEach(function(b){ b.material.opacity=v*0.10; b.visible=v>0.01; });
       car.pool.material.opacity=v*0.16; car.pool.visible=v>0.01;
@@ -10394,6 +10572,7 @@ var DriftPhysics=(function(){
     civic:{driftEase:0.82,stability:1.06,recovery:1.22,handbrake:1.18,grip:1.05,top:0.80,accel:0.82},   // FWD: handbrake rotates it, power won't
     s15:{driftEase:1.26,stability:1.0,recovery:0.92,handbrake:1.05,grip:0.96,top:0.94,accel:1.0},     // RWD drift car
     lambo:{driftEase:0.68,stability:1.20,recovery:1.38,handbrake:0.9,grip:1.20,top:1.22,accel:1.28},   // AWD grip monster
+    hero:{driftEase:1.12,stability:1.05,recovery:1.0,handbrake:1.05,grip:1.02,top:1.0,accel:1.05},     // Bay 5 pilot coupe: RWD, eager but tidier than the S15
     prius:{driftEase:0.85,stability:0.92,recovery:1.0,handbrake:1.0,grip:0.95,top:0.76,accel:0.78}
   };
   var DEFAULT_CHAR={driftEase:0.95,stability:0.98,recovery:1.0,handbrake:1.0,grip:0.98,top:0.85,accel:0.88};
@@ -11068,6 +11247,15 @@ var DriveSystem={
       var wsp=rear?(hb?0:s.vf+s.throttle*s.loose*5):s.vf;
       veh.spinWheels[i].rotation.x+=wsp*dt/0.33;
     }
+    /* Bay 5 pilot: the generator's rig steers with Ackermann,
+       rolls the wheels and turns the steering wheel; brake
+       light flares on the pedal (or the handbrake at speed) */
+    if(veh._vgRig){
+      veh._vgRig.setSteer(s.steerAngle);
+      veh._vgRig.update(dt,hb&&s.vf>1?0:s.vf);
+      if(veh.tailMat) veh.tailMat.emissiveIntensity=
+        (th<-0.15&&s.vf>0.5)||(hb&&s.vf>3)?3:(veh._lightsOn?1.85:0.35);
+    }
     this.speed=s.vf; this.velMag=s.speed;
     this.drifting=s.drifting; this.slipDeg=s.slipDeg;
     /* drift chain: points, multiplier, banking, crash loss */
@@ -11719,9 +11907,9 @@ window.__GTA__=GTASystem; // headless verification hook, same spirit as __DRIVE_
 var FuelSystem=(function(){
   var PRICE=2.89;              // $ per gallon, both stations
   var REPAIR_RATE=130;         // $ for a full 0->100% engine
-  var TANKS={civic:11.9,s15:17.2,lambo:23.8,prius:11.9,taxi:15.9,cop:19.0};
-  var THIRST={civic:0.9,s15:1.12,lambo:1.38,prius:0.55,taxi:1.0,cop:1.15};
-  var START_FUEL={civic:0.66,s15:0.58,lambo:0.52,prius:0.68,taxi:0.55,cop:0.82,coupe:0.75};
+  var TANKS={civic:11.9,s15:17.2,lambo:23.8,hero:15.9,prius:11.9,taxi:15.9,cop:19.0};
+  var THIRST={civic:0.9,s15:1.12,lambo:1.38,hero:1.05,prius:0.55,taxi:1.0,cop:1.15};
+  var START_FUEL={civic:0.66,s15:0.58,lambo:0.52,hero:0.7,prius:0.68,taxi:0.55,cop:0.82,coupe:0.75};
   var SAVE_KEY='auto-dream-vehicle-v1';
   var saved={};
   try{ var raw=localStorage.getItem(SAVE_KEY); if(raw) saved=JSON.parse(raw)||{}; }catch(e){ saved={}; }
@@ -11730,7 +11918,7 @@ var FuelSystem=(function(){
       engPct=document.getElementById('engPct'), gasPct=document.getElementById('gasPct');
   var lastEng=-1,lastGas=-1,emptyT=0,sputterT=0,plateT=0,persistT=0,dirty=false;
 
-  function isGarageCar(veh){ return veh&&veh.spec&&(veh.spec.id==='civic'||veh.spec.id==='s15'||veh.spec.id==='lambo'); }
+  function isGarageCar(veh){ return veh&&veh.spec&&(veh.spec.id==='civic'||veh.spec.id==='s15'||veh.spec.id==='lambo'||veh.spec.id==='hero'); }
   function ensure(veh){
     if(!veh||!veh.spec) return veh;
     if(veh.__fuel===undefined){
@@ -12840,7 +13028,8 @@ var LoopSystem=(function(){
     {id:'brakes',name:'Brake job',desc:'Pads + rotors on the lift',pay:35,x:-10},
     {id:'wheels',name:'Wheel swap',desc:'Swap a set of wheels on the S15',pay:30,x:-5},
     {id:'oil',name:'Oil change',desc:'Oil + filter on the Civic',pay:25,x:0},
-    {id:'detail',name:'Detail the bay',desc:'Wash, wax, make it shine',pay:20,x:5}
+    {id:'detail',name:'Detail the bay',desc:'Wash, wax, make it shine',pay:20,x:5},
+    {id:'fitkit',name:'Fit a body kit',desc:'Molded panels on the Hero Coupe',pay:30,x:10}
   ];
   /* ---- modification catalog (pass 1a) ----
      One data table drives the whole shop: every visual slot is
@@ -12910,6 +13099,34 @@ var LoopSystem=(function(){
     {id:'diffuser',name:'Rear Diffuser',price:150,desc:'Finned carbon diffuser.'},
     {id:'canards',name:'Canards',price:70,desc:'Dive planes on the front corners.'}
   ];
+  /* Bay 5 pilot catalog: molded parts, generated against the
+     coupe's own curves (HeroCarSystem.specFor). Same buy-once /
+     equip-anytime shape as every other slot. */
+  var HERO_BODYKIT=[
+    {id:0,name:'Stock',price:0,desc:'Factory bumpers and sills.'},
+    {id:1,name:'Street Kit',price:220,desc:'Splitter, skirts and diffuser molded to the body.'},
+    {id:2,name:'Track Kit',price:380,desc:'Deeper splitter, lower skirts, finned diffuser.'}
+  ];
+  var HERO_WIDEBODY=[
+    {id:0,name:'Stock',price:0,desc:'Factory arches.'},
+    {id:1,name:'Street Wide',price:260,desc:'Molded arch flares, wider track to fill them.'},
+    {id:2,name:'GT Wide',price:420,desc:'Big bolt-on flares with a riveted lip.'}
+  ];
+  var HERO_SPOILER=[
+    {id:'none',name:'None',price:0,desc:'Clean deck lid.'},
+    {id:'lip',name:'Lip',price:90,desc:'Subtle deck-lid lip.'},
+    {id:'ducktail',name:'Ducktail',price:140,desc:'Kicked-up ducktail, molded in.'},
+    {id:'wing',name:'GT Wing',price:220,desc:'Airfoil on struts with end plates. Steadier at speed.'}
+  ];
+  var HERO_SCOOP=[
+    {id:0,name:'None',price:0,desc:'Flat hood.'},
+    {id:1,name:'Hood Scoop',price:110,desc:'Scoop molded into the hood.'}
+  ];
+  var HERO_EXHAUST=[
+    {id:0,name:'Stock',price:0,desc:'Factory tips.'},
+    {id:1,name:'Sport Twin',price:130,desc:'Twin round tips, tucked into the diffuser.'},
+    {id:2,name:'Quad',price:210,desc:'Four tips, two a side.'}
+  ];
   /* tuning: three stages each, bought in order. rep gates the
      higher stages so the build grows with the night work. */
   var TUNING=[
@@ -12951,15 +13168,18 @@ var LoopSystem=(function(){
       wheels:null,wheelOwned:[],wheelStyle:'stock',wheelStyleOwned:['stock'],
       rideHeight:0,rideOwned:[0],camber:0,camberOwned:[0],
       aero:{},aeroOwned:[],
+      bodyKit:0,bodyKitOwned:[0],widebody:0,wideOwned:[0],
+      spoilerStyle:'none',spoilerOwned:['none'],
+      scoop:0,scoopOwned:[0],exhaust:0,exhaustOwned:[0],
       engine:0,turbo:0,suspension:0,tires:0,brakes:0,weight:0};
   }
   function own(list,v){ if(list.indexOf(v)<0) list.push(v); }
   function normalizeMod(m){
     /* fast path: perfFor() runs every driving frame */
-    if(m.engine!==undefined&&Array.isArray(m.paintOwned)&&Array.isArray(m.aeroOwned)&&!m.stance&&m.grip===undefined&&m.top===undefined) return m;
+    if(m.engine!==undefined&&Array.isArray(m.paintOwned)&&Array.isArray(m.aeroOwned)&&Array.isArray(m.bodyKitOwned)&&!m.stance&&m.grip===undefined&&m.top===undefined) return m;
     var b=blankMod(), k;
     for(k in b) if(m[k]===undefined) m[k]=b[k];
-    ['paintOwned','finishOwned','underglowOwned','wheelOwned','wheelStyleOwned','rideOwned','camberOwned','aeroOwned']
+    ['paintOwned','finishOwned','underglowOwned','wheelOwned','wheelStyleOwned','rideOwned','camberOwned','aeroOwned','bodyKitOwned','wideOwned','spoilerOwned','scoopOwned','exhaustOwned']
       .forEach(function(f){ if(!Array.isArray(m[f])) m[f]=b[f]; });
     if(!m.aero||typeof m.aero!=='object') m.aero={};
     /* legacy migration: stance -> slammed, grip -> suspension,
@@ -12972,6 +13192,8 @@ var LoopSystem=(function(){
     if(m.wheels!==null&&m.wheels!==undefined) own(m.wheelOwned,m.wheels);
     own(m.finishOwned,m.finish); own(m.underglowOwned,m.underglow);
     own(m.wheelStyleOwned,m.wheelStyle); own(m.rideOwned,m.rideHeight); own(m.camberOwned,m.camber);
+    own(m.bodyKitOwned,m.bodyKit); own(m.wideOwned,m.widebody); own(m.spoilerOwned,m.spoilerStyle);
+    own(m.scoopOwned,m.scoop); own(m.exhaustOwned,m.exhaust);
     TUNING.forEach(function(t){ m[t.id]=Math.max(0,Math.min(3,m[t.id]|0)); });
     return m;
   }
@@ -12992,7 +13214,8 @@ var LoopSystem=(function(){
     var accel=1+0.06*m.engine+0.08*m.turbo+0.04*m.weight;
     return {
       top:1+0.035*m.engine+0.045*m.turbo+0.012*m.weight,
-      grip:1+0.030*m.suspension+0.035*m.tires+0.010*m.camber+0.008*m.weight,
+      grip:1+0.030*m.suspension+0.035*m.tires+0.010*m.camber+0.008*m.weight
+              +0.010*(m.widebody||0),
       accel:accel,
       brake:1+0.14*m.brakes+0.03*m.tires,
       drift:1+(m.suspension>=3?0.10:0.02*m.suspension)
@@ -13002,7 +13225,9 @@ var LoopSystem=(function(){
       stability:1+0.035*m.suspension+0.02*m.tires+0.03*m.weight
               +0.02*m.rideHeight
               +(aero.wing?0.05:0)+(aero.diffuser?0.03:0)
-              +(aero.lip?0.02:0)+(aero.skirts?0.015:0)+(aero.canards?0.01:0),
+              +(aero.lip?0.02:0)+(aero.skirts?0.015:0)+(aero.canards?0.01:0)
+              +0.02*(m.bodyKit||0)+0.015*(m.widebody||0)
+              +(m.spoilerStyle==='wing'?0.05:m.spoilerStyle==='ducktail'?0.03:m.spoilerStyle==='lip'?0.015:0),
       recovery:1+0.04*m.suspension+0.03*m.brakes+0.02*m.weight-(m.tires>=3?0.10:0),
       handbrake:1+0.14*m.brakes,
       powerMul:accel,
@@ -13476,28 +13701,32 @@ var LoopSystem=(function(){
       group.add(mesh); return mesh;
     }
     function pbox(w,h,d,mat,x,y,z,rx,ry,rz){ return part(new THREE.BoxGeometry(w,h,d),mat,x,y,z,rx,ry,rz); }
+    /* Bay 5 pilot: aero and wheels are molded into the
+       generated body, never bolted on here — the mod group
+       carries its underglow pool only */
+    var molded=veh.spec.id==='hero'&&!!veh._vg;
     /* aero parts */
-    if(m.aero.lip) pbox(W-0.16,0.07,0.34,carbonMat,0,0.10,L/2-0.03);
-    if(m.aero.skirts){ pbox(0.06,0.11,wb+0.35,carbonMat, W/2+0.01,0.14,0); pbox(0.06,0.11,wb+0.35,carbonMat,-W/2-0.01,0.14,0); }
-    if(m.aero.wing){
+    if(!molded&&m.aero.lip) pbox(W-0.16,0.07,0.34,carbonMat,0,0.10,L/2-0.03);
+    if(!molded&&m.aero.skirts){ pbox(0.06,0.11,wb+0.35,carbonMat, W/2+0.01,0.14,0); pbox(0.06,0.11,wb+0.35,carbonMat,-W/2-0.01,0.14,0); }
+    if(!molded&&m.aero.wing){
       pbox(0.05,0.26,0.07,blackTrim, 0.48,tail+0.13,-L/2+0.30);
       pbox(0.05,0.26,0.07,blackTrim,-0.48,tail+0.13,-L/2+0.30);
       pbox(W-0.34,0.035,0.30,wingMat,0,tail+0.28,-L/2+0.30,0.08);
       pbox(0.025,0.13,0.34,carbonMat, W/2-0.18,tail+0.28,-L/2+0.30);
       pbox(0.025,0.13,0.34,carbonMat,-W/2+0.18,tail+0.28,-L/2+0.30);
     }
-    if(m.aero.diffuser){
+    if(!molded&&m.aero.diffuser){
       pbox(W-0.42,0.13,0.26,carbonMat,0,0.16,-L/2+0.03);
       [-0.45,-0.15,0.15,0.45].forEach(function(fx){ pbox(0.025,0.11,0.24,darkMetal,fx*(W/2),0.145,-L/2+0.03); });
     }
-    if(m.aero.canards){
+    if(!molded&&m.aero.canards){
       pbox(0.02,0.08,0.24,carbonMat, W/2-0.01,0.34,L/2-0.18,0,0.35);
       pbox(0.02,0.08,0.24,carbonMat,-W/2+0.01,0.34,L/2-0.18,0,-0.35);
     }
     /* aftermarket wheel faces: lip ring (+ spokes on the
        drift/track styles) sitting on each wheel's outer face,
        tilted by the camber setting */
-    if(m.wheelStyle!=='stock'){
+    if(!molded&&m.wheelStyle!=='stock'){
       var wheelMat=owned(new THREE.MeshStandardMaterial({
         color:m.wheels!==null&&m.wheels!==undefined?m.wheels:(s.rimColor!==undefined?s.rimColor:0x9aa0a8),
         roughness:0.28,metalness:0.9,envMapIntensity:1.1}));
@@ -13526,7 +13755,7 @@ var LoopSystem=(function(){
     /* underglow: one additive pool under the car, no new light */
     var glow=catalogFind(UNDERGLOW,m.underglow);
     if(glow&&glow.hex!==null){
-      var drop=(catalogFind(RIDE_HEIGHTS,m.rideHeight)||RIDE_HEIGHTS[0]).drop;
+      var drop=molded?0:(catalogFind(RIDE_HEIGHTS,m.rideHeight)||RIDE_HEIGHTS[0]).drop;
       var glowMat=owned(new THREE.MeshBasicMaterial({map:glowTex,color:glow.hex,transparent:true,
         opacity:0.42,depthWrite:false,blending:THREE.AdditiveBlending}));
       var pool=new THREE.Mesh(new THREE.CircleGeometry(1,24),glowMat);
@@ -13542,6 +13771,18 @@ var LoopSystem=(function(){
   function applyMods(veh){
     if(!veh) return;
     var m=modFor(veh.spec.id);
+    /* Bay 5 pilot: molded parts are regenerated from the spec
+       when a geometry slot changes; paint/finish/rim colour
+       ride the shared materials. Ride height and camber are
+       in the spec too, so the group never sinks or tilts. */
+    if(veh.spec.id==='hero'&&veh._vg){
+      if(veh._vgSig!==HeroCarSystem.geoSig(m)) HeroCarSystem.buildInto(veh,m);
+      else HeroCarSystem.repaint(veh,m);
+      veh._modDrop=0;
+      veh.group.position.y=0;
+      if(buildModGroup(veh,m)) renderer.shadowMap.needsUpdate=true;
+      return;
+    }
     applyPaint(veh,m);
     applyFinish(veh,m);
     tintMats(rimMats(veh),m.wheels,veh.spec.id==='civic'?0xffffff:(veh.spec.rimColor!==undefined?veh.spec.rimColor:0x9aa0a8));
@@ -13641,6 +13882,11 @@ var LoopSystem=(function(){
     }
     if(kind==='camber'){ item=catalogFind(CAMBERS,value); return item?equipSlot(carId,'camber',value,item.price,'camberOwned',item.name+' camber'):false; }
     if(kind==='aero') return toggleAero(carId,value);
+    if(kind==='bodyKit'){ item=catalogFind(HERO_BODYKIT,value); return item?equipSlot(carId,'bodyKit',value,item.price,'bodyKitOwned',item.name):false; }
+    if(kind==='widebody'){ item=catalogFind(HERO_WIDEBODY,value); return item?equipSlot(carId,'widebody',value,item.price,'wideOwned',item.name):false; }
+    if(kind==='spoilerStyle'){ item=catalogFind(HERO_SPOILER,value); return item?equipSlot(carId,'spoilerStyle',value,item.price,'spoilerOwned',item.name+' spoiler'):false; }
+    if(kind==='scoop'){ item=catalogFind(HERO_SCOOP,value); return item?equipSlot(carId,'scoop',value,item.price,'scoopOwned',item.name):false; }
+    if(kind==='exhaust'){ item=catalogFind(HERO_EXHAUST,value); return item?equipSlot(carId,'exhaust',value,item.price,'exhaustOwned',item.name+' exhaust'):false; }
     if(kind==='tuning') return buyTuning(carId,value);
     if(kind==='grip') return buyTuning(carId,'suspension');
     if(kind==='top') return buyTuning(carId,'engine');
@@ -13697,7 +13943,8 @@ var LoopSystem=(function(){
     var list=[
       {id:'civic',label:'Civic',locked:false},
       {id:'s15',label:'S15',locked:!unlocked.s15},
-      {id:'lambo',label:'Gallardo',locked:!unlocked.gallardo}
+      {id:'lambo',label:'Gallardo',locked:!unlocked.gallardo},
+      {id:'hero',label:'Hero · Bay 5',locked:false}
     ];
     ownedBlanks.forEach(function(b){
       if(b.veh) list.push({id:b.veh.spec.id,label:b.veh.spec.short,locked:false});
@@ -13741,7 +13988,9 @@ var LoopSystem=(function(){
       });
       h+='</div>';
     } else if(shopCat==='wheels'){
-      h+=sectionHTML('Wheel Style','Aftermarket faces over the factory wheels.');
+      h+=sectionHTML('Wheel Style',carId==='hero'
+        ?'Real wheel sets — rim, tyre width and offset generated with the car.'
+        :'Aftermarket faces over the factory wheels.');
       h+='<div class="optGrid">';
       WHEEL_STYLES.forEach(function(w){
         h+=optionBtn(carId,'wheelStyle',w.id,w.name,w.price,m.wheelStyle===w.id,m.wheelStyleOwned.indexOf(w.id)>=0,null);
@@ -13765,6 +14014,38 @@ var LoopSystem=(function(){
       h+='<div class="optGrid">';
       CAMBERS.forEach(function(c){
         h+=optionBtn(carId,'camber',c.id,c.name,c.price,m.camber===c.id,m.camberOwned.indexOf(c.id)>=0,null);
+      });
+      h+='</div>';
+    } else if(shopCat==='aero'&&carId==='hero'){
+      h+=sectionHTML('Molded Body Parts','Generated against this coupe\'s own curves — no bolt-on boxes. Buy once, equip anytime.');
+      h+=sectionHTML('Body Kit','Splitter, side skirts and rear diffuser.');
+      h+='<div class="optGrid">';
+      HERO_BODYKIT.forEach(function(p){
+        h+=optionBtn(carId,'bodyKit',p.id,p.name,p.price,m.bodyKit===p.id,m.bodyKitOwned.indexOf(p.id)>=0,null);
+      });
+      h+='</div>';
+      h+=sectionHTML('Widebody','Arch flares with a wider track to fill them.');
+      h+='<div class="optGrid">';
+      HERO_WIDEBODY.forEach(function(p){
+        h+=optionBtn(carId,'widebody',p.id,p.name,p.price,m.widebody===p.id,m.wideOwned.indexOf(p.id)>=0,null);
+      });
+      h+='</div>';
+      h+=sectionHTML('Spoiler','Lip, ducktail or a strut-mounted GT wing.');
+      h+='<div class="optGrid">';
+      HERO_SPOILER.forEach(function(p){
+        h+=optionBtn(carId,'spoilerStyle',p.id,p.name,p.price,m.spoilerStyle===p.id,m.spoilerOwned.indexOf(p.id)>=0,null);
+      });
+      h+='</div>';
+      h+=sectionHTML('Hood','Scoop molded into the hood panel.');
+      h+='<div class="optGrid">';
+      HERO_SCOOP.forEach(function(p){
+        h+=optionBtn(carId,'scoop',p.id,p.name,p.price,m.scoop===p.id,m.scoopOwned.indexOf(p.id)>=0,null);
+      });
+      h+='</div>';
+      h+=sectionHTML('Exhaust','Tips tucked into the rear diffuser.');
+      h+='<div class="optGrid">';
+      HERO_EXHAUST.forEach(function(p){
+        h+=optionBtn(carId,'exhaust',p.id,p.name,p.price,m.exhaust===p.id,m.exhaustOwned.indexOf(p.id)>=0,null);
       });
       h+='</div>';
     } else if(shopCat==='aero'){
@@ -13888,7 +14169,8 @@ var LoopSystem=(function(){
     else if(act==='shopcat'){ SfxSystem.play('uiTab'); shopCat=id; renderPanel(); panelEl.scrollTop=0; }
     else if(act==='mod'){
       var kind=b.getAttribute('data-kind'), v=b.getAttribute('data-val');
-      if((kind==='paint'||kind==='wheels'||kind==='rideHeight'||kind==='camber')&&v!=='stock') v=parseInt(v,10);
+      if((kind==='paint'||kind==='wheels'||kind==='rideHeight'||kind==='camber'
+        ||kind==='bodyKit'||kind==='widebody'||kind==='scoop'||kind==='exhaust')&&v!=='stock') v=parseInt(v,10);
       buyMod(b.getAttribute('data-car'),kind,v);
     }
   });
@@ -13906,7 +14188,9 @@ var LoopSystem=(function(){
        frame while driving, so the drop is re-applied here. */
     if(DriveSystem.driving&&DriveSystem.veh){
       var vm=modFor(DriveSystem.veh.spec.id);
-      DriveSystem.veh.group.position.y=-(catalogFind(RIDE_HEIGHTS,vm.rideHeight)||RIDE_HEIGHTS[0]).drop;
+      /* the pilot's drop is in its generated suspension, not the group */
+      DriveSystem.veh.group.position.y=(DriveSystem.veh.spec.id==='hero'&&DriveSystem.veh._vg)
+        ?0:-(catalogFind(RIDE_HEIGHTS,vm.rideHeight)||RIDE_HEIGHTS[0]).drop;
     }
     /* GLB bodies land after the save loads — re-scan every few
        seconds so a bought paint or rim colour still finds the
@@ -14005,6 +14289,9 @@ var LoopSystem=(function(){
           mats:(Array.isArray(o.material)?o.material:[o.material]).map(function(m){ return m?m.name+'/'+m.type:''; })});
       });
       return {y:veh.group.position.y,meshes:meshes,
+        vg:veh._vg?{sig:veh._vgSig,lods:veh._vg.lods.map(function(l){ return {level:l.level,triangles:l.triangles,meshes:l.meshes}; }),
+          bounds:{min:veh._vg.bounds.min.toArray(),max:veh._vg.bounds.max.toArray()},
+          openables:veh._vgRig.openables,steer:veh._vgRig.getSteer(),spin:veh._vgRig.getWheelSpin()}:null,
         modParts:veh._modGroup?veh._modGroup.children.length:0,
         paintMats:paintMats(veh).map(function(m){ return {name:m.name,type:m.type,map:!!m.map,
           vertexColors:!!m.vertexColors,transparent:!!m.transparent,opacity:m.opacity,
@@ -14016,7 +14303,9 @@ var LoopSystem=(function(){
         rimMats:rimMats(veh).map(function(m){ return m.name; })};
     },
     catalog:{paints:PAINTS,finishes:FINISHES,underglow:UNDERGLOW,rims:RIMS,wheelStyles:WHEEL_STYLES,
-      rideHeights:RIDE_HEIGHTS,cambers:CAMBERS,aero:AERO_PARTS,tuning:TUNING},
+      rideHeights:RIDE_HEIGHTS,cambers:CAMBERS,aero:AERO_PARTS,tuning:TUNING,
+      heroBodyKit:HERO_BODYKIT,heroWidebody:HERO_WIDEBODY,heroSpoiler:HERO_SPOILER,
+      heroScoop:HERO_SCOOP,heroExhaust:HERO_EXHAUST},
     state:function(){ return {rep:rep,money:GTASystem.money(),active:active?{type:active.type}:null,
       unlocked:{s15:unlocked.s15,gallardo:unlocked.gallardo},mods:mods,
       shopCarId:shopCarId,shopCat:shopCat,
@@ -15460,6 +15749,12 @@ var PlayerCharSystem=(function(){
     if(c){ poseStand(c); syncFoot(0); }
   }
   function ease(u){ return u*u*(3-2*u); }
+  /* Bay 5 pilot: its doors are real hinged panels, so the
+     get-in/out scene swings the one he's using. +x is the
+     generator's left (doorFL), matching the seat side. */
+  function rigDoor(veh,side,amt){
+    if(veh&&veh._vgRig) veh._vgRig.open(side>0?'doorFL':'doorFR',Math.max(0,Math.min(1,amt)));
+  }
   function updateAnim(dt){
     var c=active(); if(!c||!anim) return;
     var veh=anim.veh, h=veh.group.rotation.y;
@@ -15482,6 +15777,7 @@ var PlayerCharSystem=(function(){
       var faceH=Math.atan2(-anim.side*Math.cos(h),anim.side*Math.sin(h));
       heading+=wrap(faceH-heading)*Math.min(1,dt*9);
       c.grp.rotation.y=heading;
+      rigDoor(veh,anim.side,ease(Math.min(1,anim.t/0.3)));
       poseSeated(c,ease(Math.min(1,anim.t/0.3))*0.25,0); // lean in, reach for the handle
       if(anim.t>=0.3){ anim.phase='slide'; anim.t=0;
         anim.fromX=c.grp.position.x; anim.fromZ=c.grp.position.z; }
@@ -15494,8 +15790,10 @@ var PlayerCharSystem=(function(){
       c.grp.position.y=anim.seatY*u+Math.sin(u*Math.PI)*0.10;
       heading+=wrap(h-heading)*Math.min(1,dt*8);
       c.grp.rotation.y=heading;
+      rigDoor(veh,anim.side,1-ease(Math.max(0,Math.min(1,(anim.t-0.35)/0.27))));
       poseSeated(c,0.25+0.75*u,0);
       if(anim.t>=0.62){
+        rigDoor(veh,anim.side,0);
         SfxSystem.play('carDoorClose'); SfxSystem.play('seatbelt',{v:0.8});
         var done=anim.done; anim=null;
         done();              // DriveSystem takes the wheel
@@ -15511,6 +15809,7 @@ var PlayerCharSystem=(function(){
       var outH=Math.atan2(anim.side*Math.cos(h),-anim.side*Math.sin(h));
       heading+=wrap(outH-heading)*Math.min(1,dt*8);
       c.grp.rotation.y=heading;
+      rigDoor(veh,anim.side,ease(Math.min(1,anim.t/0.3)));
       poseSeated(c,1-u2,0);
       player.x=c.grp.position.x; player.z=c.grp.position.z;
       if(anim.t>=0.62){ anim.phase='step'; anim.t=0;
@@ -15528,9 +15827,11 @@ var PlayerCharSystem=(function(){
       var outH2=Math.atan2(anim.side*Math.cos(h),-anim.side*Math.sin(h));
       heading+=wrap(outH2-heading)*Math.min(1,dt*10);
       c.grp.rotation.y=heading;
+      rigDoor(veh,anim.side,1-ease(Math.min(1,anim.t/0.38)));
       phase+=dt*8; poseWalk(c,0.8);
       player.x=c.grp.position.x; player.z=c.grp.position.z;
       if(anim.t>=0.4){
+        rigDoor(veh,anim.side,0);
         SfxSystem.play('carDoorClose');
         veh._exitPoint={x:anim.away.x,z:anim.away.z};
         var done2=anim.done; anim=null; // mode stays 'exit' so onFoot keeps his door-facing heading
