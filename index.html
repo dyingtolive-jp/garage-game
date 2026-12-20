@@ -48,27 +48,28 @@
     background:rgba(255,255,255,.9);box-shadow:0 0 0 2px rgba(0,0,0,.45);opacity:0;transition:opacity .3s;}
   body.playing #crosshair{opacity:0;} /* third person now — no crosshair */
 
-  #muteBtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;pointer-events:auto;
-    background:var(--carbon),var(--plate);border:1px solid var(--line);border-radius:4px;color:var(--dim);
-    padding:7px 12px 6px;font-family:var(--cond);font-size:13px;font-weight:700;letter-spacing:.18em;
-    box-shadow:var(--shadow);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
+  #muteBtn{position:absolute;top:calc(8px + env(safe-area-inset-top));right:10px;pointer-events:auto;
+    background:rgba(9,10,13,.82);border:1px solid var(--line);border-radius:6px;color:var(--dim);
+    padding:5px 9px 4px;font-family:var(--cond);font-size:11.5px;font-weight:700;letter-spacing:.16em;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
   #muteBtn:active{color:var(--amber);border-color:var(--lineAmber);}
   body:not(.playing) #muteBtn{display:none;}
 
   /* car info plate — below the REP / SHOP stack */
-  #carPlate{display:none;position:absolute;left:12px;top:calc(196px + env(safe-area-inset-top));width:min(320px,72vw);
-    max-height:calc(100dvh - 216px - env(safe-area-inset-top));overflow-y:auto;pointer-events:auto;touch-action:pan-y;
+  #carPlate{display:none;position:absolute;left:12px;top:calc(142px + env(safe-area-inset-top));width:min(280px,74vw);
+    max-height:calc(100dvh - 162px - env(safe-area-inset-top));overflow-y:auto;pointer-events:auto;touch-action:pan-y;
     background:var(--carbon),var(--plate);border:1px solid var(--line);border-top:2px solid var(--amber);
     border-radius:4px;padding:11px 38px 12px 14px;opacity:0;visibility:hidden;transform:translateY(-4px);
     transition:opacity .25s,transform .25s,visibility .25s;box-shadow:var(--shadow);
     backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
   #carPlate.show{display:block;opacity:1;visibility:visible;transform:none;}
-  body.panelOpen #carPlate,body.panelOpen #hint{visibility:hidden;}
+  body.panelOpen #carPlate{visibility:hidden;}
+  body.panelOpen #hint{display:none!important;}
   #plateClose{position:absolute;top:4px;right:4px;width:34px;height:34px;background:none;border:0;
     color:var(--dim);font-size:22px;line-height:1;padding:4px;}
   #plateClose:active{color:var(--amber);}
   #carPlate .bay{font-family:var(--cond);font-size:12px;letter-spacing:.3em;color:var(--amber);font-weight:700;}
-  #carPlate h2{margin:2px 0 3px;font-family:var(--cond);font-size:28px;line-height:1.02;font-weight:800;font-style:italic;letter-spacing:.02em;text-transform:uppercase;}
+  #carPlate h2{margin:2px 0 3px;font-family:var(--cond);font-size:23px;line-height:1.02;font-weight:800;font-style:italic;letter-spacing:.02em;text-transform:uppercase;}
   #carPlate .spec{font-size:13px;color:var(--dim);line-height:1.45;overflow-wrap:break-word;}
   #carPlate .note{font-size:13px;margin-top:5px;line-height:1.4;overflow-wrap:break-word;}
   #carPlate .states{margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,255,255,.09);
@@ -78,38 +79,46 @@
   #carPlate .states span.on{color:var(--ink);}
   #carPlate .states span.on::before{background:var(--amber);box-shadow:0 0 7px rgba(255,176,58,.8);}
 
-  /* interact hint */
-  #hint{position:absolute;left:50%;bottom:calc(166px + env(safe-area-inset-bottom));transform:translate(-50%,8px);
-    background:var(--carbon),var(--plate);border:1px solid var(--line);border-radius:4px;padding:9px 16px 9px 10px;
-    display:flex;align-items:center;gap:11px;opacity:0;transition:opacity .18s,transform .18s;
-    max-width:min(520px,calc(100vw - 24px));pointer-events:none;box-shadow:var(--shadow);
-    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
-  #hint.show{opacity:1;transform:translate(-50%,0);}
-  #hint .key{background:var(--sel);color:var(--amberInk);font-weight:800;font-family:var(--cond);
-    font-size:16px;padding:3px 10px 2px;letter-spacing:.05em;flex:0 0 auto;border-radius:3px;box-shadow:var(--selShadow);}
+  /* ---------- alerts: one small stack at the top ----------
+     Every transient readout — toast, BUSTED, drift, combo,
+     course / drag / rival, fill-up, and the interact hint —
+     lives in this one column, pinned to the top centre.
+     Small flat chips, no carbon plates, no glow: they say
+     their piece and stay out of the road. A chip only takes
+     space while it is showing, so the stack never leaves a
+     hole and two alerts can never land on top of each other. */
+  #topHud{position:absolute;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);
+    display:flex;flex-direction:column;align-items:center;gap:5px;
+    width:min(480px,100vw);padding:0 8px;pointer-events:none;z-index:20;}
+  #topHud>*{display:none;pointer-events:none;}
+  #topHud>.show{display:block;animation:chipIn .18s ease both;}
+  @keyframes chipIn{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:none;}}
+  @media (prefers-reduced-motion: reduce){ #topHud>.show{animation:none;} }
+  #toast,#hint,#driftHud,#comboHud,#courseHud,#dragHud,#rivalHud,#fillHud{
+    background:rgba(9,10,13,.84);border:1px solid rgba(255,255,255,.14);border-radius:6px;
+    font-family:var(--cond);color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.35);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
+  /* the alert itself: one quiet line or two, never a billboard */
+  #toast{padding:5px 13px 4px;font-size:16px;font-weight:600;letter-spacing:.03em;line-height:1.25;
+    text-align:center;max-width:min(440px,92vw);overflow-wrap:break-word;}
+  /* interact hint — the same small chip, E key and all */
+  #topHud>#hint.show{display:flex;align-items:center;gap:7px;}
+  #hint{padding:4px 11px 4px 5px;max-width:min(440px,92vw);}
+  #hint .key{background:var(--sel);color:var(--amberInk);font-weight:800;
+    font-size:13px;padding:1px 7px 0;letter-spacing:.05em;flex:0 0 auto;border-radius:3px;}
   body.touch #hint .key{display:none;}
-  body.touch #hint{padding-left:16px;}
-  #hint .txt{font-family:var(--cond);font-size:17px;font-weight:600;letter-spacing:.04em;line-height:1.25;text-align:center;overflow-wrap:break-word;}
-  @media (max-height:520px){ #hint{left:calc(50% + 90px);max-width:min(520px,58vw);} }
-
-  /* toast */
-  #toast{position:absolute;left:50%;bottom:calc(224px + env(safe-area-inset-bottom));transform:translate(-50%,6px);
-    background:var(--carbon),var(--plate);border:1px solid var(--line);border-top:2px solid var(--amber);
-    border-radius:4px;color:var(--ink);padding:10px 20px 9px;font-family:var(--cond);
-    font-size:19px;letter-spacing:.07em;font-weight:700;opacity:0;transition:opacity .3s,transform .3s;text-align:center;
-    max-width:min(560px,calc(100vw - 24px));z-index:20;pointer-events:none;box-shadow:var(--shadow);
-    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
-  #toast.show{opacity:1;transform:translate(-50%,0);}
+  body.touch #hint{padding-left:11px;}
+  #hint .txt{font-size:14.5px;font-weight:600;letter-spacing:.03em;line-height:1.2;text-align:center;overflow-wrap:break-word;}
 
   /* ---------- money / wanted / minimap ---------- */
-  #gtaHud{position:absolute;top:calc(54px + env(safe-area-inset-top));right:12px;text-align:right;display:none;
-    background:var(--carbon),var(--plate);border:1px solid var(--line);border-radius:4px;
-    padding:7px 13px 8px;box-shadow:var(--shadow);
-    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
+  #gtaHud{position:absolute;top:calc(42px + env(safe-area-inset-top));right:10px;text-align:right;display:none;
+    background:rgba(9,10,13,.82);border:1px solid var(--line);border-radius:6px;
+    padding:4px 10px 5px;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
   body.playing #gtaHud{display:block;}
-  #gtaMoney{font-family:var(--cond);font-size:27px;font-weight:800;font-style:italic;letter-spacing:.03em;line-height:1.05;
+  #gtaMoney{font-family:var(--cond);font-size:21px;font-weight:800;font-style:italic;letter-spacing:.03em;line-height:1.05;
     color:var(--green);text-shadow:0 0 14px rgba(125,216,125,.35),0 1px 3px rgba(0,0,0,.8);font-variant-numeric:tabular-nums;}
-  #gtaStars{font-size:17px;letter-spacing:.2em;line-height:1.15;color:rgba(255,255,255,.16);}
+  #gtaStars{font-size:12.5px;letter-spacing:.2em;line-height:1.15;color:rgba(255,255,255,.16);}
   #gtaStars .on{color:#ffc933;text-shadow:0 0 9px rgba(255,180,0,.85);}
   #gtaStars.hot{animation:starFlash .5s steps(2) 4;}
   @keyframes starFlash{50%{opacity:.25;}}
@@ -118,25 +127,24 @@
     box-shadow:0 0 0 1px var(--lineAmber),0 0 0 5px rgba(10,11,14,.55),0 14px 34px rgba(0,0,0,.6);}
   body.playing #minimap{display:block;}
   body.touch.playing #minimap{left:auto;right:12px;bottom:calc(226px + env(safe-area-inset-bottom));width:126px;height:126px;}
-  #busted{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) scale(.92);font-family:var(--cond);
-    font-size:clamp(48px,12vw,84px);font-weight:800;font-style:italic;letter-spacing:.16em;color:#f4f1e8;opacity:0;pointer-events:none;
-    text-shadow:0 0 30px rgba(220,40,25,.9),0 4px 14px rgba(0,0,0,.95);transition:opacity .25s,transform .25s;}
-  #busted.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
+  #busted{font-family:var(--cond);font-size:32px;font-weight:800;font-style:italic;
+    letter-spacing:.22em;text-indent:.22em;line-height:1.1;color:#f4f1e8;
+    text-shadow:0 0 16px rgba(220,40,25,.85),0 2px 8px rgba(0,0,0,.95);}
 
   /* ---------- rep / shop stack ---------- */
-  #loopHud{position:absolute;top:calc(10px + env(safe-area-inset-top));left:12px;text-align:left;display:none;
-    background:var(--carbon),var(--plate);border:1px solid var(--line);border-radius:4px;
-    padding:8px 12px 10px;box-shadow:var(--shadow);
-    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
+  #loopHud{position:absolute;top:calc(8px + env(safe-area-inset-top));left:10px;text-align:left;display:none;
+    background:rgba(9,10,13,.82);border:1px solid var(--line);border-radius:6px;
+    padding:6px 10px 7px;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
   body.playing #loopHud{display:block;}
-  #loopRep{font-family:var(--cond);font-size:24px;font-weight:800;font-style:italic;letter-spacing:.04em;line-height:1;
+  #loopRep{font-family:var(--cond);font-size:20px;font-weight:800;font-style:italic;letter-spacing:.04em;line-height:1;
     color:#8ec9ff;text-shadow:0 0 13px rgba(94,180,255,.35);font-variant-numeric:tabular-nums;}
   #loopRep small{font-size:12px;letter-spacing:.3em;color:var(--dim);font-weight:700;font-style:normal;}
-  #loopJob{margin-top:5px;font-family:var(--cond);font-size:15.5px;font-weight:700;
+  #loopJob{margin-top:3px;font-family:var(--cond);font-size:13.5px;font-weight:700;
     letter-spacing:.06em;color:var(--amber);display:none;max-width:46vw;line-height:1.25;}
-  #loopBtns{margin-top:8px;display:flex;gap:6px;pointer-events:auto;}
+  #loopBtns{margin-top:5px;display:flex;gap:6px;pointer-events:auto;}
   #loopBtns button{background:rgba(255,255,255,.06);border:1px solid var(--lineAmber);border-radius:3px;color:var(--amber);
-    padding:7px 16px 6px;min-height:40px;font-family:var(--cond);font-size:15px;font-weight:800;
+    padding:5px 13px 4px;min-height:36px;font-family:var(--cond);font-size:13.5px;font-weight:800;
     letter-spacing:.2em;transition:background .12s,color .12s;}
   #loopBtns button:active{background:var(--sel);color:var(--amberInk);box-shadow:var(--selShadow);}
 
@@ -249,7 +257,7 @@
   body.touch.playing.driving .driveBtn{display:block;}
   body.touch.driving #stick,body.touch.driving #btnRun,
   body.touch.driving #btnTurnL,body.touch.driving #btnTurnR{display:none;}
-  body.touch.driving #hint{display:none;}
+  body.touch.driving #topHud>#hint{display:none;} /* the button already says it */
   body.touch.driving #btnInteract{width:72px;height:72px;right:18px;
     bottom:calc(150px + env(safe-area-inset-bottom));font-size:13px;}
   #btnSteerL{left:18px;bottom:calc(24px + env(safe-area-inset-bottom));width:76px;height:76px;border-radius:50%;font-size:28px;}
@@ -265,42 +273,32 @@
   #btnBrake.held{background:linear-gradient(180deg,#ff7a5c,#e0331c);border-color:transparent;color:#fff;
     box-shadow:0 0 0 1px rgba(255,122,92,.6),0 8px 26px rgba(224,51,28,.45),inset 0 1px 0 rgba(255,255,255,.5);}
 
-  /* ---------- event HUD chips (drift / course / drag / rival / combo) ---------- */
-  #driftHud{position:absolute;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translate(-50%,-6px);
-    background:var(--carbon),var(--plate);border:1px solid var(--line);border-top:2px solid var(--amber);
-    border-radius:4px;padding:8px 18px 10px;text-align:center;font-family:var(--cond);
-    opacity:0;transition:opacity .22s,transform .22s;pointer-events:none;min-width:200px;box-shadow:var(--shadow);
-    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
-  #driftHud.show{opacity:1;transform:translate(-50%,0);}
-  #driftHud .dTop{display:flex;align-items:baseline;justify-content:center;gap:11px;}
-  #driftHud .dLabel{font-size:12px;font-weight:800;letter-spacing:.34em;color:var(--amber);}
-  #driftAngle{font-size:21px;font-weight:700;color:var(--ink);min-width:52px;font-variant-numeric:tabular-nums;}
-  #driftMult{font-size:21px;font-weight:800;font-style:italic;color:#8ec9ff;min-width:44px;}
-  #driftPts{font-size:33px;font-weight:800;font-style:italic;line-height:1.05;letter-spacing:.02em;font-variant-numeric:tabular-nums;}
-  #driftBarWrap{height:5px;background:rgba(255,255,255,.12);border-radius:2px;overflow:hidden;margin-top:6px;}
-  #driftBar{height:100%;width:100%;background:linear-gradient(90deg,var(--amber2),#ffc65c);border-radius:2px;
-    box-shadow:0 0 9px rgba(255,160,50,.6);}
-  #driftHud.bank{border-top-color:var(--green);}
+  /* ---------- event chips (drift / course / drag / rival) ----------
+     All of them ride in the top stack above; these rules are
+     only their insides. Drift is one line — label, angle,
+     multiplier, points — with its timer as a hairline under. */
+  #topHud>#driftHud.show{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:2px 10px;}
+  #driftHud{padding:4px 13px 6px;text-align:center;}
+  #driftHud .dTop{display:flex;align-items:baseline;gap:9px;}
+  #driftHud .dLabel{font-size:11px;font-weight:800;letter-spacing:.28em;color:var(--amber);}
+  #driftAngle{font-size:15px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;}
+  #driftMult{font-size:15px;font-weight:800;font-style:italic;color:#8ec9ff;}
+  #driftPts{font-size:20px;font-weight:800;font-style:italic;line-height:1.1;letter-spacing:.02em;font-variant-numeric:tabular-nums;}
+  #driftBarWrap{flex:1 1 100%;height:3px;background:rgba(255,255,255,.14);border-radius:2px;overflow:hidden;margin-top:3px;}
+  #driftBar{height:100%;width:100%;background:var(--amber);border-radius:2px;}
   #driftHud.bank #driftPts{color:var(--green);}
-  #driftHud.lost{border-top-color:var(--red);}
   #driftHud.lost #driftPts{color:var(--red);}
-  #courseHud,#dragHud,#rivalHud{position:absolute;left:50%;transform:translateX(-50%);
-    background:var(--carbon),var(--plate);border:1px solid var(--line);border-radius:4px;padding:6px 16px 5px;
-    font-family:var(--cond);font-size:16.5px;font-weight:800;font-style:italic;
-    letter-spacing:.16em;color:var(--ink);opacity:0;transition:opacity .22s;pointer-events:none;
-    white-space:nowrap;box-shadow:var(--shadow);
-    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
-  #courseHud{top:calc(168px + env(safe-area-inset-top));border-top:2px solid #2fe07a;}
-  #dragHud{top:calc(208px + env(safe-area-inset-top));border-top:2px solid var(--pink);}
-  #rivalHud{top:calc(252px + env(safe-area-inset-top));border-top:2px solid var(--red);}
-  #courseHud.show,#dragHud.show,#rivalHud.show{opacity:1;}
+  #courseHud,#dragHud,#rivalHud{padding:3px 11px 2px;font-size:13.5px;font-weight:800;font-style:italic;
+    letter-spacing:.07em;text-align:center;max-width:94vw;}
+  #courseHud{color:#7de8a8;}
+  #dragHud{color:#ff9ec6;}
+  #rivalHud{color:#ff9a8a;}
 
   /* ---------- nitro / combo / speedo ---------- */
   #nitroHud{position:absolute;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);
     width:min(240px,52vw);display:none;pointer-events:none;text-align:center;font-family:var(--cond);}
   body.playing.driving #nitroHud{display:block;}
   body.touch.driving #nitroHud{left:18px;transform:none;width:164px;bottom:calc(324px + env(safe-area-inset-bottom));}
-  body.touch.driving #toast{bottom:calc(372px + env(safe-area-inset-bottom));}
   #nitroHud .nLabel{font-size:12px;font-weight:800;font-style:italic;letter-spacing:.36em;text-indent:.36em;color:var(--cyan);
     text-shadow:0 0 11px rgba(94,200,255,.55),0 1px 3px rgba(0,0,0,.85);}
   #nitroWrap{height:10px;background:rgba(8,14,20,.72);border:1px solid rgba(94,200,255,.5);border-radius:3px;
@@ -311,14 +309,10 @@
   #nitroHud.full .nLabel{color:#e6f8ff;}
   #nitroHud.full #nitroWrap{box-shadow:0 0 16px rgba(94,200,255,.55),0 6px 18px rgba(0,0,0,.5);}
   #nitroHud.burning #nitroBar{background:linear-gradient(90deg,var(--cyan),#ffffff);}
-  #comboHud{position:absolute;left:12px;top:calc(104px + env(safe-area-inset-top));
-    background:var(--carbon),var(--plate);border:1px solid var(--line);border-top:2px solid var(--pink);
-    border-radius:4px;padding:6px 13px 8px;font-family:var(--cond);opacity:0;transition:opacity .2s;pointer-events:none;
-    box-shadow:var(--shadow);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
-  #comboHud.show{opacity:1;}
-  #comboTxt{font-size:20px;font-weight:800;font-style:italic;letter-spacing:.1em;color:#ff8ac2;line-height:1.05;
+  #comboHud{padding:4px 11px 6px;min-width:112px;text-align:center;}
+  #comboTxt{font-size:15px;font-weight:800;font-style:italic;letter-spacing:.1em;color:#ff8ac2;line-height:1.05;
     text-shadow:0 0 12px rgba(255,92,168,.45);}
-  #comboWrap{height:4px;background:rgba(255,255,255,.14);border-radius:2px;overflow:hidden;margin-top:4px;}
+  #comboWrap{height:3px;background:rgba(255,255,255,.14);border-radius:2px;overflow:hidden;margin-top:4px;}
   #comboBar{height:100%;width:100%;background:linear-gradient(90deg,#e0337c,#ff8ac2);}
   #btnBoost{left:18px;bottom:calc(112px + env(safe-area-inset-bottom));width:164px;height:52px;border-radius:14px;
     font-size:18px;font-weight:800;font-style:italic;letter-spacing:.18em;border-color:rgba(94,200,255,.65);color:var(--cyan);}
@@ -363,18 +357,12 @@
   @keyframes gaugeFlash{50%{box-shadow:0 0 12px rgba(255,75,51,.75);}}
   @media (prefers-reduced-motion: reduce){ .gaugeRow.crit .gaugeWrap{animation:none;} }
   /* fill-up / repair readout while a pump is working */
-  #fillHud{position:absolute;left:50%;top:calc(122px + env(safe-area-inset-top));transform:translate(-50%,-6px);
-    width:min(300px,86vw);background:var(--carbon),var(--plate);border:1px solid var(--line);
-    border-top:2px solid var(--cyan);border-radius:4px;padding:8px 16px 10px;text-align:center;
-    font-family:var(--cond);opacity:0;transition:opacity .22s,transform .22s;pointer-events:none;
-    box-shadow:var(--shadow);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:9;}
-  #fillHud.show{opacity:1;transform:translate(-50%,0);}
-  #fillHud.repair{border-top-color:var(--amber);}
-  #fillTitle{font-size:13px;font-weight:800;letter-spacing:.3em;color:var(--cyan);}
+  #fillHud{width:min(228px,80vw);padding:6px 13px 7px;text-align:center;}
+  #fillTitle{font-size:11px;font-weight:800;letter-spacing:.3em;color:var(--cyan);}
   #fillHud.repair #fillTitle{color:var(--amber);}
-  #fillNums{font-size:27px;font-weight:800;font-style:italic;line-height:1.1;font-variant-numeric:tabular-nums;}
-  #fillSub{font-size:12.5px;font-weight:700;letter-spacing:.14em;color:var(--dim);}
-  #fillWrap{height:6px;background:rgba(255,255,255,.12);border-radius:2px;overflow:hidden;margin-top:6px;}
+  #fillNums{font-size:20px;font-weight:800;font-style:italic;line-height:1.1;font-variant-numeric:tabular-nums;}
+  #fillSub{font-size:11.5px;font-weight:700;letter-spacing:.14em;color:var(--dim);}
+  #fillWrap{height:4px;background:rgba(255,255,255,.12);border-radius:2px;overflow:hidden;margin-top:6px;}
   #fillBar{height:100%;width:0%;background:linear-gradient(90deg,#1f7fd6,var(--cyan),#d8f5ff);transform-origin:left center;}
   #fillHud.repair #fillBar{background:linear-gradient(90deg,var(--amber2),#ffc65c);}
 
@@ -533,7 +521,7 @@
 
   /* recovered-error banner */
   #errBox{position:fixed;z-index:70;left:50%;transform:translateX(-50%);
-    bottom:calc(282px + env(safe-area-inset-bottom));width:min(460px,calc(100vw - 24px));
+    top:calc(8px + env(safe-area-inset-top));width:min(420px,calc(100vw - 24px));
     background:linear-gradient(165deg,rgba(52,16,12,.96),rgba(30,9,7,.96));
     border:1px solid rgba(255,90,64,.55);border-top:2px solid var(--red);border-radius:4px;
     box-shadow:0 16px 44px rgba(0,0,0,.6);
@@ -567,13 +555,19 @@
     <div class="states" id="plateStates"></div>
   </div>
   <button id="muteBtn" aria-label="Mute sound">SOUND ON</button>
-  <div id="hint"><span class="key">E</span><span class="txt" id="hintTxt">Interact</span></div>
-  <div id="toast"></div>
-  <div id="driftHud"><div class="dTop"><span class="dLabel">DRIFT</span><span id="driftAngle">0&deg;</span><span id="driftMult">x1</span></div><div id="driftPts">0</div><div id="driftBarWrap"><div id="driftBar"></div></div></div>
-  <div id="courseHud"></div>
-  <div id="dragHud"></div>
-  <div id="rivalHud"></div>
-  <div id="comboHud"><div id="comboTxt">COMBO x2</div><div id="comboWrap"><div id="comboBar"></div></div></div>
+  <!-- one small alert stack at the top: toast, BUSTED, drift,
+       combo, course / drag / rival, fill-up, interact hint -->
+  <div id="topHud">
+    <div id="toast"></div>
+    <div id="busted">BUSTED</div>
+    <div id="driftHud"><div class="dTop"><span class="dLabel">DRIFT</span><span id="driftAngle">0&deg;</span><span id="driftMult">x1</span></div><div id="driftPts">0</div><div id="driftBarWrap"><div id="driftBar"></div></div></div>
+    <div id="comboHud"><div id="comboTxt">COMBO x2</div><div id="comboWrap"><div id="comboBar"></div></div></div>
+    <div id="courseHud"></div>
+    <div id="dragHud"></div>
+    <div id="rivalHud"></div>
+    <div id="fillHud"><div id="fillTitle">FILLING UP</div><div id="fillNums">0.0 gal</div><div id="fillSub">$0.00</div><div id="fillWrap"><div id="fillBar"></div></div></div>
+    <div id="hint"><span class="key">E</span><span class="txt" id="hintTxt">Interact</span></div>
+  </div>
   <div id="nitroHud"><div class="nLabel">NITRO</div><div id="nitroWrap"><div id="nitroBar"></div></div></div>
   <div id="speedo"><div id="speedMain"><span id="speedoNum">0</span><small><span id="speedoGear">N</span> KM/H<span id="speedoHb">HANDBRAKE</span></small></div>
     <div id="speedGauges">
@@ -581,10 +575,8 @@
     <div class="gaugeRow" id="gasRow"><span class="gLabel">GAS</span><div class="gaugeWrap"><div class="gaugeBar" id="gasBar"></div></div><span class="gPct" id="gasPct">100%</span></div>
     </div>
   </div>
-  <div id="fillHud"><div id="fillTitle">FILLING UP</div><div id="fillNums">0.0 gal</div><div id="fillSub">$0.00</div><div id="fillWrap"><div id="fillBar"></div></div></div>
   <div id="gtaHud"><div id="gtaStars"><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span></div><div id="gtaMoney">$200</div></div>
   <canvas id="minimap" width="296" height="296"></canvas>
-  <div id="busted">BUSTED</div>
   <!-- purpose loop HUD (rep / shop). No task list: money work
        is discovered by walking up to it, never prompted. -->
   <div id="loopHud">
@@ -4323,7 +4315,13 @@ function buildApartment(){
   box(3.4,0.02,2.6,new THREE.MeshStandardMaterial({map:rugTex,roughness:1}),1.35,0.011,-28.9);
   box(0.5,0.42,2.6,darkWood,5.18,0.21,-28.9); addCollider(5.18,-28.9,0.3,1.35); // TV stand
   box(0.07,1.1,2.0,black,5.385,1.3,-28.9); // TV body — back flush on the slat faces (5.42), not sunk through them
-  APT.tvMat=new THREE.MeshStandardMaterial({map:aptTvTex,emissive:0xffffff,emissiveMap:aptTvTex,emissiveIntensity:0.06,color:0x2a2a2a,roughness:0.25});
+  /* off means OFF: black glass, no picture ghosting through.
+     The screen used to idle at 6% emissive over a grey-tinted
+     copy of the picture, so the show was still right there
+     with the TV off. Colour and emissive both run off the
+     toggle now (see apt-tv), and both start at zero; no env
+     reflection either, so nothing washes the black out. */
+  APT.tvMat=new THREE.MeshStandardMaterial({map:aptTvTex,emissive:0xffffff,emissiveMap:aptTvTex,emissiveIntensity:0,color:0x000000,roughness:0.9,envMapIntensity:0});
   box(0.02,0.98,1.86,APT.tvMat,5.345,1.3,-28.9); // the screen, a clear step proud of the body
   // the stereo lives on the left (fridge) end of the kitchen
   // counter now, facing into the room — speakers flanking the
@@ -5890,7 +5888,7 @@ function setStereo(on){
 /* ---- the apartment's four finds + the two doors ---- */
 addDecor('apt-tv',function(it){ return 'Turn the TV '+(it.on?'off':'on'); },
   new THREE.Vector3(4.9,1.3,-28.6),
-  function(v){ if(APT.tvMat) APT.tvMat.emissiveIntensity=0.06+v*1.6; });
+  function(v){ if(APT.tvMat){ APT.tvMat.emissiveIntensity=v*1.66; APT.tvMat.color.setScalar(v*0.024); } }); // v=0: all black
 addDecor('apt-stereo',function(it){ return (it.on?'Stop':'Play')+' the stereo'; },
   new THREE.Vector3(-4.8,1.05,-31.55), null,
   function(it){ setStereo(it.on); if(it.on) toast('The stereo hums a soft loop through the apartment.',2200); });
@@ -6052,11 +6050,16 @@ var BongSystem={
     this.active=true; this.t=0; this.it=it; this._hitDone=false;
     if(!this._smokeReady) this._buildSmoke();
     var M=APT.bongMouth, up=new THREE.Vector3(0,1,0);
-    /* two clear standing spots, one each side of the island —
-       living side between the stools, kitchen side in the gap
-       by the counters — and he takes whichever he is nearer,
-       so the walk-up never crosses through the island */
-    var stands=[{x:-2.74,z:-29.88},{x:-4.38,z:-30.35}];
+    /* two clear standing spots, one each side of the island,
+       and he takes whichever he is nearer, so the walk-up
+       never crosses through the island. The living spot used
+       to be squeezed between the stools, their backs at his
+       shoulders — every camera angle shot through furniture,
+       and the piece held at his mouth reached the island's
+       cabinet face. He stands at the island's open south end
+       now, where the tray actually is; the kitchen spot took
+       the same step back for the same reason. */
+    var stands=[{x:-2.60,z:-30.85},{x:-4.46,z:-30.35}];
     var stand=stands[0], bd=1e9;
     stands.forEach(function(sp){
       var dd=(sp.x-player.x)*(sp.x-player.x)+(sp.z-player.z)*(sp.z-player.z);
@@ -6067,45 +6070,61 @@ var BongSystem={
     this.faceH=Math.atan2(M.x-stand.x,M.z-stand.z);
     var fwd=new THREE.Vector3(Math.sin(this.faceH),0,Math.cos(this.faceH));
     this.fwd=fwd;
-    /* the piece in his hands: base at chest height just in
-       front of him, top tilted back so the mouthpiece meets
-       his mouth — held, never leaned over on the counter */
+    /* the piece in his hands, top to his mouth: PlayerCharSystem
+       knows where that mouth actually is in the inhale pose
+       (bongHold) — a fixed guess here put the mouthpiece inside
+       Sackboy's head and over Pikachu's */
+    var hold=(typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.bongHold)
+      ? PlayerCharSystem.bongHold()
+      : {fwd:0.475,y:0.61,tilt:-0.30,mouthFwd:0.26,mouthY:0.94};
+    this.hold=hold;
     this.bongHome=APT.bongGroup.position.clone();
-    this.bongHeld=new THREE.Vector3(stand.x+fwd.x*0.30,0.56,stand.z+fwd.z*0.30);
+    this.bongHeld=new THREE.Vector3(stand.x+fwd.x*hold.fwd,hold.y,stand.z+fwd.z*hold.fwd);
     this.bongHeldQ=new THREE.Quaternion().setFromAxisAngle(up,this.faceH)
-      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-0.30));
+      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),hold.tilt));
     if(typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.ready())
       PlayerCharSystem.beginBong();
-    /* profile framing: camera off his shoulder line so the
-       mouthpiece at his mouth reads in silhouette; pick the
-       side with clear floor, preferring the open south side */
-    function blocked(x,z){
+    /* Profile framing, with an actual line of sight. The old
+       pick only asked whether the CAMERA stood on clear floor
+       and preferred the south side — from the living-room spot
+       that shot straight through a stool back, so the hit
+       played out behind furniture. Now both profiles and the
+       three-quarter angles are scored on what the lens would
+       have to look through (the colliders are the furniture),
+       and the clearest view of his face wins. */
+    function inCollider(x,z,pad){
       for(var i=0;i<colliders.length;i++){
         var b=colliders[i];
-        if(x>b.minX-0.3&&x<b.maxX+0.3&&z>b.minZ-0.3&&z<b.maxZ+0.3) return true;
+        if(x>b.minX-pad&&x<b.maxX+pad&&z>b.minZ-pad&&z<b.maxZ+pad) return true;
       }
       return false;
     }
-    var px=-fwd.z, pz=fwd.x, side=1, bestScore=-1e9;
-    [1,-1].forEach(function(sg){
-      var cx=stand.x+px*1.95*sg-fwd.x*0.25, cz=stand.z+pz*1.95*sg-fwd.z*0.25;
-      var score=(stand.z-cz)*0.15;
-      if(blocked(cx,cz)) score-=10;
+    var lookX=stand.x+fwd.x*0.28, lookZ=stand.z+fwd.z*0.28;
+    var px=-fwd.z, pz=fwd.x, camDir=null, bestScore=-1e9;
+    [[px,pz,0],[-px,-pz,0],
+     [px-fwd.x*0.8,pz-fwd.z*0.8,-0.5],[-px-fwd.x*0.8,-pz-fwd.z*0.8,-0.5],
+     [px+fwd.x*0.65,pz+fwd.z*0.65,-1],[-px+fwd.x*0.65,-pz+fwd.z*0.65,-1]
+    ].forEach(function(cd){
+      var len=Math.hypot(cd[0],cd[1])||1, dx=cd[0]/len, dz=cd[1]/len;
+      var cx=stand.x+dx*1.7, cz=stand.z+dz*1.7, score=cd[2];
+      if(inCollider(cx,cz,0.22)) score-=10;
       if(cx<-5.15||cx>5.15||cz<-32.65||cz>-25.45) score-=10;
-      if(score>bestScore){ bestScore=score; side=sg; }
+      for(var t=0.12;t<0.92;t+=0.08) // furniture between lens and face?
+        if(inCollider(cx+(lookX-cx)*t,cz+(lookZ-cz)*t,0.04)) score-=2.5;
+      if(score>bestScore){ bestScore=score; camDir={x:dx,z:dz}; }
     });
-    var lookX=stand.x+fwd.x*0.22, lookZ=stand.z+fwd.z*0.22;
-    function pose(dist,py,ty){
-      var p=new THREE.Vector3(stand.x+px*dist*side-fwd.x*0.25,py,stand.z+pz*dist*side-fwd.z*0.25);
-      var m=new THREE.Matrix4().lookAt(p,new THREE.Vector3(lookX,ty,lookZ),up);
+    var faceY=hold.y+0.24; // his mouth, whichever character he is
+    function pose(dist,py){
+      var p=new THREE.Vector3(stand.x+camDir.x*dist,py,stand.z+camDir.z*dist);
+      var m=new THREE.Matrix4().lookAt(p,new THREE.Vector3(lookX,faceY,lookZ),up);
       return {pos:p,quat:new THREE.Quaternion().setFromRotationMatrix(m)};
     }
     var start={pos:camera.position.clone(),quat:camera.quaternion.clone()};
     this.poses=[
       start,
-      pose(1.95,1.38,0.82),   // walk up, framed in profile
-      pose(1.58,1.24,0.84),   // push in on the held piece + his face
-      pose(2.05,1.5,0.86),    // ease wide as he sets it down + exhales
+      pose(1.95,faceY+0.52),  // walk up, framed in profile
+      pose(1.5,faceY+0.36),   // push in on the held piece + his face
+      pose(2.05,faceY+0.62),  // ease wide as he sets it down + exhales
       start                   // settle back
     ];
     hintEl.classList.remove('show');
@@ -6121,7 +6140,8 @@ var BongSystem={
   _spawnSmoke:function(){
     /* out of his mouth, up and away from his face */
     var fwd=this.fwd||new THREE.Vector3(1,0,0);
-    var mouth=new THREE.Vector3(this.stand.x+fwd.x*0.18,0.88,this.stand.z+fwd.z*0.18);
+    var h=this.hold||{mouthFwd:0.26,mouthY:0.94};
+    var mouth=new THREE.Vector3(this.stand.x+fwd.x*h.mouthFwd,h.mouthY,this.stand.z+fwd.z*h.mouthFwd);
     for(var i=0;i<this.smoke.length;i++){
       var p=this.smoke[i]; if(p.life<p.max) continue;
       p.max=1.3+Math.random()*0.9; p.life=0.0001;
@@ -6217,7 +6237,9 @@ var BongSystem={
         if(dist>0.4&&u<0.7) head=Math.atan2(this.stand.x-this.from.x,this.stand.z-this.from.z);
         lean=0.14*u; arm=0.6*u; // reaching for the piece as he arrives
       }else if(seg===1){
-        lean=0.34+Math.sin(T*29)*0.012; arm=1; // upright, mouth on the mouthpiece
+        /* leans the last little way in so his mouth meets the
+           mouthpiece, then holds there for the inhale */
+        lean=0.14+0.20*Math.min(1,u*3)+Math.sin(T*29)*0.012; arm=0.6+0.4*Math.min(1,u*3);
       }else if(seg===2){
         lean=0.34-0.76*u; arm=1-0.75*u; // set it down, head tips back
       }else{
@@ -15562,26 +15584,45 @@ var PlayerCharSystem=(function(){
     c.body.rotation.z=0;
     if(c.act) c.act.timeScale=0.7;
   }
-  /* couch sit: sunk into the cushions, leaned back, hands in
-     his lap. amt 0..1 is the lower-into-the-seat blend; the
-     seated idle (breathing, sway, leg bounce) layers on top
-     in updateSit. */
+  /* Couch fit, measured against the real couch (seat cushion
+     top y 0.64, front edge x 0.80, back cushions to x 0.18)
+     and the real models, side on. The old numbers put the
+     group at y 0.22 / x 0.42: Sackboy's hips landed 15 cm
+     UNDER the cushion top with his folded legs buried in the
+     seat depth — in the couch, not on it, exactly as reported.
+     Both characters are far too small for this couch's depth,
+     so they sit the way a small character actually would:
+     up on the front of the cushion, feet dangling off the
+     edge, hands on their knees. Sackboy's hip bone rides
+     0.27 over his group origin in this pose, so group y 0.36
+     rests his butt on the 0.64 cushion; Pikachu has no sit
+     bones, so he settles his whole round self onto it with a
+     lean back, tail up over the backrest. */
+  var COUCH_FIT={
+    sack:{x:0.80,y:0.36,lean:0.10,hip:1.45,knee:1.35,arm:0.75},
+    pika:{x:0.79,y:0.57,lean:0.22,hip:0,knee:0,arm:0}
+  };
+  function couchFit(c){ return (c&&!c.isSack)?COUCH_FIT.pika:COUCH_FIT.sack; }
+  /* couch sit: up on the cushion, hands on knees. amt 0..1 is
+     the climb-into-the-seat blend; the seated idle (breathing,
+     sway, leg bounce) layers on top in updateSit. */
   function poseCouch(c,amt){
+    var f=couchFit(c);
     c.body.scale.setScalar(1-0.08*amt);
-    c.body.rotation.x=-0.17*amt; // leaned back into the cushions
+    c.body.rotation.x=-f.lean*amt; // settled back a touch, not slumped through the seat
     c.body.position.z=-0.06*amt;
     c.body.position.y=0;
     if(c.bones){
-      if(c.bones.hipL) c.bones.hipL.rotation.x=-1.5*amt;
-      if(c.bones.hipR) c.bones.hipR.rotation.x=-1.5*amt;
-      if(c.bones.kneeL) c.bones.kneeL.rotation.x=1.45*amt;
-      if(c.bones.kneeR) c.bones.kneeR.rotation.x=1.45*amt;
+      if(c.bones.hipL) c.bones.hipL.rotation.x=-f.hip*amt;
+      if(c.bones.hipR) c.bones.hipR.rotation.x=-f.hip*amt;
+      if(c.bones.kneeL) c.bones.kneeL.rotation.x=f.knee*amt;
+      if(c.bones.kneeR) c.bones.kneeR.rotation.x=f.knee*amt;
       if(c.bones.armL&&c.bones.armLBase){
-        _q.setFromAxisAngle(_xAxis,-0.38*amt);
+        _q.setFromAxisAngle(_xAxis,-f.arm*amt);
         c.bones.armL.quaternion.copy(_q).multiply(c.bones.armLBase);
       }
       if(c.bones.armR&&c.bones.armRBase){
-        _q.setFromAxisAngle(_xAxis,-0.38*amt);
+        _q.setFromAxisAngle(_xAxis,-f.arm*amt);
         c.bones.armR.quaternion.copy(_q).multiply(c.bones.armRBase);
       }
     }
@@ -15733,7 +15774,8 @@ var PlayerCharSystem=(function(){
      logic position stays where he triggered it, so collision
      never fights the couch collider — only the visible
      character travels. */
-  var COUCH_FRONT={x:1.18,z:-29}, COUCH_SEAT={x:0.42,z:-29};
+  var COUCH_FRONT={x:1.18,z:-29};
+  function couchSeat(){ var f=couchFit(active()); return {x:f.x,y:f.y,z:-29}; }
   function beginSit(){
     var c=active();
     if(!c||mode!=='foot') return false;
@@ -15775,10 +15817,13 @@ var PlayerCharSystem=(function(){
       return;
     }
     if(anim.phase==='lower'){
+      var seat=couchSeat();
       var u=ease(Math.min(1,anim.t/0.7));
-      c.grp.position.x=COUCH_FRONT.x+(COUCH_SEAT.x-COUCH_FRONT.x)*u;
-      c.grp.position.z=COUCH_FRONT.z+(COUCH_SEAT.z-COUCH_FRONT.z)*u;
-      c.grp.position.y=0.22*u;
+      c.grp.position.x=COUCH_FRONT.x+(seat.x-COUCH_FRONT.x)*u;
+      c.grp.position.z=COUCH_FRONT.z+(seat.z-COUCH_FRONT.z)*u;
+      /* the cushion top is 0.64 up — he hops up onto it, he
+         does not sink through the front of the couch */
+      c.grp.position.y=seat.y*u+Math.sin(u*Math.PI)*0.10;
       heading+=wrap(Math.PI/2-heading)*Math.min(1,dt*9); // face the TV
       c.grp.rotation.y=heading;
       poseCouch(c,u);
@@ -15791,18 +15836,20 @@ var PlayerCharSystem=(function(){
          bouncing to whatever the stereo is playing */
       c.body.position.y=Math.sin(idleT*1.7)*0.01;
       c.body.rotation.z=Math.sin(idleT*0.7)*0.035;
-      c.body.rotation.x=-0.17+Math.sin(idleT*0.45)*0.03;
-      if(c.bones&&c.bones.kneeR)
-        c.bones.kneeR.rotation.x=1.45+Math.max(0,Math.sin(idleT*2.3))*0.1;
-      c.grp.position.set(COUCH_SEAT.x,0.22,COUCH_SEAT.z);
+      c.body.rotation.x=-couchFit(c).lean+Math.sin(idleT*0.45)*0.03;
+      if(c.bones&&c.bones.kneeR) // the dangling leg bounces
+        c.bones.kneeR.rotation.x=couchFit(c).knee-Math.max(0,Math.sin(idleT*2.3))*0.14;
+      var st=couchSeat();
+      c.grp.position.set(st.x,st.y,st.z);
       heading=Math.PI/2; c.grp.rotation.y=heading;
       return;
     }
     if(anim.phase==='stand'){
+      var seat2=couchSeat();
       var u2=ease(Math.min(1,anim.t/0.65));
-      c.grp.position.x=COUCH_SEAT.x+(COUCH_FRONT.x-COUCH_SEAT.x)*u2;
+      c.grp.position.x=seat2.x+(COUCH_FRONT.x-seat2.x)*u2;
       c.grp.position.z=COUCH_FRONT.z;
-      c.grp.position.y=0.22*(1-u2);
+      c.grp.position.y=seat2.y*(1-u2)+Math.sin(u2*Math.PI)*0.07; // hops back down
       c.grp.rotation.y=heading;
       poseCouch(c,1-u2);
       if(anim.t>=0.67){
@@ -15828,11 +15875,30 @@ var PlayerCharSystem=(function(){
     camera.position.y+=(ty-camera.position.y)*k;
     camera.position.z+=(tz-camera.position.z)*k;
     var c=active();
-    camera.lookAt(c?c.grp.position.x:COUCH_SEAT.x,0.78,c?c.grp.position.z:COUCH_SEAT.z);
+    /* he sits higher now — frame his face, not the cushion */
+    camera.lookAt(c?c.grp.position.x:0.8,0.95,c?c.grp.position.z:-29);
   }
   /* ---- bong hit ---- BongSystem owns the timeline and calls
      bongFrame every frame with where he stands and how far
      he is folded over the piece; this system owns the body. */
+  /* Where the piece has to be held so its TOP is at his mouth,
+     measured on the models in the inhale pose (lean 0.34).
+     That lean rotates the whole body from the feet, which
+     swings Sackboy's face 0.14 m forward of where it stands —
+     the old fixed hold (0.30 out, base y 0.56) never accounted
+     for it, so the mouthpiece ended up 13 cm INSIDE his head,
+     and higher than Pikachu's mouth by 20 cm besides. In the
+     pose, Sackboy's mouth is 0.40 out at y 0.86 and Pikachu's
+     0.41 out at y 0.61; the piece is 0.262 tall and tilts
+     0.30 back, so these bases put the mouthpiece right on
+     each mouth. mouthFwd/mouthY are the exhale (head tipped
+     back) for the smoke. */
+  function bongHold(){
+    var c=active();
+    return (c&&!c.isSack)
+      ? {fwd:0.48,y:0.35,tilt:-0.30,mouthFwd:0.30,mouthY:0.68}
+      : {fwd:0.475,y:0.61,tilt:-0.30,mouthFwd:0.26,mouthY:0.94};
+  }
   function beginBong(){
     var c=active(); if(!c||mode!=='foot') return false;
     mode='bong'; justAnim=true;
@@ -16097,7 +16163,7 @@ var PlayerCharSystem=(function(){
     onTeleport:onTeleport,
     headingNow:function(){ return active()?heading:null; }, // the minimap arrow is his body, not the camera
     beginSit:beginSit, beginStand:beginStand, sitting:sitting, seatedIdle:seatedIdle,
-    beginBong:beginBong, bongFrame:bongFrame, endBong:endBong,
+    beginBong:beginBong, bongFrame:bongFrame, endBong:endBong, bongHold:bongHold,
     update:update, cameraFoot:cameraFoot, cameraAnim:cameraAnim, cameraSelect:cameraSelect,
     cameraSit:cameraSit,
     ready:function(){ return !!active(); },
