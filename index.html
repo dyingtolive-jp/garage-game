@@ -5881,11 +5881,16 @@ function teleport(x,z,yaw,msg){
   SfxSystem.play('doorClose');
   player.x=x; player.z=z; player.yaw=yaw; player.pitch=-0.02;
   camYaw=yaw; camPitch=-0.02; lookQueueX=0; lookQueueY=0;
+  /* the body and the follow camera arrive with him, already
+     facing into the room — the camera distance he had on the
+     other side of the door must not carry over, or the first
+     frames are shot from behind the door he just came through */
+  if(typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.onTeleport) PlayerCharSystem.onTeleport();
   if(msg) toast(msg,2400);
 }
 var doorToApartment=addDecor('door',function(){ return 'Enter the apartment'; },
   new THREE.Vector3(10.6,1.2,-8.5), null,
-  function(it){ teleport(0,-26.4,0,'The apartment — sim rig, aquarium, fireplace, bar cart, and the bedroom through the doorway. Make yourself at home.');
+  function(it){ teleport(0,-26.75,0,'The apartment — sim rig, aquarium, fireplace, bar cart, and the bedroom through the doorway. Make yourself at home.'); // a full step inside: room for the camera between him and the door, clear of the couch and of the walk-out trigger
     it.on=false; it.target=0; }, true);
 var doorToGarage=addDecor('door',function(){ return 'Return to the garage'; },
   new THREE.Vector3(0,1.2,-25.75), null,
@@ -11597,18 +11602,48 @@ var GTASystem=(function(){
     p.vx=(Math.random()-0.5)*0.35; p.vy=0.9+Math.random()*0.5; p.vz=(Math.random()-0.5)*0.35;
     p.s.visible=true;
   }
-  /* ---- the minimap: north-up, player-centred, GTA style.
-     North in this borough is +z (the Northside) and east is
-     +x, so the map plots +z UP and +x right. The old plot
-     put +z down: north sat at the bottom, every turn read
-     backwards on the dial, and the on-foot arrow pointed
-     opposite the way he faced — the map was mirrored, which
-     is why it felt broken. Streets are the real grid; blips
-     are the real cars, cops, garage, gas and objectives.
-     Important blips clamp to the rim instead of vanishing
-     off-edge, the zoom eases out with speed, and it redraws
-     at 20 Hz so blips glide instead of stepping. ---- */
-  var mapScale=2.6;
+  /* ---- the minimap: LOOK-UP, player-centred, GTA style.
+     The dial turns with the camera, so whatever he is looking
+     at is always at the top of the map and a blip on the left
+     of the dial is on his left in the world — no mental
+     rotation, ever. North is no longer pinned to the top:
+     the N badge orbits the rim to wherever north (+z, the
+     Northside) actually is. His arrow is his BODY (or his
+     car), not the camera, so it turns on the dial too —
+     stand still and look around and the arrow swings round
+     as the world turns under it; walk or drive forward and
+     it settles pointing up; strafe, reverse or hold a drift
+     and it shows the angle he is really at. The pale cone is
+     the camera's view and always points up.
+     Heading convention everywhere: dir=(sin h,cos h) in
+     world (x,z), which on an unrotated plot (+z up, +x
+     right) is screen (sin h,-cos h) — the up-arrow rotated
+     by h. So rotating the whole plot by -view puts the view
+     at the top, and the arrow is drawn at (body - view).
+     On foot the view heading is camYaw+PI (the look dir is
+     (-sin,-cos)); driving it is the chase camera's own
+     heading, which already swings partway into a slide.
+     Streets are the real grid; blips are the real cars,
+     cops, garage, gas and objectives. Important blips clamp
+     to the rim instead of vanishing off-edge, labels stay
+     upright however far the dial has turned, the zoom eases
+     out with speed, and it redraws at 30 Hz so the turn
+     glides with his thumb instead of stepping. ---- */
+  var mapScale=2.6, mapViewA=0, mapBodyA=0;
+  function mapAngles(){
+    var view, body;
+    if(DriveSystem.driving){
+      view=(typeof DriveSystem._camH==='number')?DriveSystem._camH:DriveSystem.heading;
+      body=DriveSystem.heading;
+    }else{
+      view=camYaw+Math.PI;
+      var ch=(typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.headingNow)
+        ? PlayerCharSystem.headingNow() : null;
+      body=(typeof ch==='number')?ch:view;
+    }
+    mapViewA=view; mapBodyA=body;
+    return {view:view,body:body};
+  }
   function drawMap(){
     if(!mg) return;
     var S=296, C=S/2;
@@ -11623,8 +11658,20 @@ var GTASystem=(function(){
     mg.beginPath(); mg.arc(C,C,C-2,0,Math.PI*2); mg.clip();
     mg.fillStyle='#0d1219'; mg.fillRect(0,0,S,S);
     function mx(x){ return C+(x-player.x)*scale; }
-    function mz(z){ return C-(z-player.z)*scale; } // north (+z) is up
+    function mz(z){ return C-(z-player.z)*scale; } // the unrotated plot: north (+z) up, east (+x) right
     function rect(x,z,w,d){ mg.fillRect(mx(x),mz(z+d),w*scale,d*scale); }
+    var ang=mapAngles(), rot=-ang.view;
+    var cosR=Math.cos(rot), sinR=Math.sin(rot);
+    /* a world point on the TURNED dial — blips and labels are
+       placed through this instead of the canvas transform, so
+       their text stays upright at every heading */
+    function mp(x,z){
+      var px=mx(x)-C, py=mz(z)-C;
+      return [C+px*cosR-py*sinR, C+px*sinR+py*cosR];
+    }
+    /* the world itself turns as one piece under the dial */
+    mg.save();
+    mg.translate(C,C); mg.rotate(rot); mg.translate(-C,-C);
     /* land: the town grid + the drift park ground */
     mg.fillStyle='#18202b'; rect(-74,-12,148,204);
     mg.fillStyle='#151d26'; rect(72,-2,420,104);
@@ -11663,11 +11710,12 @@ var GTASystem=(function(){
     mg.fillStyle='#2a7fa8'; mg.beginPath(); mg.arc(mx(15),mz(127),7.5*scale,0,Math.PI*2); mg.fill(); // lake
     mg.fillStyle='#e8e6df'; rect(43,134,20,3); // drive-in screen
     mg.strokeStyle='#ffb03a'; mg.lineWidth=3; mg.beginPath(); mg.ellipse(mx(53),mz(157),13*scale,6*scale,0,0,Math.PI*2); mg.stroke(); // kart loop
+    mg.restore(); // back to the dial: blips, labels, arrow and N are drawn upright
     /* blips: clamp=true pins an off-map target to the rim in
        its true direction, ringed white so it reads as
        "that way, further than the dial" */
     function blip(x,z,r,color,clamp){
-      var sx=mx(x), sy=mz(z), dx=sx-C, dy=sy-C, d=Math.hypot(dx,dy), rim=C-17;
+      var q=mp(x,z), sx=q[0], sy=q[1], dx=sx-C, dy=sy-C, d=Math.hypot(dx,dy), rim=C-17;
       var pinned=false;
       if(d>rim){
         if(!clamp) return;
@@ -11679,7 +11727,7 @@ var GTASystem=(function(){
       mg.stroke();
     }
     function chip(x,z,label,fill,ink,stroke){
-      var sx=mx(x), sy=mz(z), dx=sx-C, dy=sy-C, d=Math.hypot(dx,dy), rim=C-19;
+      var q=mp(x,z), sx=q[0], sy=q[1], dx=sx-C, dy=sy-C, d=Math.hypot(dx,dy), rim=C-19;
       if(d>rim){ sx=C+dx/d*rim; sy=C+dy/d*rim; }
       var w=label.length>1?30:20;
       mg.fillStyle=fill; mg.fillRect(sx-w/2,sy-10,w,20);
@@ -11717,32 +11765,34 @@ var GTASystem=(function(){
       gp=cops[i].group.position;
       blip(gp.x,gp.z,6.2,flash?'#ff3524':'#2a5cff',true);
     }
-    /* the player: a view cone + arrow. Heading convention is
-       dir=(sin h,cos h) in world (x,z); on this north-up
-       dial that is screen (sin h,-cos h), which is the
-       up-arrow rotated by h. On foot the equivalent heading
-       is camYaw+PI (look dir is (-sin,-cos)) — feeding raw
-       camYaw here pointed the arrow exactly backwards. */
-    var headA=DriveSystem.driving?DriveSystem.heading:camYaw+Math.PI;
+    /* the view cone always points up the dial — that is what
+       the dial is turned to — and his arrow turns inside it:
+       body minus view, so looking around swings the arrow
+       round, walking forward settles it up, and a strafe or
+       a drift shows its real angle. */
     mg.save();
-    mg.translate(C,C); mg.rotate(headA);
+    mg.translate(C,C);
     mg.fillStyle='rgba(255,255,255,0.10)';
     mg.beginPath(); mg.moveTo(0,0);
     mg.arc(0,0,40,-Math.PI/2-0.52,-Math.PI/2+0.52);
     mg.closePath(); mg.fill();
+    mg.rotate(angWrap(ang.body-ang.view));
     mg.beginPath();
     mg.moveTo(0,-13); mg.lineTo(8,9); mg.lineTo(0,4.4); mg.lineTo(-8,9);
     mg.closePath();
     mg.fillStyle='#fff'; mg.fill();
     mg.lineWidth=2; mg.strokeStyle='rgba(0,0,0,0.7)'; mg.stroke();
     mg.restore();
-    /* north marker, fixed at the top of the dial */
+    /* north, orbiting the rim to where north really is:
+       north is heading 0, so on the turned dial it sits at
+       (0 - view) from the top */
+    var nA=-ang.view, nX=C+Math.sin(nA)*(C-17), nY=C-Math.cos(nA)*(C-17);
     mg.fillStyle='rgba(10,13,18,0.82)';
-    mg.beginPath(); mg.arc(C,17,12,0,Math.PI*2); mg.fill();
+    mg.beginPath(); mg.arc(nX,nY,12,0,Math.PI*2); mg.fill();
     mg.strokeStyle='rgba(255,176,58,0.65)'; mg.lineWidth=1.6; mg.stroke();
     mg.fillStyle='#ffb03a'; mg.font='800 15px "Barlow Condensed",sans-serif';
     mg.textAlign='center'; mg.textBaseline='middle';
-    mg.fillText('N',C,17.5);
+    mg.fillText('N',nX,nY+0.5);
     mg.restore();
   }
   /* ---- siren: one oscillator, two tones, volume by the
@@ -11875,7 +11925,7 @@ var GTASystem=(function(){
     }
     sirenUpdate(dt);
     mapT-=dt;
-    if(mapT<=0){ mapT=0.05; if(started) drawMap(); } // 20 Hz: blips glide, still a few dozen shapes
+    if(mapT<=0){ mapT=1/30; if(started) drawMap(); } // 30 Hz: the dial turns with his thumb, still a few dozen shapes
   }
   drawHUD();
   return {
@@ -11884,6 +11934,8 @@ var GTASystem=(function(){
     setMoney:function(n){ money=Math.max(0,Math.round(n)); drawHUD(); },
     charge:function(n){ n=Math.max(0,Math.round(n)); if(n>money) n=money; money-=n; drawHUD(); return n; }, // pump/repair billing, no spend jingle
     copsList:function(){ return cops; },
+    mapState:function(){ var a=mapAngles(); return {view:+a.view.toFixed(3),body:+a.body.toFixed(3),
+      arrow:+angWrap(a.body-a.view).toFixed(3),scale:+mapScale.toFixed(2)}; }, // look-up dial, headless-checkable
     state:function(){ return {money:money,wanted:wanted,cops:cops.length,bust:Math.round(bustMeter*100)/100,
       copPos:cops.map(function(c){ return {x:Math.round(c.group.position.x*10)/10,
         z:Math.round(c.group.position.z*10)/10,speed:Math.round(c.speed*10)/10,offDuty:!!c.offDuty}; })}; }
@@ -15620,6 +15672,20 @@ var PlayerCharSystem=(function(){
     c.blob.visible=true; c.grp.visible=true;
     syncFoot(0); poseStand(c);
   }
+  /* a door teleport: face the way the yaw faces (into the
+     room, never back at the door) and start the follow
+     camera in close. The old distance was the bug Collin
+     hit entering the apartment — he arrived 1.2 m from the
+     door with a garage-length camera still easing in from
+     3.5 m, so the lens sat on the far side of the door and
+     the door filled the screen until he looked around and
+     the distance caught up. cameraFoot now also keeps the
+     lens inside the apartment shell outright. */
+  function onTeleport(){
+    heading=wrap(player.yaw+Math.PI);
+    camDist=player.z<-20?1.35:2.2;
+    var c=active(); if(c&&mode==='foot') syncFoot(0);
+  }
   /* ---- couch sit ---- he walks to the front of the couch
      (around the coffee table, never through it), turns to
      face the TV and lowers into the seat; seated idle until
@@ -15929,13 +15995,28 @@ var PlayerCharSystem=(function(){
       if(ok&&t0<=t1&&t0<tHit) tHit=t0;
     }
     var allowed=Math.max(0.85,wantDist*tHit*0.92);
-    var k=allowed<camDist?1-Math.exp(-dt*18):1-Math.exp(-dt*4.5);
-    camDist+=(allowed-camDist)*k;
+    /* pull in INSTANTLY, ease back out: easing in over several
+       frames meant those frames were shot from inside (or
+       behind) whatever the ray had just hit */
+    if(allowed<camDist) camDist=allowed;
+    else camDist+=(allowed-camDist)*(1-Math.exp(-dt*4.5));
     var horiz=camDist*Math.cos(camPitch*0.65);
     var rightX=cos, rightZ=-sin;
     var cx=player.x+backX*horiz+rightX*0.55;
     var cz=player.z+backZ*horiz+rightZ*0.55;
     var cy=Math.max(0.45,Math.min(3.8,1.88-camPitch*2.3));
+    if(indoors){
+      /* the apartment's shell walls are a zone clamp, not
+         colliders, so the ray above never sees them — without
+         this the lens walks straight through the door, the
+         window wall and the ceiling whenever his back is to
+         one. Keep it inside the room (inner faces x ±5.5,
+         z -25.2..-32.8, ceiling 2.7), a hand's width clear
+         of the door slab and its knob. */
+      cx=Math.max(-5.28,Math.min(5.28,cx));
+      cz=Math.max(-32.55,Math.min(-25.48,cz));
+      cy=Math.min(2.5,cy);
+    }
     camera.position.set(cx,cy,cz);
     camera.lookAt(player.x-sin*1.6+rightX*0.12,0.98+camPitch*1.3,player.z-cos*1.6+rightZ*0.12);
   }
@@ -15973,6 +16054,8 @@ var PlayerCharSystem=(function(){
   return {
     showSelect:showSelect, setHighlight:setHighlight, choose:choose,
     beginEnter:beginEnter, beginExit:beginExit, onSeated:onSeated, onFoot:onFoot,
+    onTeleport:onTeleport,
+    headingNow:function(){ return active()?heading:null; }, // the minimap arrow is his body, not the camera
     beginSit:beginSit, beginStand:beginStand, sitting:sitting, seatedIdle:seatedIdle,
     beginBong:beginBong, bongFrame:bongFrame, endBong:endBong,
     update:update, cameraFoot:cameraFoot, cameraAnim:cameraAnim, cameraSelect:cameraSelect,
@@ -15982,6 +16065,8 @@ var PlayerCharSystem=(function(){
     state:function(){ var ac=active(); return {mode:mode,choice:choice,highlight:highlight,
       heading:+heading.toFixed(3),seatedScale:+seatedScale.toFixed(3),seatY:+seatYFit.toFixed(3),
       pos:ac?[+ac.grp.position.x.toFixed(2),+ac.grp.position.y.toFixed(2),+ac.grp.position.z.toFixed(2)]:null,
+      cam:[+camera.position.x.toFixed(2),+camera.position.y.toFixed(2),+camera.position.z.toFixed(2)],
+      camDist:+camDist.toFixed(2),
       anim:anim?{phase:anim.phase,t:+anim.t.toFixed(2)}:null,
       loaded:{sack:!!chars.sack.model,pika:!!chars.pika.model},
       visible:{sack:chars.sack.grp.visible,pika:chars.pika.grp.visible,ring:ring.visible},
