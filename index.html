@@ -1389,14 +1389,25 @@ var SfxSystem=(function(){
     var spd=ctx.driving?Math.abs(ctx.speed||0):0;
     function dTo(px,pz){ var dx=x-px,dz=z-pz; return Math.sqrt(dx*dx+dz*dz); }
 
-    setGain(loops.wind,(outdoor?0.012:0.004)+Math.min(0.085,spd*0.0038),ac);
+    setGain(loops.wind,(apt?0:outdoor?0.012:0.004)+Math.min(0.085,spd*0.0038),ac); // no wind indoors
     loops.wind.fl.frequency.setTargetAtTime(380+spd*26,ac.currentTime,0.3);
     setGain(loops.crickets,outdoor?Math.max(0.004,0.02-spd*0.0008):0,ac);
     setGain(loops.fountain,Math.max(distFall(dTo(47,63),17),distFall(dTo(-15,127),17))*0.055,ac);
     setGain(loops.lake,distFall(dTo(15,127),26)*0.045,ac);
     setGain(loops.sizzle,distFall(dTo(16,33.4),9)*0.035,ac);
-    setGain(loops.aquarium,apt?0.016:0,ac);
-    setGain(loops.vacuum,apt?0.02+distFall(dTo(3.85,-27.85),6)*0.03:0,ac);
+    /* The apartment is a quiet room. These two loops used to run
+       at room-filling level the whole time he was inside — the
+       vacuum at 0.02-0.05 of band-passed white noise (steered
+       off a fixed point the vacuum only passes), the tank at a
+       constant 0.016 — so the place hissed at him from the door
+       to the bed. Now both are proximity whispers: silent across
+       the room, a soft burble/hum only when he is actually
+       standing next to the thing, and the vacuum is tracked at
+       its real roaming position. */
+    var aqF=apt?distFall(dTo(-0.85,-29),2.8):0;
+    setGain(loops.aquarium,aqF*aqF*0.006,ac);
+    var vcF=(apt&&ctx.vacX!=null)?distFall(dTo(ctx.vacX,ctx.vacZ),3.0):0;
+    setGain(loops.vacuum,vcF*vcF*0.009,ac);
     setGain(loops.fluoro,garage?0.012:0,ac);
     setGain(loops.kart,distFall(dTo(53,157),30)*0.04,ac);
     setGain(loops.tireRoll,ctx.driving?Math.min(0.05,spd*0.0022):0,ac);
@@ -1406,8 +1417,12 @@ var SfxSystem=(function(){
 
     /* ---- occasional place / life sounds ---- */
     var step16=0.16;
-    if(apt){ timers.crackle-=step16;
-      if(timers.crackle<=0){ timers.crackle=0.15+Math.random()*0.9; play('fireCrackle',{v:0.7}); } }
+    /* fireplace crackle only near the fireplace, soft and
+       sparse — it used to pop at full level every fraction of a
+       second anywhere in the apartment, bedroom included */
+    if(apt){ var fireF=(x>2.24&&z<-30.24)?0:distFall(dTo(4.9,-28.9),4.2); timers.crackle-=step16; // never through the bedroom partition
+      if(timers.crackle<=0){ timers.crackle=0.5+Math.random()*1.5;
+        if(fireF>0.05) play('fireCrackle',{v:fireF*0.38}); } }
     if(outdoor&&spd<12){ timers.chirp-=step16;
       if(timers.chirp<=0){ timers.chirp=5+Math.random()*9; play('birdChirp',{v:0.8}); } }
     timers.ped-=step16;
@@ -4203,6 +4218,27 @@ function buildCitySkyline(){
   });
   return grp;
 }
+/* APARTMENT POLISH PASS (Collin: "a lot of things misplaced,
+   hanging off the edge, or overlapping... couple glitching
+   things hanging on the wall... I want the apartment looking
+   very polished and legit looking since it's a small space").
+   The room was three builds layered over each other (base,
+   revamp, lux) and each layer dressed surfaces the previous
+   one had already dressed: two ceiling fixtures inside the
+   tray ceilings, two sets of curtains, three plants in one
+   corner, a coffee maker and mug hanging off the counter's
+   end, a router and console hanging off the TV stand, a
+   glass floating off the nightstand, wall trim and a tablet
+   buried inside the north wall (coplanar faces flickering
+   through it), an empty mirror ring (face turned into the
+   wall), and the TV's bias light sawn into dashes by the
+   slat wall. The pass below keeps every feature and every
+   interactable anchor — bong, couch, TV, stereo on the left
+   of the counter, lamp, sim rig, aquarium, records, bar
+   cart, fireplace — and gives each surface ONE owner:
+   duplicates deleted, everything supported, aligned to its
+   wall or furniture, and clear of its neighbours. Walkways
+   and reachability re-audited headlessly after the pass. */
 /* the apartment itself: one room, normal scale, built from
    the same box() helper as the garage's in-engine furniture.
    Everything is a direct scene child at z < -20, so the
@@ -4243,11 +4279,10 @@ function buildApartment(){
   box(0.03,0.11,7.9,trimMat,-5.48,0.055,-29,false); box(0.03,0.11,7.9,trimMat,5.48,0.055,-29,false);
   box(10.9,0.07,0.03,trimMat,0,2.66,-25.22,false); box(10.9,0.07,0.03,trimMat,0,2.66,-32.78,false);
   box(0.03,0.07,7.9,trimMat,-5.48,2.66,-29,false); box(0.03,0.07,7.9,trimMat,5.48,2.66,-29,false);
-  // ceiling light fixture + the room's one base light
-  var fixMat=new THREE.MeshStandardMaterial({color:0xf8f4e8,emissive:0xffe9c4,emissiveIntensity:1.25,roughness:0.5});
-  box(1.45,0.06,0.48,fixMat,0,2.68,-29);
-  var aptLight=new THREE.PointLight(0xffd9b0,16,14,1.8); aptLight.position.set(0,2.4,-29); scene.add(aptLight);
-  var aptFixGlow=glowSprite(0xffd9b0,2.6,0.25); aptFixGlow.position.set(0,2.55,-29); scene.add(aptFixGlow);
+  // the room's one base light, at the ceiling fan (the old
+  // rectangular fixture slab sat inside the tray ceiling next
+  // to the fan — two fixtures fighting over one ceiling)
+  var aptLight=new THREE.PointLight(0xffd9b0,16,14,1.8); aptLight.position.set(1.7,2.32,-28.9); scene.add(aptLight);
   // v31: the window — a real framed opening onto the 3D city.
   // Dark-wood frame bars sit in the opening's depth, a centre
   // mullion cross divides it into four panes, and one sheet of
@@ -4263,9 +4298,8 @@ function buildApartment(){
     new THREE.MeshStandardMaterial({color:0xaec6e2,transparent:true,opacity:0.07,roughness:0.06,metalness:0.1,envMapIntensity:1.4,depthWrite:false}));
   glass.position.set(1.6,1.65,-32.9); scene.add(glass);
   buildCitySkyline();
-  var curtain=new THREE.MeshStandardMaterial({map:fabricTex,color:0x8a6a58,roughness:1});
-  box(0.42,1.8,0.07,curtain,-0.08,1.6,-32.68);
-  box(0.42,1.8,0.07,curtain,3.30,1.6,-32.68);
+  // (curtains live in the lux layer — one set, hung for the
+  // partition the window actually has)
   // v25 window light: a cool city-glow spill pooled on the floor
   // in front of the window + one dim point light to sell it. The
   // light is a scene child at z < -20, so zone culling switches
@@ -4288,9 +4322,9 @@ function buildApartment(){
   // south-east approach to the bedroom doorway is open floor.
   box(3.4,0.02,2.6,new THREE.MeshStandardMaterial({map:rugTex,roughness:1}),1.35,0.011,-28.9);
   box(0.5,0.42,2.6,darkWood,5.18,0.21,-28.9); addCollider(5.18,-28.9,0.3,1.35); // TV stand
-  box(0.07,1.1,2.0,black,5.44,1.3,-28.9); // TV body
+  box(0.07,1.1,2.0,black,5.385,1.3,-28.9); // TV body — back flush on the slat faces (5.42), not sunk through them
   APT.tvMat=new THREE.MeshStandardMaterial({map:aptTvTex,emissive:0xffffff,emissiveMap:aptTvTex,emissiveIntensity:0.06,color:0x2a2a2a,roughness:0.25});
-  box(0.03,0.98,1.86,APT.tvMat,5.39,1.3,-28.9); // the screen
+  box(0.02,0.98,1.86,APT.tvMat,5.345,1.3,-28.9); // the screen, a clear step proud of the body
   // the stereo lives on the left (fridge) end of the kitchen
   // counter now, facing into the room — speakers flanking the
   // receiver on the quartz top (surface y 0.91)
@@ -4306,7 +4340,6 @@ function buildApartment(){
   box(0.14,0.45,1.05,fabricLight,0.11,0.83,-28.45);
   box(0.95,0.28,0.22,fabric,0.35,0.64,-30.14);
   box(0.95,0.28,0.22,fabric,0.35,0.64,-27.86);
-  box(0.36,0.36,0.13,rust,0.22,0.8,-29.92);
   addCollider(0.35,-29,0.55,1.2);
   box(0.55,0.05,1.15,darkWood,1.75,0.36,-29); // coffee table
   box(0.5,0.04,1.05,darkWood,1.75,0.12,-29);
@@ -4323,12 +4356,15 @@ function buildApartment(){
   box(0.4,0.8,3.2,cabinet,-5.28,2.0,-29.7);
   addCollider(-5.16,-29.7,0.38,2.15);
   box(0.75,1.95,0.8,steel,-5.12,0.975,-32.25); addCollider(-5.12,-32.25,0.42,0.45); // fridge
-  box(0.5,0.02,0.55,black,-5.16,0.92,-30.9); // cooktop
+  box(0.5,0.012,0.55,black,-5.16,0.912,-30.9); // cooktop, flush with the quartz
   box(0.02,0.5,0.58,black,-4.84,0.55,-30.9); // oven front
-  box(0.44,0.03,0.6,new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.25,metalness:0.6}),-5.16,0.915,-28.4); // sink
+  box(0.48,0.01,0.64,steel,-5.16,0.909,-28.4); // sink rim
+  box(0.42,0.012,0.56,new THREE.MeshStandardMaterial({color:0x2c3034,roughness:0.3,metalness:0.6}),-5.16,0.911,-28.4); // the basin
   var faucet=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.3,10),steel);
   faucet.position.set(-5.38,1.05,-28.4); scene.add(faucet);
-  box(0.16,0.2,0.16,steel,-5.2,1.01,-29.6); // kettle
+  var kettle=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.075,0.19,16),steel);
+  kettle.position.set(-5.24,1.005,-29.55); scene.add(kettle);
+  box(0.02,0.1,0.03,black,-5.33,1.05,-29.55,scene,false); // its handle
   // v25: subway-tile backsplash + a warm under-cabinet light strip
   box(0.03,0.69,4.26,new THREE.MeshStandardMaterial({map:tileTex,roughness:0.35,envMapIntensity:0.7}),-5.485,1.255,-29.7);
   var strip=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.018,3.2),
@@ -4372,19 +4408,11 @@ function buildApartment(){
   // bedside corridor between the partition's east face (2.36)
   // and the bed's west edge (3.7) is a real 1.34 m walkway for
   // player (r 0.34).
-  box(1.7,0.28,2.2,darkWood,4.55,0.14,-31.55);
-  box(1.7,1.0,0.08,darkWood,4.55,0.5,-32.68); // headboard runs floor -> 1.0 m: the old slab stopped 0.125 short of the floor and floated on the frame's end grain
-  box(1.6,0.2,2.1,new THREE.MeshStandardMaterial({color:0xf0ece2,roughness:0.95}),4.55,0.38,-31.5);
-  box(1.64,0.07,1.27,new THREE.MeshStandardMaterial({map:blanketTex,roughness:0.95}),4.55,0.5,-31.085); // ends flush with the mattress foot — the old length cantilevered 7 cm past it with air underneath
-  // the two pillows MEET at x 4.55 (centres 4.27 / 4.83, 0.56
-  // wide) — the old pair left a 0.22 m gap at 4.44..4.66, which
-  // is exactly where her head lands (root 4.55, head centre
-  // ~4.47): she slept wedged in the crack between them, face
-  // down at mattress level with a pillow cliff on each side.
-  // Butted together, the pair reads as one unbroken pillow run
-  // and her head rests ON it wherever it lands.
-  box(0.56,0.11,0.38,new THREE.MeshStandardMaterial({color:0xfaf7f0,roughness:0.95}),4.27,0.53,-32.35);
-  box(0.56,0.11,0.38,new THREE.MeshStandardMaterial({color:0xfaf7f0,roughness:0.95}),4.83,0.53,-32.35);
+  box(1.7,0.28,2.2,darkWood,4.55,0.14,-31.55); // frame
+  box(1.6,0.2,2.1,new THREE.MeshStandardMaterial({color:0xf0ece2,roughness:0.95}),4.55,0.38,-31.5); // mattress
+  // headboard + bedding live in ONE place (the lux layer):
+  // the old dark slab, blanket and pillows here were buried
+  // under a second headboard and a second bedding set there
   addCollider(4.55,-31.55,0.9,1.15);
   // the partitions themselves (same plaster as the shell walls)
   box(0.12,2.7,2.5,wallMat,2.3,1.35,-31.55,false); addCollider(2.3,-31.55,0.06,1.25);
@@ -4417,31 +4445,23 @@ function buildApartment(){
   bedKnob.position.set(4.86,1.02,-30.155); scene.add(bedKnob); // back of the knob meets the slab's face — at -30.13 it hovered a centimetre off the door
   // the bedroom's own ceiling fixture + warm light, so the room
   // reads as its own space after dark, not a lit corner
-  box(1.1,0.06,0.4,fixMat,4.1,2.68,-31.4,false);
-  var bedLight=new THREE.PointLight(0xffd9b0,7,8,1.8); bedLight.position.set(4.1,2.35,-31.4); scene.add(bedLight);
-  var bedFixGlow=glowSprite(0xffd9b0,2.0,0.22); bedFixGlow.position.set(4.1,2.55,-31.4); scene.add(bedFixGlow);
+  var bedLight=new THREE.PointLight(0xffd9b0,7,8,1.8); bedLight.position.set(3.95,2.32,-31.55); scene.add(bedLight); // at the bedroom fan
   // nightstand between the bed and the window, with the lamp
   box(0.5,0.42,0.4,darkWood,3.18,0.21,-32.45); addCollider(3.18,-32.45,0.3,0.25);
-  box(0.24,0.04,0.17,rust,3.08,0.44,-32.38); // a book on it
+  box(0.2,0.035,0.15,rust,3.03,0.438,-32.34); // a book, front-west corner, clear of the lamp
   var stem=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.045,0.26,10),black);
-  stem.position.set(3.18,0.55,-32.45); scene.add(stem);
+  stem.position.set(3.18,0.55,-32.54); scene.add(stem);
   APT.lampShadeMat=new THREE.MeshStandardMaterial({color:0xf5e6c8,emissive:0xffc37a,emissiveIntensity:0.08,roughness:0.8});
   var shade=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,0.17,14,1,true),APT.lampShadeMat);
-  shade.position.set(3.18,0.74,-32.45); scene.add(shade);
-  var lampGlow=glowSprite(0xffc37a,1.1,0.32); lampGlow.position.set(3.18,0.74,-32.45); scene.add(lampGlow);
+  shade.position.set(3.18,0.74,-32.54); scene.add(shade);
+  var lampGlow=glowSprite(0xffc37a,1.1,0.32); lampGlow.position.set(3.18,0.74,-32.54); scene.add(lampGlow);
   APT.lampLight=new THREE.PointLight(0xffc37a,0,6,1.8);
-  APT.lampLight.position.set(3.18,0.8,-32.45); scene.add(APT.lampLight);
+  APT.lampLight.position.set(3.18,0.8,-32.54); scene.add(APT.lampLight);
   // dresser on the east wall, north of the TV stand + a plant by it
   box(0.45,0.8,1.7,darkWood,5.28,0.4,-26.6); addCollider(5.28,-26.6,0.3,0.9);
-  box(0.3,0.22,0.3,new THREE.MeshStandardMaterial({color:0x2e6f6a,roughness:0.8}),5.26,0.91,-27.15);
-  var pot=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.12,0.3,12),new THREE.MeshStandardMaterial({color:0x8a4a34,roughness:0.85}));
-  pot.position.set(4.55,0.15,-25.7); scene.add(pot);
-  var leaf=new THREE.MeshStandardMaterial({color:0x3f7a3a,roughness:0.9});
-  [[4.55,0.56,-25.7,0.24],[4.42,0.80,-25.61,0.17],[4.68,0.83,-25.79,0.15]].forEach(function(s){ // lowest leaf ball now meets the pot's rim (0.30) instead of hovering 8 cm over it
-    var b=new THREE.Mesh(new THREE.IcosahedronGeometry(s[3],1),leaf);
-    b.position.set(s[0],s[1],s[2]); scene.add(b); });
-  addCollider(4.55,-25.7,0.25,0.25);
-  box(1.4,0.015,0.7,new THREE.MeshStandardMaterial({color:0x3a3a3e,roughness:1}),0,0.008,-26.1); // door mat
+  // (the NE corner keeps the one olive tree from the lux
+  // layer; the entry keeps the one runner — the door mat that
+  // overlapped it and the second corner plant are gone)
   // the doors: the garage's back-wall door (the tall buildDoor —
   // the garage wall is 5.2 m) and a normal single door in here
   buildDoor(10.6,-9.9,0,'APARTMENT',false);
@@ -4495,18 +4515,23 @@ function buildApartment(){
     box(aw+0.17,ah+0.17,0.055,frameWood,0,0,0,g2,false);        // walnut frame
     box(aw+0.09,ah+0.09,0.06,giltTrim,0,0,0,g2,false);         // gilt trim, front proud of the frame
     var mat=new THREE.Mesh(new THREE.PlaneGeometry(aw+0.05,ah+0.05),matBoard);
-    mat.position.z=0.031; g2.add(mat);                          // cream mat
+    mat.position.z=0.037; g2.add(mat);                          // cream mat
     var cv=new THREE.Mesh(new THREE.PlaneGeometry(aw,ah),
       new THREE.MeshStandardMaterial({map:photoTex(path),roughness:0.82,envMapIntensity:0.35}));
-    cv.position.z=0.033; g2.add(cv);                            // the painting
-    box(0.17,0.028,0.006,giltTrim,0,-(ah/2+0.048),0.032,g2,false); // caption plate on the mat's lower border… centred under the art
-    box(Math.min(aw*0.55,0.62),0.03,0.035,giltTrim,0,ah/2+0.145,0.055,g2,false); // picture-light bar
-    var pg=glowSprite(0xffd9a0,0.85,0.13); pg.position.set(0,ah/2+0.13,0.14); g2.add(pg); // its warm spill
+    cv.position.z=0.045; g2.add(cv);                            // the painting — 8 mm steps, not 2: at phone depth precision the old stack flickered
+    box(0.17,0.028,0.006,giltTrim,0,-(ah/2+0.048),0.04,g2,false); // caption plate on the mat's lower border
+    // picture light: bar on two real arms off the frame top,
+    // not a brass bar hovering in the air over the painting
+    var lw=Math.min(aw*0.55,0.62);
+    [-lw/2+0.04,lw/2-0.04].forEach(function(ax){
+      var arm=box(0.012,0.012,0.11,giltTrim,ax,ah/2+0.1,0.05,g2,false); arm.rotation.x=-0.5;
+    });
+    box(lw,0.028,0.035,giltTrim,0,ah/2+0.125,0.095,g2,false);
   }
   framedArt('assets/art-starry.webp',-2.9,1.62,-25.24,Math.PI,1.32,1.04);   // Starry Night — north wall, west of the door
   framedArt('assets/art-pearl.webp',2.7,1.64,-25.24,Math.PI,0.82,0.97);     // Girl with a Pearl Earring — north wall, east of the door
-  framedArt('assets/art-wave.webp',-2.55,1.66,-32.76,0,1.42,0.97);          // The Great Wave — south wall, west of the window
-  framedArt('assets/art-apples.webp',5.47,1.7,-26.6,-Math.PI/2,1.14,0.91);  // The Basket of Apples — east wall, over the dresser
+  framedArt('assets/art-wave.webp',-2.0,1.66,-32.76,0,1.42,0.97);           // The Great Wave — centred over the record console it hangs above
+  framedArt('assets/art-apples.webp',5.455,1.7,-26.6,-Math.PI/2,1.14,0.91); // The Basket of Apples — east wall, over the dresser
 }
 /* v25 — the bong: clean beaker-style glass built from primitives
    (no download, ~14 small meshes, no shadows). Sits on the island
@@ -4736,109 +4761,105 @@ buildPolish(); buildApartment();
   var aisleLight=new THREE.PointLight(0xffc98a,13,13,1.8); aisleLight.position.set(0,3.75,5.6); scene.add(aisleLight);
 
   /* ================= APARTMENT ================= */
+  /* Polish pass: this layer used to dress every surface the
+     base room and the lux layer also dressed. It now owns
+     exactly its list — pendants, the kitchen's small kit, the
+     floor lamp, couch cushions, entry furniture, the bedroom
+     rug — each piece supported, inside its surface, and clear
+     of the lux layer's pieces. */
   // two brass pendants over the island + their warm light
   [-30.25,-29.15].forEach(function(pz){
-    rvCyl(0.01,0.01,0.72,rvBlackMetal,-3.55,2.34,pz,8);
+    rvCyl(0.008,0.008,0.72,rvBlackMetal,-3.55,2.34,pz,8);
     var sh2=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.17,0.15,18,1,true),
-      new THREE.MeshStandardMaterial({color:0x8a6a34,roughness:0.35,metalness:1,envMapIntensity:1.2,side:THREE.DoubleSide}));
+      new THREE.MeshStandardMaterial({color:0xb08d4f,roughness:0.38,metalness:0.85,envMapIntensity:1.2,side:THREE.DoubleSide}));
     sh2.position.set(-3.55,1.94,pz); scene.add(sh2);
     var b2=new THREE.Mesh(new THREE.SphereGeometry(0.032,12,10),rvBulb);
-    b2.position.set(-3.55,1.88,pz); scene.add(b2);
-    var g2=glowSprite(0xffc98a,0.95,0.3); g2.position.set(-3.55,1.88,pz); scene.add(g2);
+    b2.position.set(-3.55,1.885,pz); scene.add(b2);
   });
   var islandLight=new THREE.PointLight(0xffc98a,5.5,5.5,1.8); islandLight.position.set(-3.55,1.9,-29.7); scene.add(islandLight);
-  // kitchen, dressed: runner, board, knives, coffee, towels, pans
-  box(0.95,0.016,3.1,new THREE.MeshStandardMaterial({map:fabricTex,color:0x39545c,roughness:1}),-4.52,0.009,-29.7,scene,false);
-  var board2=box(0.02,0.42,0.34,new THREE.MeshStandardMaterial({color:0xb08c5a,roughness:0.7}),-5.42,1.13,-30.3,scene,false); board2.rotation.z=-0.18;
-  box(0.14,0.24,0.22,rvDarkWood,-5.12,1.03,-30.3);
-  [-30.37,-30.3,-30.23].forEach(function(kz){ box(0.02,0.09,0.03,rvBlackMetal,-5.12,1.18,kz,scene,false); });
-  box(0.26,0.3,0.28,rvBlackMetal,-5.18,1.06,-27.55);
-  rvCyl(0.045,0.045,0.11,new THREE.MeshStandardMaterial({color:0x2a3438,roughness:0.15,metalness:0.2}),-5.02,0.965,-27.55,12);
-  rvCyl(0.035,0.035,0.07,new THREE.MeshStandardMaterial({color:0xe8e6df,roughness:0.5}),-5.1,0.945,-27.2,12);
-  rvCyl(0.07,0.07,0.012,rvSteel,-5.32,0.916,-27.95,14);
-  rvCyl(0.055,0.055,0.24,new THREE.MeshStandardMaterial({color:0xf0eee8,roughness:0.9}),-5.32,1.03,-27.95,14);
-  rvCyl(0.025,0.025,0.12,new THREE.MeshStandardMaterial({color:0x2e6f6a,roughness:0.4}),-5.0,0.97,-28.15,10);
-  box(0.09,0.03,0.06,new THREE.MeshStandardMaterial({color:0xd8b93a,roughness:0.95}),-5.05,0.925,-28.55,scene,false);
-  rvCyl(0.13,0.13,0.035,rvBlackMetal,-5.16,0.928,-30.9,20);
-  box(0.16,0.015,0.03,rvBlackMetal,-4.98,0.93,-30.9,scene,false);
-  [[1.5,-32.4,0xff5a4a],[1.32,-32.15,0xffc93a],[1.62,-32.05,0x4a9e5a],[1.15,-32.35,0x4a7ec9],[1.45,-31.95,0xf2f0ea]].forEach(function(mg){
-    box(0.006,0.05,0.05,new THREE.MeshStandardMaterial({color:mg[2],roughness:0.5}),-4.7415,mg[0],mg[1],scene,false); }); // pro-review fix: magnets hovered 7 mm off the fridge face (-4.745) — now flush on it
-  // island top: fruit bowl + a potted herb by the bong
-  rvCyl(0.13,0.07,0.05,rvDarkSteel,-3.45,0.955,-29.35,18);
-  [[-3.5,0.99,-29.32,0xe07b24],[-3.4,0.99,-29.4,0xb03030],[-3.44,0.99,-29.26,0xe3c93a],[-3.52,0.985,-29.42,0x7aa63a],[-3.46,1.02,-29.35,0xe07b24]].forEach(function(f){
+  // kitchen: runner fitted to the lane, board + knives, coffee
+  // station ON the counter (the machine used to hang 16 cm off
+  // its north end with the mug floating in the air past it)
+  box(0.72,0.014,1.9,new THREE.MeshStandardMaterial({map:fabricTex,color:0x39545c,roughness:1}),-4.38,0.008,-29.7,scene,false);
+  var board2=box(0.02,0.42,0.32,new THREE.MeshStandardMaterial({color:0xb08c5a,roughness:0.7}),-5.43,1.12,-30.3,scene,false); board2.rotation.z=-0.14;
+  box(0.13,0.24,0.2,rvDarkWood,-5.16,1.03,-30.3);
+  [-30.37,-30.3,-30.23].forEach(function(kz){ box(0.018,0.09,0.028,rvBlackMetal,-5.16,1.19,kz,scene,false); });
+  box(0.24,0.3,0.24,rvBlackMetal,-5.24,1.06,-27.85);           // coffee machine, inside the counter's end
+  box(0.02,0.05,0.14,new THREE.MeshStandardMaterial({color:0x101216,emissive:0x51ff7a,emissiveIntensity:0.7,roughness:0.3}),-5.11,1.16,-27.85,scene,false);
+  rvCyl(0.042,0.048,0.1,new THREE.MeshStandardMaterial({color:0x2a3438,roughness:0.15,metalness:0.2}),-5.03,0.96,-27.85,12); // carafe
+  rvCyl(0.034,0.03,0.07,new THREE.MeshStandardMaterial({color:0xe8e6df,roughness:0.5}),-5.0,0.945,-27.65,12);  // mug, on the quartz
+  rvCyl(0.024,0.024,0.13,new THREE.MeshStandardMaterial({color:0x2e6f6a,roughness:0.4}),-5.38,0.975,-28.64,10); // soap pump on the sink rim
+  rvCyl(0.125,0.125,0.035,rvBlackMetal,-5.18,0.936,-30.98,20); // pan on the cooktop
+  box(0.15,0.014,0.028,rvBlackMetal,-5.0,0.94,-30.98,scene,false);
+  [[1.52,-32.02,0xff5a4a],[1.36,-31.96,0xffc93a],[1.64,-31.92,0x4a9e5a]].forEach(function(mg){
+    box(0.006,0.045,0.045,new THREE.MeshStandardMaterial({color:mg[2],roughness:0.5}),-4.74,mg[0],mg[1],scene,false); }); // three magnets, clear of the handles and dispenser
+  // island centre: the fruit bowl (bong south, one setting north)
+  rvCyl(0.13,0.07,0.05,rvDarkSteel,-3.68,0.955,-29.78,18);
+  [[-3.73,0.99,-29.75,0xe07b24],[-3.63,0.99,-29.83,0xb03030],[-3.67,0.99,-29.69,0xe3c93a],[-3.75,0.985,-29.85,0x7aa63a],[-3.69,1.02,-29.78,0xe07b24]].forEach(function(f){
     var s=new THREE.Mesh(new THREE.SphereGeometry(0.034,12,10),
       new THREE.MeshStandardMaterial({color:f[3],roughness:0.45}));
     s.position.set(f[0],f[1],f[2]); scene.add(s);
   });
-  rvPlant(-3.3,0.93,-30.42,0.55);
-  // living room: floor lamp, books + remote on the coffee table,
-  // a throw over the couch arm, cushions, soundbar, a big plant
-  rvCyl(0.14,0.15,0.02,rvBlackMetal,-0.55,0.01,-30.5,16);
-  rvCyl(0.016,0.016,1.5,rvBlackMetal,-0.55,0.77,-30.5,8);
+  // living room: floor lamp by the couch's south arm, two
+  // cushions at the couch ends (the middle seat stays clear —
+  // that is where he sits), one folded throw, the soundbar
+  rvCyl(0.13,0.14,0.02,rvBlackMetal,-0.55,0.01,-30.55,16);
+  rvCyl(0.014,0.014,1.5,rvBlackMetal,-0.55,0.77,-30.55,8);
   var lampShade=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.14,0.2,16,1,true),
     new THREE.MeshStandardMaterial({color:0xf5e6c8,emissive:0xffc37a,emissiveIntensity:0.35,roughness:0.8,side:THREE.DoubleSide}));
-  lampShade.position.set(-0.55,1.58,-30.5); scene.add(lampShade);
-  var lg=glowSprite(0xffc37a,0.85,0.22); lg.position.set(-0.55,1.58,-30.5); scene.add(lg);
-  addCollider(-0.55,-30.5,0.16,0.16);
-  rvBooks(1.58,0.385,-29.25,2,0.2);
-  box(0.16,0.02,0.05,rvBlackMetal,1.95,0.395,-28.8,scene,false);
-  box(0.7,0.03,0.3,new THREE.MeshStandardMaterial({map:fabricTex,color:0xd2691e,roughness:0.95}),0.35,0.795,-27.86,scene,false);
-  var cush1=box(0.34,0.34,0.12,new THREE.MeshStandardMaterial({map:fabricTex,color:0x2e6f6a,roughness:1}),0.18,0.82,-29.55,scene,false); cush1.rotation.z=0.16; cush1.rotation.x=-0.2;
-  var cush2=box(0.34,0.34,0.12,new THREE.MeshStandardMaterial({map:fabricTex,color:0xc9a24d,roughness:1}),0.18,0.82,-28.45,scene,false); cush2.rotation.z=0.13; cush2.rotation.x=0.18;
-  box(0.16,0.06,1.35,new THREE.MeshStandardMaterial({color:0x0c0c0e,roughness:0.3,metalness:0.3}),5.2,0.455,-28.9,scene,false);
-  box(0.012,0.012,0.012,new THREE.MeshStandardMaterial({color:0x0a1a0a,emissive:0x51ff7a,emissiveIntensity:2}),5.11,0.455,-28.9,scene,false);
-  rvPlant(-0.75,0,-32.35,1.5); addCollider(-0.75,-32.35,0.24,0.24);
-  // entry: shoe rack with three pairs, coat hooks + jacket, mirror
+  lampShade.position.set(-0.55,1.58,-30.55); scene.add(lampShade);
+  addCollider(-0.55,-30.55,0.15,0.15);
+  var cush1=box(0.14,0.38,0.38,new THREE.MeshStandardMaterial({map:fabricTex,color:0x1f4d43,roughness:1}),0.27,0.79,-29.8,scene,false); cush1.rotation.z=0.13;
+  var cush2=box(0.14,0.38,0.38,new THREE.MeshStandardMaterial({map:fabricTex,color:0x8a5632,roughness:1}),0.27,0.79,-28.2,scene,false); cush2.rotation.z=0.13;
+  // folded throw over the south arm: a flat top and one clean
+  // drop, in place of the tilted orange slabs that used to
+  // float over the couch back and arm
+  var throwMat=new THREE.MeshStandardMaterial({map:fabricTex,color:0xb85c2e,roughness:0.95});
+  box(0.52,0.025,0.26,throwMat,0.35,0.795,-30.14,scene,false);
+  box(0.52,0.34,0.02,throwMat,0.35,0.62,-30.275,scene,false);
+  box(0.14,0.06,1.35,new THREE.MeshStandardMaterial({color:0x0c0c0e,roughness:0.3,metalness:0.3}),5.16,0.455,-28.9,scene,false); // soundbar
+  box(0.012,0.012,0.012,new THREE.MeshStandardMaterial({color:0x0a1a0a,emissive:0x51ff7a,emissiveIntensity:2}),5.085,0.455,-28.9,scene,false);
+  // entry: shoe rack (shoes low, top kept for keys + mail),
+  // coat rail, and a mirror that faces the room — its face
+  // used to be turned into the wall, leaving an empty ring
   box(0.95,0.03,0.3,rvDarkWood,-1.6,0.12,-25.38); box(0.95,0.03,0.3,rvDarkWood,-1.6,0.42,-25.38);
-  box(0.03,0.45,0.3,rvDarkWood,-2.06,0.225,-25.38,scene,false); box(0.03,0.45,0.3,rvDarkWood,-1.14,0.225,-25.38,scene,false); // pro-review fix: the two shelf boards hovered — no legs, no sides, and the whole rack floated 0.37 m off the north wall. Side panels ground it and it now stands against the wall (back edge -25.23 at the -25.2 face)
-  [[0xe8e6df,0.135,-1.85],[0xb03030,0.135,-1.38],[0x22242a,0.435,-1.62]].forEach(function(sh3){
-    box(0.09,0.07,0.26,new THREE.MeshStandardMaterial({color:sh3[0],roughness:0.7}),sh3[2]-0.06,sh3[1]+0.035,-25.38,scene,false);
-    box(0.09,0.07,0.26,new THREE.MeshStandardMaterial({color:sh3[0],roughness:0.7}),sh3[2]+0.06,sh3[1]+0.035,-25.38,scene,false);
+  box(0.03,0.45,0.3,rvDarkWood,-2.06,0.225,-25.38,scene,false); box(0.03,0.45,0.3,rvDarkWood,-1.14,0.225,-25.38,scene,false);
+  [[0xe8e6df,-1.85],[0xb03030,-1.38]].forEach(function(sh3){
+    box(0.09,0.07,0.26,new THREE.MeshStandardMaterial({color:sh3[0],roughness:0.7}),sh3[1]-0.06,0.17,-25.38,scene,false);
+    box(0.09,0.07,0.26,new THREE.MeshStandardMaterial({color:sh3[0],roughness:0.7}),sh3[1]+0.06,0.17,-25.38,scene,false);
   });
   addCollider(-1.6,-25.38,0.52,0.2);
-  box(0.7,0.07,0.04,rvDarkWood,1.02,1.72,-25.225,scene,false); // pro-review fix: the coat bar floated 4 cm off the wall face — now 5 mm proud of it, with the pegs passing through it
-  [0.82,1.02,1.22].forEach(function(px){ var peg=rvCyl(0.014,0.014,0.09,rvBrass,px,1.68,-25.22,8); peg.rotation.x=Math.PI/2; });
-  box(0.36,0.58,0.1,new THREE.MeshStandardMaterial({color:0x33414f,roughness:0.95}),1.02,1.32,-25.3,scene,false);
+  box(0.7,0.07,0.03,rvDarkWood,1.02,1.74,-25.216,scene,false); // coat rail
+  [0.82,1.02,1.22].forEach(function(px){ var peg=rvCyl(0.013,0.013,0.1,rvBrass,px,1.74,-25.27,8); peg.rotation.x=Math.PI/2; });
   var mirrorFace=new THREE.Mesh(new THREE.CircleGeometry(0.3,26),
-    new THREE.MeshStandardMaterial({color:0xcfdce6,roughness:0.06,metalness:1,envMapIntensity:1.7}));
-  mirrorFace.position.set(1.84,1.66,-25.22); scene.add(mirrorFace);
-  var mirrorRim=new THREE.Mesh(new THREE.TorusGeometry(0.31,0.025,10,30),rvBrass);
-  mirrorRim.position.set(1.84,1.66,-25.22); scene.add(mirrorRim);
-  // a shelf over the dresser run: standing books + a vase
-  box(1.1,0.04,0.24,rvDarkWood,4.35,1.98,-25.24,scene,false);
-  [0x7a2e2a,0x2a4a6b,0xc9a24d,0x3f5a3a].forEach(function(c,i){
-    box(0.04,0.26,0.16,new THREE.MeshStandardMaterial({color:c,roughness:0.8}),4.02+i*0.055,2.13,-25.24,scene,false); });
-  rvCyl(0.05,0.065,0.2,new THREE.MeshStandardMaterial({color:0x2e6f6a,roughness:0.5}),4.62,2.1,-25.24,12);
-  // window sill: two books + a tiny plant in the city light
-  rvBooks(2.62,0.96,-32.83,2,0.1);
-  rvPlant(0.45,0.96,-32.83,0.5);
-  // bedroom: rug under the bed, throw at the foot, extra pillow,
-  // an alarm clock + water glass on the nightstand, dresser
-  // dressing, and a laundry basket in the corner
-  box(2.9,0.016,2.3,new THREE.MeshStandardMaterial({map:fabricTex,color:0x5a6a7a,roughness:1}),4.0,0.009,-31.6,scene,false); // pro-review fix: the first cut (2.6x3.0 at -31.3) ran z -32.8..-29.8 — half a metre of rug sliced THROUGH the north partition into the living room and 0.15 into the east wall. Fitted to the room now: x 2.55..5.45, z -32.75..-30.45, clear of both partitions and the east wall, still proud of the bed on the walkway side
-  box(1.5,0.03,0.4,new THREE.MeshStandardMaterial({map:fabricTex,color:0xd2691e,roughness:0.95}),4.55,0.545,-30.68,scene,false); // pro-review fix: was centred -30.52, cantilevering 0.13 past the mattress foot with air under the overhang — now lies fully on the blanket (blanket spans z -31.72..-30.46)
-  var xp=box(0.5,0.1,0.34,new THREE.MeshStandardMaterial({color:0xfaf7f0,roughness:0.95}),4.55,0.53,-32.08,scene,false); xp.rotation.x=0.15;
+    new THREE.MeshStandardMaterial({color:0xc3d2dc,roughness:0.08,metalness:0.55,envMapIntensity:1.5}));
+  mirrorFace.rotation.y=Math.PI; mirrorFace.position.set(1.84,1.66,-25.228); scene.add(mirrorFace);
+  var mirrorRim=new THREE.Mesh(new THREE.TorusGeometry(0.31,0.022,10,30),rvBrass);
+  mirrorRim.position.set(1.84,1.66,-25.228); scene.add(mirrorRim);
+  // one small plant on the living window sill
+  rvPlant(0.42,0.96,-32.83,0.45);
+  // bedroom: rug fitted to the room, alarm clock, laundry basket
+  box(2.9,0.016,2.3,new THREE.MeshStandardMaterial({map:fabricTex,color:0x5a6a7a,roughness:1}),4.0,0.009,-31.6,scene,false);
   var alarmTex=makeTex(128,64,function(g,w,h){
     g.fillStyle='#050807'; g.fillRect(0,0,w,h);
     g.fillStyle='#51ff7a'; g.font='700 42px Courier New, monospace'; g.textAlign='center';
     g.fillText('7:42',w/2,45);
   });
-  box(0.045,0.1,0.17,rvBlackMetal,3.32,0.475,-32.52,scene,false);
+  box(0.045,0.1,0.17,rvBlackMetal,3.32,0.47,-32.36,scene,false);
   var alarmFace=new THREE.Mesh(new THREE.PlaneGeometry(0.15,0.08),
     new THREE.MeshStandardMaterial({map:alarmTex,emissive:0xffffff,emissiveMap:alarmTex,emissiveIntensity:0.7,color:0x222222}));
-  alarmFace.rotation.y=Math.PI/2; alarmFace.position.set(3.345,0.475,-32.52); scene.add(alarmFace);
-  rvCyl(0.03,0.03,0.09,new THREE.MeshPhysicalMaterial({color:0xd6ecec,transparent:true,opacity:0.3,roughness:0.08,envMapIntensity:1.4}),3.05,0.465,-32.58,12);
-  rvBooks(5.3,0.8,-26.15,2,-0.3);
-  rvPlant(5.26,0.8,-27.02,0.6);
-  box(0.03,0.24,0.3,new THREE.MeshStandardMaterial({color:0x2b1d12,roughness:0.5}),5.4,0.93,-26.62,scene,false);
+  alarmFace.rotation.y=Math.PI/2; alarmFace.position.set(3.347,0.47,-32.36); scene.add(alarmFace);
+  // dresser: plant south, framed photo centre (tray north, lux)
+  rvPlant(5.26,0.8,-27.16,0.55);
+  box(0.03,0.24,0.3,new THREE.MeshStandardMaterial({color:0x2b1d12,roughness:0.5}),5.4,0.93,-26.66,scene,false);
   var miniArt=new THREE.Mesh(new THREE.PlaneGeometry(0.24,0.17),
     new THREE.MeshStandardMaterial({map:photoTex('assets/poster-civic.webp'),roughness:0.6}));
-  miniArt.rotation.y=-Math.PI/2; miniArt.position.set(5.38,0.93,-26.62); scene.add(miniArt);
-  rvCyl(0.24,0.2,0.5,new THREE.MeshStandardMaterial({map:fabricTex,color:0x9ea5ac,roughness:1}),2.62,0.25,-32.58,16);
-  var heap=new THREE.Mesh(new THREE.SphereGeometry(0.19,12,10),
+  miniArt.rotation.y=-Math.PI/2; miniArt.position.set(5.382,0.93,-26.66); scene.add(miniArt);
+  rvCyl(0.23,0.19,0.5,new THREE.MeshStandardMaterial({map:fabricTex,color:0x9ea5ac,roughness:1}),2.64,0.25,-32.56,16);
+  var heap=new THREE.Mesh(new THREE.SphereGeometry(0.18,12,10),
     new THREE.MeshStandardMaterial({color:0xe8e6df,roughness:1}));
-  heap.scale.y=0.5; heap.position.set(2.62,0.5,-32.58); scene.add(heap);
-  addCollider(2.62,-32.58,0.27,0.24);
+  heap.scale.y=0.5; heap.position.set(2.64,0.5,-32.56); scene.add(heap);
+  addCollider(2.64,-32.56,0.26,0.24);
 
   renderer.shadowMap.needsUpdate=true;
 })();
@@ -4883,7 +4904,7 @@ var ApartmentLux=(function(){
     return m;
   }
   var walnut=M(0x4a3421,0.55), walnutDark=M(0x2e2015,0.5), blackMetal=M(0x17181c,0.5,0.6),
-      brass=M(0xb08d4f,0.3,1), chrome=M(0xc9ccd0,0.28,0.85), steel=M(0x8f959c,0.38,0.85),
+      brass=M(0xb08d4f,0.34,0.72), chrome=M(0xc9ccd0,0.28,0.8), steel=M(0x8f959c,0.38,0.8),
       cream=M(0xf2ebdb,0.92), boucle=M(0xe6ded0,1), emerald=M(0x1f4d43,0.95),
       cognac=M(0x8a5632,0.65), rust=M(0xb85c2e,0.9), charcoal=M(0x2a2c30,0.85),
       mirror=M(0xbfd0da,0.08,1), concrete=M(0x55585e,0.9),
@@ -5120,15 +5141,19 @@ var ApartmentLux=(function(){
 
   /* ================= ARCHITECTURE + LIGHT ================= */
   /* walnut slat media wall behind the TV (east wall) */
-  B(0.03,2.7,2.95,walnutDark,5.485,1.35,-28.9);
+  B(0.04,2.7,2.95,walnutDark,5.478,1.35,-28.9); /* in front of the crown/baseboard, or they dash through the slat gaps */
   var slats=[];
   for(var sz=-30.28;sz<=-27.52;sz+=0.092) slats.push([5.45,1.35,sz,0.045,2.7,0.055]);
   inst(unitBox,walnut,slats);
-  ledStrip(0.025,2.6,0.025,5.42,1.35,-30.36,0xffc98a);
-  ledStrip(0.025,2.6,0.025,5.42,1.35,-27.44,0xffc98a);
-  ledStrip(0.025,0.025,2.95,5.42,2.64,-28.9,0xffc98a);
-  /* TV bias light + the richer screen (same interactable) */
-  ledStrip(0.02,1.14,2.06,5.47,1.3,-28.9,0x37c8ff,true);
+  /* Two warm LED lines BESIDE the panel, on the plaster. The
+     old set ran across the slats and a cyan bias box sat
+     interpenetrating them behind the TV, so every strip
+     showed as flickering dashes sawn up by the slat gaps —
+     the glitching wall he reported. Nothing crosses a slat
+     now, and the TV hangs flush on the slat faces. */
+  ledStrip(0.02,2.56,0.02,5.47,1.35,-30.46,0xffc98a);
+  ledStrip(0.02,2.56,0.02,5.47,1.35,-27.34,0xffc98a);
+  /* the richer screen (same interactable) */
   if(APT.tvMat){ APT.tvMat.map=tvTex2; APT.tvMat.emissiveMap=tvTex2; APT.tvMat.needsUpdate=true; }
   /* tray ceilings: soffit frame + LED cove + recessed cans */
   function tray(cx,cz,w,d){
@@ -5168,7 +5193,14 @@ var ApartmentLux=(function(){
   }
   ceilingFan(1.7,-28.9,0.62,2.4);
   ceilingFan(3.95,-31.55,0.5,-2.0);
-  /* wall panel molding + the small realism layer */
+  /* Wall trim + the small realism layer. The old pass put
+     panel frames, outlets, thermostat, tablet and vent at
+     z -25.185 — inside the north wall, whose room face is
+     -25.2 — so they were buried, with coplanar faces
+     flickering through the plaster; and the frames that did
+     show crossed the art, fridge and furniture. One panel
+     survives, around the neon it was framing; every small
+     fitting now sits proud of the wall it belongs to. */
   var molding=[];
   function panelFrame(cx,cy,cz,w,h,ry){
     var t=0.035,d=0.018;
@@ -5179,30 +5211,28 @@ var ApartmentLux=(function(){
       molding.push([wx,cy+ly,wz,b[2],b[3],d,ry,0,0]);
     });
   }
-  panelFrame(-3.25,1.32,-25.185,2.7,2.0,0);
-  panelFrame(3.4,1.32,-25.185,3.0,2.0,0);
-  panelFrame(-2.9,1.32,-32.785,4.4,2.0,0);
-  panelFrame(2.215,1.32,-31.55,2.2,2.0,Math.PI/2); /* partition, living face */
+  panelFrame(2.23,1.42,-31.55,2.05,1.75,Math.PI/2); /* partition, living face, around the neon */
   inst(unitBox,cream,molding);
   var outlets=[];
-  [[-1.25,0.34,-25.19,0],[1.55,0.34,-25.19,0],[4.6,0.34,-25.19,0],
-   [-5.49,1.12,-29.0,Math.PI/2],[-5.49,1.12,-31.9,Math.PI/2],
-   [5.49,0.34,-27.2,Math.PI/2],[2.42,0.34,-30.9,Math.PI/2],[4.2,0.34,-30.375,0]
+  [[-1.25,0.34,-25.208,0],[4.6,0.34,-25.208,0],
+   [-5.462,1.12,-29.2,Math.PI/2],
+   [5.492,0.34,-27.62,Math.PI/2],[2.368,0.34,-30.72,Math.PI/2]
   ].forEach(function(o){ outlets.push([o[0],o[1],o[2],0.085,0.13,0.015,o[3],0,0]); });
   inst(unitBox,cream,outlets);
-  B(0.13,0.09,0.025,blackMetal,2.38,1.52,-25.185);            /* thermostat */
-  PL(0.1,0.06,emissive(0x37c8ff,1.2),2.38,1.52,-25.17,Math.PI);
-  B(0.27,0.35,0.03,blackMetal,-0.82,1.52,-25.185);            /* smart-home tablet */
-  PL(0.24,0.32,new THREE.MeshStandardMaterial({map:tabletTex,emissive:0xffffff,
+  /* smart-home tablet + thermostat beside the entry door,
+     mounted on the wall face like real fittings */
+  B(0.24,0.32,0.025,blackMetal,-0.95,1.5,-25.213);
+  PL(0.21,0.29,new THREE.MeshStandardMaterial({map:tabletTex,emissive:0xffffff,
     emissiveMap:tabletTex,emissiveIntensity:0.85,color:0x333333,roughness:0.3}),
-    -0.82,1.52,-25.168,Math.PI);
-  CY(0.055,0.035,cream,-3.0,2.685,-26.3);                     /* smoke detector */
-  SP(0.008,emissive(0xff3b30,2),-3.0,2.665,-26.3);
-  B(0.62,0.16,0.03,charcoal,-4.75,2.46,-25.185);              /* AC vent */
+    -0.95,1.5,-25.228,Math.PI);
+  B(0.12,0.085,0.02,blackMetal,-1.3,1.56,-25.211);
+  PL(0.09,0.055,emissive(0x37c8ff,1.2),-1.3,1.56,-25.224,Math.PI);
+  CY(0.055,0.035,cream,-3.0,2.68,-26.3);                      /* smoke detector */
+  SP(0.008,emissive(0xff3b30,2),-3.0,2.66,-26.3);
+  B(0.62,0.15,0.025,cream,-4.7,2.48,-25.213);                 /* AC vent, plaster-coloured */
   var ventBars=[];
-  for(var vb=0;vb<4;vb++) ventBars.push([-4.75,2.405+vb*0.037,-25.165,0.56,0.012,0.01]);
+  for(var vb=0;vb<4;vb++) ventBars.push([-4.7,2.43+vb*0.034,-25.23,0.56,0.01,0.008]);
   inst(unitBox,steel,ventBars);
-  B(0.5,0.02,0.16,steel,-3.35,0.012,-32.55);                   /* floor register */
 
   /* ================= WINDOW, BALCONY, CITY ================= */
   function wavyCurtain(w,h,mat,x,y,z,amp,freq){
@@ -5214,14 +5244,21 @@ var ApartmentLux=(function(){
     geo.computeVertexNormals();
     var m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); scene.add(m); return m;
   }
-  var sheerMat=new THREE.MeshStandardMaterial({color:0xf4f1ea,transparent:true,opacity:0.26,
-    roughness:0.9,side:THREE.DoubleSide,depthWrite:false});
-  wavyCurtain(3.05,1.58,sheerMat,1.6,1.62,-32.73,0.035,11);
+  /* One set of curtains, hung for the room as built: the
+     bedroom partition (x 2.24) cuts the window, so the living
+     side gets a rod that ends at the partition with a drape
+     stacked at each end, and the bedroom's slice gets a linen
+     roller blind. The old sheer, rod and east drape all ran
+     straight through the partition, and the east drape hung
+     over the nightstand and sconce. */
   var velvet=M(0x27443c,1); velvet.map=fabricTex; velvet.side=THREE.DoubleSide;
-  wavyCurtain(0.58,2.48,velvet,-0.3,1.28,-32.6,0.07,16);
-  wavyCurtain(0.58,2.48,velvet,3.5,1.28,-32.6,0.07,16);
-  CY(0.016,4.35,brass,1.6,2.56,-32.6,0,Math.PI/2);
-  SP(0.035,brass,-0.6,2.56,-32.6); SP(0.035,brass,3.8,2.56,-32.6);
+  wavyCurtain(0.48,2.44,velvet,-0.14,1.30,-32.62,0.055,18);
+  wavyCurtain(0.4,2.44,velvet,2.02,1.30,-32.62,0.055,18);
+  CY(0.014,2.67,brass,0.905,2.56,-32.62,0,Math.PI/2);
+  SP(0.032,brass,-0.46,2.56,-32.62);
+  CY(0.032,0.86,cream,2.78,2.4,-32.71,0,Math.PI/2);          /* bedroom roller blind */
+  B(0.82,0.4,0.012,M(0xe6ded0,0.95),2.78,2.18,-32.71);
+  B(0.82,0.025,0.02,brass,2.78,1.975,-32.71);
   /* balcony outside the glass */
   B(3.9,0.09,1.05,concrete,1.6,0.86,-33.48);
   CY(0.025,3.7,blackMetal,1.6,1.94,-33.95,0,Math.PI/2);
@@ -5237,11 +5274,8 @@ var ApartmentLux=(function(){
       0.17,0.15,0.17,0,0,0,gi%2?0x47884a:0x2f6b34]);
     inst(unitSph,M(0xffffff,0.9),greens);
   });
-  [0.95,2.3].forEach(function(cx2){ /* lounge chairs, silhouetted */
-    B(0.55,0.07,0.62,charcoal,cx2,1.08,-33.5,0,0.1);
-    B(0.55,0.72,0.07,charcoal,cx2,1.38,-33.78,0,-0.5);
-    B(0.5,0.04,0.5,blackMetal,cx2,0.93,-33.5);
-  });
+  /* (the grey lounge-chair slabs that blocked the city view
+     are gone — planters, railing, string lights, skyline) */
   var stringPts=[],bulbs=[];
   for(var si=0;si<=40;si++){
     var sx=-0.1+si*(3.4/40), sy=2.42-Math.sin(si/40*Math.PI)*0.3;
@@ -5271,14 +5305,20 @@ var ApartmentLux=(function(){
     -7,0.55,-34.56,0.32);
 
   /* ================= LIVING ROOM ================= */
-  /* linear fireplace in the TV console + flicker light */
-  B(0.07,0.34,1.66,blackMetal,4.94,0.22,-28.9);
+  /* linear fireplace in the TV console + flicker light. The
+     flame plane used to sit exactly on the firebox's front
+     face (both x 4.905) behind a glass sheet, so it
+     z-fought and mostly vanished head-on. Insert a step
+     proud of the console, flame a clear step in front of the
+     insert, steel trim, no glass. */
+  B(0.05,0.3,1.7,blackMetal,4.95,0.21,-28.9);
   var emberMat=emissive(0xff6a2a,1.8);
-  B(0.03,0.035,1.5,emberMat,4.9,0.085,-28.9);
+  B(0.02,0.028,1.52,emberMat,4.922,0.082,-28.9);
   var flameMat=new THREE.MeshBasicMaterial({map:flameTex,transparent:true,
     depthWrite:false,side:THREE.DoubleSide});
-  PL(1.52,0.27,flameMat,4.905,0.235,-28.9,-Math.PI/2);
-  PL(1.58,0.32,glassMat,4.885,0.22,-28.9,-Math.PI/2);
+  PL(1.52,0.24,flameMat,4.916,0.21,-28.9,-Math.PI/2);
+  B(0.012,0.018,1.74,steel,4.922,0.368,-28.9);
+  B(0.012,0.018,1.74,steel,4.922,0.052,-28.9);
   flameLight=new THREE.PointLight(0xff8a4a,2.6,4.2,1.9);
   flameLight.position.set(4.55,0.45,-28.9); scene.add(flameLight);
   /* speaker cones + VU meters on the stereo (left end of the
@@ -5294,52 +5334,49 @@ var ApartmentLux=(function(){
       -5.0,0.955,-31.62+vu*0.016);
     bar.userData.ph=vu*0.7; anim.vu.push(bar);
   }
-  B(0.09,0.42,0.05,cream,5.16,0.66,-27.66,0,0,0.06);          /* game console */
-  B(0.05,0.4,0.035,blackMetal,5.16,0.65,-27.66);
-  B(0.09,0.42,0.05,cream,5.16,0.66,-27.6,0,0,-0.06);
-  B(0.24,0.045,0.17,blackMetal,5.18,0.465,-30.08);            /* router */
-  CY(0.008,0.24,blackMetal,5.1,0.6,-30.14,0.3);
-  CY(0.008,0.24,blackMetal,5.26,0.6,-30.02,-0.3);
+  /* game console + router, both ON the TV stand — they used
+     to hang off its north and south ends respectively */
+  CY(0.11,0.015,blackMetal,5.16,0.428,-27.98);
+  B(0.24,0.38,0.055,blackMetal,5.16,0.625,-27.98);
+  B(0.26,0.42,0.014,cream,5.16,0.645,-28.02);
+  B(0.26,0.42,0.014,cream,5.16,0.645,-27.94);
+  ledStrip(0.012,0.3,0.012,5.045,0.63,-27.98,0x37c8ff);
+  B(0.22,0.04,0.15,blackMetal,5.18,0.44,-29.86);              /* router */
+  CY(0.007,0.2,blackMetal,5.24,0.56,-29.91,0.25);
+  CY(0.007,0.2,blackMetal,5.24,0.56,-29.81,-0.25);
   routerLed=emissive(0x51ff7a,2);
-  SP(0.012,routerLed,5.05,0.47,-30.08);
-  /* couch dressing: piping, legs, throw, lumbar pillow */
-  var couchLegs=[];
-  [[0.02,-30.05],[0.68,-30.05],[0.02,-27.95],[0.68,-27.95]].forEach(function(l){
-    couchLegs.push([l[0],0.035,l[1],0.045,0.07,0.045]);
-  });
-  inst(unitCyl,walnutDark,couchLegs);
-  CY(0.014,2.2,rust,0.83,0.5,-29,Math.PI/2);
-  var throwB=B(0.5,0.035,0.85,rust,-0.02,1.11,-28.35,0.12,0,0.1);
-  B(0.035,0.55,0.8,rust,-0.2,0.85,-28.35,0.12,0,0.05);
-  var lumbar=B(0.16,0.3,0.62,emerald,0.16,0.78,-29,0,0,0.14);
-  /* round boucle ottoman + tray, marble side table */
-  CY(0.34,0.4,boucle,2.62,0.2,-29);
-  CY(0.3,0.025,walnut,2.62,0.415,-29);
-  CY(0.035,0.09,cream,2.5,0.475,-29.12);
-  B(0.2,0.025,0.15,M(0x2a4a6b,0.8),2.74,0.44,-28.86,0.4);
-  addCollider(2.62,-29,0.37,0.37);
-  CY(0.24,0.03,marble,0.35,0.58,-27.32);
-  CY(0.025,0.56,brass,0.35,0.29,-27.32);
-  CY(0.16,0.025,brass,0.35,0.015,-27.32);
-  plant(0.28,0.6,-27.4,0.42,0x2e6f6a);
-  CY(0.04,0.07,rust,0.46,0.635,-27.22);
-  addCollider(0.35,-27.32,0.26,0.26);
-  /* coffee-table dressing: tray, candle, controller, magazines */
-  B(0.42,0.025,0.3,walnutDark,1.78,0.4,-29.28,0.08);
-  CY(0.045,0.09,cream,1.68,0.46,-29.34);
-  candleFlame=SP(0.014,emissive(0xffc37a,3),1.68,0.53,-29.34,0.7,1.6,0.7);
-  var ctrl=B(0.16,0.045,0.1,blackMetal,1.92,0.435,-29.2,-0.4,0,0.06);
-  SP(0.02,charcoal,1.88,0.465,-29.22); SP(0.02,charcoal,1.96,0.465,-29.16);
+  SP(0.011,routerLed,5.065,0.445,-29.86);
+  /* (couch cushions + throw live in the revamp layer; the
+     piping line, buried legs, tilted throws and the lumbar
+     pillow in his seat are gone) */
+  /* boucle ottoman as the couch's chaise foot, out of the
+     TV walkway it used to block; marble side table north */
+  CY(0.32,0.38,boucle,0.35,0.19,-30.68);
+  CY(0.32,0.035,M(0xd8cfbc,1),0.35,0.395,-30.68);
+  addCollider(0.35,-30.68,0.34,0.34);
+  CY(0.23,0.028,marble,0.35,0.58,-27.32);
+  CY(0.022,0.55,brass,0.35,0.29,-27.32);
+  CY(0.15,0.025,brass,0.35,0.015,-27.32);
+  plant(0.29,0.595,-27.38,0.34,0x2e6f6a);
+  CY(0.036,0.07,rust,0.45,0.63,-27.22);
+  addCollider(0.35,-27.32,0.25,0.25);
+  /* coffee table, one set: tray with candle + controller,
+     magazines, a mug on a coaster — all inside the top */
+  B(0.4,0.022,0.28,walnutDark,1.78,0.397,-29.3);
+  CY(0.042,0.085,cream,1.66,0.45,-29.38);
+  candleFlame=SP(0.014,emissive(0xffc37a,3),1.66,0.515,-29.38,0.7,1.6,0.7);
+  var ctrl=B(0.15,0.04,0.095,blackMetal,1.9,0.428,-29.24,-0.35);
+  SP(0.018,charcoal,1.865,0.455,-29.27); SP(0.018,charcoal,1.935,0.455,-29.21);
   var mags=[];
   [0xc23b2e,0x2456a6,0xe8b23a].forEach(function(c,i){
-    mags.push([1.66,0.395+i*0.012,-28.68,0.24,0.01,0.32,(i-1)*0.16,0,0,c]);
+    mags.push([1.64,0.392+i*0.011,-28.66,0.23,0.009,0.3,(i-1)*0.1,0,0,c]);
   });
   inst(unitBox,M(0xffffff,0.65),mags);
-  CY(0.05,0.008,brass,1.98,0.39,-28.62);
-  /* neon sign on the partition's living face */
-  PL(1.85,0.7,new THREE.MeshBasicMaterial({map:neonTex,transparent:true,
-    depthWrite:false,side:THREE.DoubleSide}),2.2,1.78,-31.55,-Math.PI/2);
-  ledStrip(0.02,0.02,2.2,2.22,2.32,-31.55,0xff4fa3,true);
+  CY(0.055,0.008,brass,1.96,0.39,-28.66);
+  CY(0.038,0.075,cream,1.96,0.43,-28.66);
+  /* neon sign inside its panel frame, no strip across the trim */
+  PL(1.8,0.68,new THREE.MeshBasicMaterial({map:neonTex,transparent:true,
+    depthWrite:false,side:THREE.DoubleSide}),2.208,1.52,-31.55,-Math.PI/2);
 
   /* ================= AQUARIUM DIVIDER ================= */
   B(0.48,0.55,2.02,walnutDark,-0.85,0.275,-29);
@@ -5348,23 +5385,22 @@ var ApartmentLux=(function(){
   CY(0.012,0.3,brass,-1.12,0.3,-29.06);
   CY(0.012,0.3,brass,-1.12,0.3,-28.94);
   B(0.52,0.04,2.06,blackMetal,-0.85,0.57,-29);
-  PL(1.94,0.62,new THREE.MeshStandardMaterial({map:tankTex,emissive:0xffffff,
-    emissiveMap:tankTex,emissiveIntensity:0.55,color:0x666666,roughness:0.7}),
-    -0.63,0.9,-29,-Math.PI/2);
-  var waterMat=new THREE.MeshPhysicalMaterial({color:0x2a7a9e,transparent:true,opacity:0.32,
+  /* no backdrop sheet: a divider tank is see-through, and the
+     old one hung on the couch side of the glass anyway */
+  var waterMat=new THREE.MeshPhysicalMaterial({color:0x2a7a9e,transparent:true,opacity:0.17,
     roughness:0.1,envMapIntensity:1.2,depthWrite:false});
   B(0.42,0.6,1.94,waterMat,-0.85,0.9,-29);
   B(0.46,0.64,1.98,glassMat,-0.85,0.9,-29);
   B(0.4,0.05,1.9,M(0xcbb894,0.95),-0.85,0.615,-29);
-  B(0.5,0.05,2.04,blackMetal,-0.85,1.245,-29);
-  ledStrip(0.3,0.02,1.86,-0.85,1.215,-29,0x9fe8ff);
+  B(0.48,0.035,2.0,blackMetal,-0.85,1.238,-29);
+  ledStrip(0.26,0.015,1.84,-0.85,1.212,-29,0x9fe8ff);
   var rocks=[];
   for(var ri=0;ri<8;ri++) rocks.push([-0.85+((ri*29)%10-5)*0.03,0.66,-29.8+ri*0.23,
     0.14+((ri*37)%10)*0.012,0.1,0.16,ri*0.8,0,0.3,ri%2?0x5a5e63:0x3f4348]);
   inst(new THREE.DodecahedronGeometry(0.5),M(0xffffff,0.95),rocks);
   var tankPlants=[];
-  for(var tp=0;tp<14;tp++) tankPlants.push([-0.72-((tp*31)%10)*0.02,0.86,-29.85+tp*0.13,
-    0.05,0.42+((tp*41)%10)*0.03,0.05,0,0,((tp%5)-2)*0.09,tp%2?0x2f8a4a:0x1f6b3a]);
+  for(var tp=0;tp<12;tp++) tankPlants.push([-0.74-((tp*31)%10)*0.02,0.8,-29.82+tp*0.15,
+    0.1,0.3+((tp*41)%10)*0.02,0.1,0,0,((tp%5)-2)*0.07,tp%2?0x2f8a4a:0x1f6b3a]);
   inst(new THREE.ConeGeometry(0.5,1,7),M(0xffffff,0.9),tankPlants);
   CY(0.03,0.85,walnutDark,-0.85,0.74,-29.1,Math.PI/2.4,0.4);  /* driftwood */
   var tankGroup=new THREE.Group(); tankGroup.position.set(-0.85,0,-29); scene.add(tankGroup);
@@ -5402,7 +5438,7 @@ var ApartmentLux=(function(){
   B(0.06,0.75,0.06,blackMetal,-4.62,0.48,-26.02,0,0,0.18);
   B(0.06,0.06,0.72,blackMetal,-4.72,0.82,-26.35);
   /* bucket seat: base, reclined back, bolsters, harness */
-  var seatMat=M(0x1c1e24,0.8); seatMat.map=fabricTex;
+  var seatMat=M(0x2a2e38,0.8); seatMat.map=fabricTex;
   B(0.52,0.13,0.52,seatMat,-3.78,0.32,-26.35);
   B(0.14,0.85,0.54,seatMat,-3.52,0.72,-26.35,0,0,-0.32);
   B(0.16,0.22,0.34,seatMat,-3.42,1.18,-26.35,0,0,-0.32);
@@ -5431,6 +5467,7 @@ var ApartmentLux=(function(){
   /* curved ultrawide screen on its stand */
   CY(0.03,0.85,blackMetal,-5.18,0.55,-26.35);
   B(0.34,0.04,0.5,blackMetal,-5.12,0.06,-26.35);
+  simTex.wrapS=THREE.RepeatWrapping; simTex.repeat.x=-1; /* viewed from inside the curve: un-mirror the dash */
   var screenGeo=new THREE.CylinderGeometry(1.15,1.15,0.52,28,1,true,-Math.PI/2-0.42,0.84);
   var screen=new THREE.Mesh(screenGeo,new THREE.MeshStandardMaterial({map:simTex,
     emissive:0xffffff,emissiveMap:simTex,emissiveIntensity:1.05,color:0x555555,
@@ -5440,20 +5477,20 @@ var ApartmentLux=(function(){
     -Math.PI/2-0.44,0.88),blackMetal);
   screenBack.material=blackMetal; screenBack.position.set(-4.05,1.08,-26.35);
   scene.add(screenBack);
-  ledStrip(0.02,0.6,0.02,-5.34,1.08,-26.86,0xff4fa3,true);
-  ledStrip(0.02,0.6,0.02,-5.34,1.08,-25.84,0x37c8ff,true);
+  /* (the two RGB sticks that floated behind the screen ends are gone) */
   /* framed poster over the rig (reuses the garage print) */
   B(0.04,0.72,1.2,walnutDark,-5.47,2.02,-26.35);
   PL(1.1,0.62,new THREE.MeshStandardMaterial({map:photoTex('assets/poster-civic.webp'),
     roughness:0.6}),-5.44,2.02,-26.35,Math.PI/2);
-  /* PC tower with RGB fans + glass side */
-  B(0.24,0.52,0.5,blackMetal,-4.92,0.28,-25.98);
-  PL(0.44,0.44,glassMat,-4.79,0.28,-25.98,Math.PI/2);
+  /* PC tower with RGB fans + glass side, north of the rig —
+     it used to interpenetrate the screen stand's base */
+  B(0.24,0.52,0.48,blackMetal,-4.95,0.28,-25.6);
+  PL(0.42,0.44,glassMat,-4.825,0.28,-25.6,Math.PI/2);
   [0.42,0.2].forEach(function(fy,idx){
     var ring=new THREE.Mesh(new THREE.TorusGeometry(0.075,0.012,8,24),
       emissive(idx?0xff4fa3:0x37c8ff,1.9));
-    ring.rotation.y=Math.PI/2; ring.position.set(-4.785,fy,-26.12); scene.add(ring);
-    var fanG=new THREE.Group(); fanG.position.set(-4.79,fy,-26.12); scene.add(fanG);
+    ring.rotation.y=Math.PI/2; ring.position.set(-4.82,fy,-25.72); scene.add(ring);
+    var fanG=new THREE.Group(); fanG.position.set(-4.825,fy,-25.72); scene.add(fanG);
     for(var fb=0;fb<5;fb++){
       var bl=new THREE.Mesh(unitBox,charcoal); bl.scale.set(0.01,0.11,0.035);
       var fa=fb/5*Math.PI*2;
@@ -5462,17 +5499,22 @@ var ApartmentLux=(function(){
     }
     anim.pcFans.push(fanG);
   });
-  /* drink cooler south of the rig, cans glowing inside */
-  B(0.46,0.62,0.46,blackMetal,-4.62,0.31,-27.18);
-  PL(0.36,0.48,glassMat,-4.38,0.34,-27.18,Math.PI/2);
+  addCollider(-4.95,-25.6,0.15,0.27);
+  /* drink cooler against the west wall between rig and
+     counter, built as a cabinet with a real cavity — the cans
+     used to be sealed inside a solid black box in the walkway */
+  B(0.4,0.62,0.46,blackMetal,-5.28,0.31,-27.2);
+  B(0.03,0.5,0.38,M(0x10141a,0.6),-5.065,0.32,-27.2);
   var cansIn=[];
   [0xc22418,0x2456a6,0xe8b23a,0x3f9e4d,0xc22418,0x37c8ff].forEach(function(c,i){
-    cansIn.push([-4.44,0.22+(i>2?0.24:0),-27.3+(i%3)*0.12,0.055,0.13,0.055,0,0,0,c]);
+    cansIn.push([-5.04,0.2+(i>2?0.25:0),-27.32+(i%3)*0.12,0.055,0.13,0.055,0,0,0,c]);
   });
   inst(unitCyl,M(0xffffff,0.35,0.6),cansIn);
-  ledStrip(0.02,0.02,0.4,-4.38,0.6,-27.18,0xbfeaff);
+  B(0.02,0.015,0.38,steel,-5.04,0.335,-27.2);
+  PL(0.38,0.5,glassMat,-5.005,0.32,-27.2,Math.PI/2);
+  ledStrip(0.015,0.015,0.38,-5.03,0.59,-27.2,0xbfeaff);
   addCollider(-4.28,-26.35,1.02,0.54);
-  addCollider(-4.62,-27.18,0.26,0.26);
+  addCollider(-5.24,-27.2,0.26,0.26);
 
   /* ================= RECORD CORNER + GUITAR ================= */
   B(1.55,0.55,0.46,walnut,-2.0,0.36,-32.52);
@@ -5523,102 +5565,107 @@ var ApartmentLux=(function(){
   addCollider(-1.0,-32.55,0.26,0.24);
 
   /* ================= KITCHEN + BAR ================= */
-  /* range hood, microwave, fridge/oven dressing, gooseneck faucet */
-  var hood=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.42,0.42,4),steel);
-  hood.scale.set(1,1,1.35); hood.rotation.y=Math.PI/4;
-  hood.position.set(-5.22,1.82,-30.9); scene.add(hood);
-  B(0.34,0.62,0.4,steel,-5.28,2.34,-30.9);
-  ledStrip(0.3,0.015,0.5,-5.05,1.62,-30.9,0xffd9a0);
-  B(0.06,0.34,0.56,blackMetal,-5.04,2.02,-28.55);
-  PL(0.42,0.26,M(0x101216,0.2,0.4),-5.005,2.02,-28.62,Math.PI/2);
-  PL(0.09,0.05,emissive(0x51ff7a,1.4),-5.005,2.1,-28.32,Math.PI/2);
-  B(0.015,1.5,0.02,charcoal,-4.74,1.15,-32.25);
-  CY(0.014,0.62,chrome,-4.71,1.28,-32.34);
-  CY(0.014,0.62,chrome,-4.71,1.28,-32.16);
-  B(0.02,0.34,0.2,blackMetal,-4.74,1.3,-32.52);
-  PL(0.13,0.2,M(0x14161c,0.3,0.4),-4.725,1.32,-32.52,Math.PI/2);
+  /* Integrated extractor under the cabinets (the old hood cone
+     and chimney were buried inside the upper cabinets, poking
+     out of the fronts), built-in microwave flush with the
+     cabinet face, fridge/oven dressing, gooseneck faucet */
+  B(0.36,0.035,0.6,steel,-5.27,1.585,-30.9);
+  B(0.3,0.012,0.5,charcoal,-5.27,1.565,-30.9);
+  ledStrip(0.02,0.012,0.5,-5.1,1.57,-30.9,0xffd9a0);
+  B(0.025,0.36,0.58,steel,-5.07,1.98,-28.5);                  /* microwave frame */
+  B(0.02,0.3,0.44,M(0x101216,0.2,0.4),-5.062,1.98,-28.56);
+  PL(0.09,0.045,emissive(0x51ff7a,1.4),-5.05,2.08,-28.28,Math.PI/2);
+  B(0.015,1.5,0.02,charcoal,-4.74,1.15,-32.25);               /* fridge door seam */
+  CY(0.013,0.62,chrome,-4.705,1.28,-32.33);
+  CY(0.013,0.62,chrome,-4.705,1.28,-32.17);
+  B(0.02,0.34,0.2,blackMetal,-4.74,1.3,-32.54);               /* dispenser */
+  PL(0.13,0.2,M(0x14161c,0.3,0.4),-4.728,1.32,-32.54,Math.PI/2);
   var ovenKnobs=[];
-  for(var ok=0;ok<5;ok++) ovenKnobs.push([-4.82,0.83,-31.12+ok*0.11,0.035,0.03,0.035,0,0,Math.PI/2]);
+  for(var ok=0;ok<5;ok++) ovenKnobs.push([-4.818,0.82,-31.12+ok*0.11,0.035,0.03,0.035,0,0,Math.PI/2]);
   inst(unitCyl,blackMetal,ovenKnobs);
-  CY(0.014,0.52,chrome,-4.79,0.74,-30.9,Math.PI/2);
+  CY(0.013,0.52,chrome,-4.79,0.74,-30.9,Math.PI/2);
   var gooseneck=new THREE.Mesh(new THREE.TorusGeometry(0.135,0.017,10,22,Math.PI),chrome);
   gooseneck.position.set(-5.27,1.2,-28.4); scene.add(gooseneck);
   CY(0.016,0.12,chrome,-5.135,1.14,-28.4);
-  /* counter dressing: dish rack, utensils, oils, cookbooks, toaster */
-  B(0.34,0.03,0.3,steel,-5.18,0.925,-28.95);
+  /* counter dressing with one owner per stretch: dish rack by
+     the sink, utensil crock by the cooktop, toaster in the
+     prep run. (The crock used to hide behind the stereo
+     speaker, a bottle stood inside the fridge, and cookbooks
+     occupied the paper towel's exact spot.) */
+  B(0.32,0.025,0.28,steel,-5.18,0.923,-28.98);
   var plates=[];
-  for(var pl=0;pl<5;pl++) plates.push([-5.18,1.0,-29.05+pl*0.05,0.2,0.2,0.012,0,0,0.1]);
+  for(var pl=0;pl<5;pl++) plates.push([-5.18,1.005,-29.07+pl*0.045,0.19,0.19,0.012,0,0,0.08]);
   inst(unitCyl,cream,plates);
-  CY(0.055,0.13,steel,-5.32,0.975,-31.35);
+  CY(0.055,0.13,steel,-5.34,0.975,-30.56);
   var utensils=[];
-  for(var ut=0;ut<5;ut++) utensils.push([-5.32+((ut*29)%10-5)*0.008,1.12,-31.35+((ut*41)%10-5)*0.008,
+  for(var ut=0;ut<5;ut++) utensils.push([-5.34+((ut*29)%10-5)*0.008,1.12,-30.56+((ut*41)%10-5)*0.008,
     0.014,0.24,0.03,ut*0.6,0,(ut%3-1)*0.16]);
   inst(unitBox,walnut,utensils);
-  bottleRow([[-5.36,0.91,-30.35,0x5a6b2a,0.24],[-5.36,0.91,-30.2,0x8a5a20,0.21],
-             [-5.36,0.91,-32.0,0x3a2a4a,0.26]]);
-  var cookbooks=[];
-  [0xc23b2e,0x1f4d43,0xe8b23a,0x2456a6].forEach(function(c,i){
-    cookbooks.push([-5.34,1.05,-27.95+i*0.045,0.2,0.28,0.035,0,0,0.06,c]);
-  });
-  inst(unitBox,M(0xffffff,0.8),cookbooks);
-  B(0.24,0.16,0.16,chrome,-5.18,0.99,-30.0);
-  B(0.16,0.02,0.035,blackMetal,-5.18,1.075,-30.03);
-  B(0.16,0.02,0.035,blackMetal,-5.18,1.075,-29.97);
-  /* island: waterfall sides, toe-kick LED, stool backs, place settings */
-  B(0.78,0.88,0.045,marble,-3.55,0.46,-30.66);
-  B(0.78,0.88,0.045,marble,-3.55,0.46,-28.74);
-  ledStrip(0.02,0.02,1.66,-3.15,0.09,-29.7,0xffc98a);
+  B(0.22,0.15,0.15,chrome,-5.22,0.985,-29.92);                /* toaster */
+  B(0.15,0.018,0.032,blackMetal,-5.22,1.065,-29.95);
+  B(0.15,0.018,0.032,blackMetal,-5.22,1.065,-29.89);
+  /* island: waterfall ends flush with the top, toe-kick LED,
+     stool backs, ONE place setting at the north stool — the
+     south setting used to run under the bong tray and the
+     fruit bowl sat on the north placemat */
+  B(0.78,0.88,0.04,marble,-3.55,0.46,-30.645);
+  B(0.78,0.88,0.04,marble,-3.55,0.46,-28.755);
+  ledStrip(0.018,0.018,1.66,-3.17,0.09,-29.7,0xffc98a);
   [-30.25,-29.15].forEach(function(stz){
-    B(0.05,0.34,0.4,cognac,-2.6,0.88,stz,0,0,-0.08);
-    CY(0.014,0.24,chrome,-2.64,0.68,stz-0.14,0,0.15);
-    CY(0.014,0.24,chrome,-2.64,0.68,stz+0.14,0,0.15);
+    B(0.045,0.32,0.38,cognac,-2.61,0.88,stz,0,0,-0.07);
+    CY(0.013,0.24,chrome,-2.65,0.68,stz-0.13,0,0.15);
+    CY(0.013,0.24,chrome,-2.65,0.68,stz+0.13,0,0.15);
     var ring2=new THREE.Mesh(new THREE.TorusGeometry(0.15,0.011,8,22),chrome);
     ring2.rotation.x=Math.PI/2; ring2.position.set(-2.8,0.24,stz); scene.add(ring2);
-    B(0.34,0.012,0.44,emerald,-3.32,0.936,stz);
-    CY(0.115,0.018,cream,-3.32,0.95,stz);
-    CY(0.085,0.012,cream,-3.32,0.958,stz);
-    CY(0.008,0.09,glassMat,-3.42,0.985,stz-0.17);
-    SP(0.042,glassMat,-3.42,1.06,stz-0.17,1,1.25,1);
-    B(0.015,0.006,0.16,chrome,-3.32,0.945,stz+0.17);
   });
-  /* the bong's own tray + kit (the bong itself is untouched) */
-  CY(0.165,0.01,brass,-3.62,0.934,-30.35);
-  CY(0.04,0.085,glassMat,-3.4,0.973,-30.55);
-  CY(0.042,0.018,walnutDark,-3.4,1.024,-30.55);
-  CY(0.032,0.035,steel,-3.8,0.948,-30.56);
-  B(0.025,0.075,0.045,M(0xe07b24,0.5),-3.44,0.968,-30.14,0.5,0,0.12);
-  /* bar cart south of the island */
+  B(0.32,0.01,0.42,emerald,-3.34,0.935,-29.15);
+  CY(0.11,0.016,cream,-3.34,0.948,-29.15);
+  CY(0.082,0.012,cream,-3.34,0.956,-29.15);
+  CY(0.007,0.085,glassMat,-3.44,0.98,-28.99);
+  SP(0.04,glassMat,-3.44,1.05,-28.99,1,1.25,1);
+  B(0.014,0.006,0.15,chrome,-3.34,0.943,-29.32);
+  /* the bong's own tray + kit at the island's south end
+     (the bong itself is untouched) */
+  CY(0.14,0.012,walnutDark,-3.62,0.936,-30.35);
+  CY(0.038,0.08,glassMat,-3.84,0.97,-30.5);
+  CY(0.04,0.018,walnutDark,-3.84,1.018,-30.5);
+  CY(0.03,0.035,steel,-3.84,0.948,-30.2);
+  B(0.024,0.07,0.042,M(0xe07b24,0.5),-3.42,0.965,-30.5,0.4);
+  /* bar cart against the south wall between fridge and record
+     console — it used to plug the kitchen lane */
   var cartPosts=[];
-  [[-4.05,-31.62],[-3.35,-31.62],[-4.05,-31.28],[-3.35,-31.28]].forEach(function(p){
+  [[-4.2,-32.6],[-3.5,-32.6],[-4.2,-32.26],[-3.5,-32.26]].forEach(function(p){
     cartPosts.push([p[0],0.42,p[1],0.028,0.8,0.028]);
   });
   inst(unitCyl,brass,cartPosts);
-  B(0.82,0.025,0.46,glassMat,-3.7,0.8,-31.45);
-  B(0.82,0.025,0.46,glassMat,-3.7,0.3,-31.45);
-  B(0.86,0.03,0.5,walnutDark,-3.7,0.12,-31.45);
-  [[-4.05,-31.62],[-3.35,-31.62],[-4.05,-31.28],[-3.35,-31.28]].forEach(function(p){
+  B(0.82,0.025,0.46,glassMat,-3.85,0.8,-32.43);
+  B(0.82,0.025,0.46,glassMat,-3.85,0.3,-32.43);
+  B(0.86,0.03,0.5,walnutDark,-3.85,0.12,-32.43);
+  [[-4.2,-32.6],[-3.5,-32.6],[-4.2,-32.26],[-3.5,-32.26]].forEach(function(p){
     var wh=new THREE.Mesh(new THREE.TorusGeometry(0.055,0.016,8,18),brass);
     wh.position.set(p[0],0.06,p[1]); scene.add(wh);
   });
-  bottleRow([[-3.98,0.815,-31.55,0x7a4a1a,0.3],[-3.84,0.815,-31.58,0x2a4a3a,0.28],
-             [-3.7,0.815,-31.52,0x9e2a2a,0.26],[-3.56,0.815,-31.57,0xd8c9a0,0.29],
-             [-3.92,0.315,-31.5,0x3a2a4a,0.27],[-3.62,0.315,-31.55,0x5a6b2a,0.25]]);
-  CY(0.075,0.14,chrome,-3.42,0.885,-31.36);                    /* ice bucket */
-  SP(0.06,cream,-3.42,0.955,-31.36,1,0.45,1);
-  CY(0.035,0.16,chrome,-3.55,0.895,-31.34);                    /* shaker */
-  CY(0.09,0.04,walnutDark,-3.95,0.835,-31.34);                 /* lemon bowl */
-  SP(0.032,M(0xe3c93a,0.55),-3.98,0.865,-31.36);
-  SP(0.032,M(0xe3c93a,0.55),-3.92,0.865,-31.32);
-  addCollider(-3.7,-31.45,0.46,0.28);
+  bottleRow([[-4.13,0.815,-32.53,0x7a4a1a,0.3],[-3.99,0.815,-32.56,0x2a4a3a,0.28],
+             [-3.85,0.815,-32.5,0x9e2a2a,0.26],[-3.71,0.815,-32.55,0xd8c9a0,0.29],
+             [-4.07,0.315,-32.48,0x3a2a4a,0.27],[-3.77,0.315,-32.53,0x5a6b2a,0.25]]);
+  CY(0.072,0.14,chrome,-3.57,0.885,-32.34);                    /* ice bucket */
+  SP(0.058,cream,-3.57,0.955,-32.34,1,0.45,1);
+  CY(0.033,0.16,chrome,-3.7,0.895,-32.32);                     /* shaker */
+  CY(0.085,0.04,walnutDark,-4.08,0.835,-32.32);                /* lemon bowl */
+  SP(0.03,M(0xe3c93a,0.55),-4.11,0.865,-32.34);
+  SP(0.03,M(0xe3c93a,0.55),-4.05,0.865,-32.3);
+  addCollider(-3.85,-32.43,0.46,0.28);
 
   /* ================= ENTRY ================= */
   var runner=new THREE.Mesh(unitPlane,new THREE.MeshStandardMaterial({map:runnerTex,roughness:1}));
-  runner.scale.set(1.15,1.7,1); runner.rotation.x=-Math.PI/2;
-  runner.position.set(0,0.013,-27.05); runner.receiveShadow=true; scene.add(runner);
-  B(0.98,0.14,0.38,emerald,1.02,0.42,-25.5);                   /* bench under the coats */
-  B(0.92,0.3,0.34,walnutDark,1.02,0.2,-25.5);
-  B(0.4,0.24,0.3,M(0x9a7a52,0.95),0.8,0.17,-25.42);
-  B(0.4,0.24,0.3,M(0x8a6b48,0.95),1.26,0.17,-25.42);
+  runner.scale.set(1.1,1.75,1); runner.rotation.x=-Math.PI/2;
+  runner.position.set(0,0.012,-26.18); runner.receiveShadow=true; scene.add(runner);
+  B(0.98,0.13,0.38,emerald,1.02,0.435,-25.5);                  /* bench under the coats */
+  B(0.94,0.035,0.36,walnutDark,1.02,0.355,-25.5);
+  B(0.04,0.34,0.34,walnutDark,0.58,0.17,-25.5);
+  B(0.04,0.34,0.34,walnutDark,1.46,0.17,-25.5);
+  B(0.36,0.26,0.3,M(0x9a7a52,0.95),0.82,0.13,-25.5);           /* baskets under it, not inside it */
+  B(0.36,0.26,0.3,M(0x8a6b48,0.95),1.24,0.13,-25.5);
   addCollider(1.02,-25.5,0.52,0.22);
   CY(0.11,0.5,blackMetal,-0.88,0.25,-25.52);                   /* umbrella stand */
   CY(0.014,0.85,walnutDark,-0.9,0.72,-25.54,0,0.12);
@@ -5628,8 +5675,8 @@ var ApartmentLux=(function(){
   CY(0.09,0.025,brass,-1.85,0.45,-25.38);                      /* keys bowl on shoe rack */
   SP(0.02,chrome,-1.87,0.47,-25.4); SP(0.016,brass,-1.82,0.47,-25.36);
   B(0.24,0.03,0.17,cream,-1.35,0.45,-25.38,0.2);               /* mail stack */
-  plant(4.85,0,-25.62,1.35,0x2e3a42);                          /* olive tree, NE corner */
-  addCollider(4.85,-25.62,0.26,0.26);
+  plant(4.7,0,-25.68,1.2,0x2e3a42);                            /* olive tree, NE corner */
+  addCollider(4.7,-25.68,0.24,0.24);
   /* dresser dressing: drawer pulls, perfume tray */
   var pulls=[];
   [-27.25,-26.6,-25.95].forEach(function(pz2){
@@ -5637,68 +5684,60 @@ var ApartmentLux=(function(){
     pulls.push([5.04,0.26,pz2,0.02,0.025,0.3]);
   });
   inst(unitBox,brass,pulls);
-  B(0.3,0.02,0.42,brass,5.28,0.815,-26.35);
-  bottleRow([[5.24,0.825,-26.48,0xd8a0b8,0.13],[5.32,0.825,-26.34,0x9fd8ff,0.11],
-             [5.24,0.825,-26.2,0xe8b23a,0.12]]);
+  B(0.3,0.02,0.4,brass,5.28,0.812,-26.1);
+  bottleRow([[5.24,0.822,-26.22,0xd8a0b8,0.13],[5.32,0.822,-26.09,0x9fd8ff,0.11],
+             [5.24,0.822,-25.97,0xe8b23a,0.12]]);
 
   /* ================= BEDROOM ================= */
-  /* channel-tufted headboard + sconces */
+  /* One headboard, one bedding set. The old room stacked an
+     emerald channel headboard through a dark slab, three
+     bedding layers with pipe rolls and a bolster, sconces
+     behind the curtain, a robe slab on the door knob, and a
+     nightstand crowd with a glass floating off its edge. */
   var channels=[];
-  for(var ch=0;ch<7;ch++) channels.push([3.86+ch*0.235,1.04,-32.72,0.215,1.12,0.09]);
+  for(var ch=0;ch<7;ch++) channels.push([3.86+ch*0.23,0.95,-32.71,0.21,1.24,0.09]);
   inst(unitBox,emerald,channels);
-  B(1.72,0.06,0.1,walnutDark,4.55,1.63,-32.72);
-  [3.38,5.36].forEach(function(sx4){
-    CY(0.012,0.16,brass,sx4,1.42,-32.7,Math.PI/2);
-    var shade2=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.075,0.13,14,1,true),
-      new THREE.MeshStandardMaterial({color:0xf5e6c8,emissive:0xffc37a,emissiveIntensity:0.9,
-        roughness:0.8,side:THREE.DoubleSide}));
-    shade2.position.set(sx4,1.5,-32.62); scene.add(shade2);
-    SP(0.02,bulbWarm,sx4,1.47,-32.62);
+  B(1.74,0.05,0.11,walnutDark,4.55,1.6,-32.71);
+  /* hotel bedding: slate duvet with a west drop, folded cream
+     sheet, one throw at the foot, two pillows, one cushion */
+  var duvetMat=M(0xffffff,0.95); duvetMat.map=blanketTex;
+  B(1.68,0.085,1.38,duvetMat,4.55,0.515,-31.13);
+  B(0.025,0.3,1.38,duvetMat,3.7,0.36,-31.13);
+  B(1.68,0.03,0.3,cream,4.55,0.565,-31.72);
+  B(1.5,0.028,0.42,rust,4.55,0.572,-30.72);
+  var pillowMat=M(0xfaf7f0,0.95);
+  [4.16,4.94].forEach(function(px){
+    var pw=B(0.68,0.42,0.14,pillowMat,px,0.72,-32.42,0,-0.28);
+    B(0.66,0.1,0.36,pillowMat,px,0.52,-32.2);
   });
-  /* layered bedding: duvet, folds, throw + fringe, shams, bolster */
-  B(1.66,0.09,0.85,cream,4.55,0.55,-31.15);
-  CY(0.045,1.6,cream,4.55,0.6,-31.42,0,Math.PI/2);
-  CY(0.04,1.6,boucle,4.55,0.59,-30.78,0,Math.PI/2);
-  var fringe=[];
-  for(var fr=0;fr<16;fr++) fringe.push([3.86+fr*0.092,0.5,-30.44,0.012,0.09,0.012]);
-  inst(unitBox,rust,fringe);
-  var sham1=B(0.58,0.42,0.13,boucle,4.26,0.78,-32.42,0,-0.32);
-  var sham2=B(0.58,0.42,0.13,boucle,4.84,0.78,-32.42,0,-0.32);
-  B(0.4,0.3,0.11,emerald,4.55,0.72,-32.18,0,-0.25);
-  CY(0.09,0.85,rust,4.55,0.64,-31.85,0,Math.PI/2);
-  /* mirrored closet doors on the west partition */
-  [ -31.95,-31.18].forEach(function(cz2){
-    B(0.035,2.18,0.74,mirror,2.395,1.13,cz2);
-    B(0.02,2.24,0.03,brass,2.4,1.13,cz2-0.385);
-    B(0.02,2.24,0.03,brass,2.4,1.13,cz2+0.385);
+  B(0.44,0.3,0.11,emerald,4.55,0.68,-32.08,0,-0.2);
+  /* walnut closet doors on the west partition (the mirrored
+     pair rendered as two black slabs) */
+  [-31.95,-31.18].forEach(function(cz2){
+    B(0.035,2.18,0.74,walnut,2.395,1.13,cz2);
+    B(0.012,2.02,0.02,walnutDark,2.418,1.13,cz2-0.18);
+    B(0.012,2.02,0.02,walnutDark,2.418,1.13,cz2+0.18);
   });
-  B(0.02,0.03,1.56,brass,2.4,2.26,-31.565);
-  CY(0.012,0.5,brass,2.44,1.1,-31.62);
-  CY(0.012,0.5,brass,2.44,1.1,-31.51);
-  ledStrip(0.02,0.02,1.56,2.42,2.34,-31.565,0xffd9a0);
-  /* floating shelf over the bed foot + books + plant + clock */
+  B(0.045,0.05,1.6,walnutDark,2.4,2.25,-31.565);
+  CY(0.011,0.46,brass,2.445,1.1,-31.63);
+  CY(0.011,0.46,brass,2.445,1.1,-31.5);
+  /* floating shelf over the bed foot, on real brackets */
   B(1.3,0.04,0.24,walnut,4.55,1.96,-30.48);
+  [4.05,5.05].forEach(function(bx2){ B(0.03,0.16,0.03,blackMetal,bx2,1.87,-30.42); });
   var bedBooks=[],bbCols=[0x7a2e2a,0x2a4a6b,0xc9a24d,0x3f5a3a,0xe6ded0,0x22242a];
-  for(var bb=0;bb<6;bb++) bedBooks.push([4.08+bb*0.055,2.12,-30.48,0.045,0.28,0.17,
-    0,0,bb===5?0.18:0,bbCols[bb]]);
+  for(var bb=0;bb<6;bb++) bedBooks.push([4.06+bb*0.055,2.12,-30.48,0.045,0.28,0.17,
+    0,0,0,bbCols[bb]]);
   inst(unitBox,M(0xffffff,0.8),bedBooks);
-  plant(4.95,1.98,-30.48,0.5,0x8a4a34);
-  CY(0.09,0.03,blackMetal,4.55,2.08,-30.48,Math.PI/2);
-  CY(0.078,0.035,cream,4.55,2.08,-30.48,Math.PI/2);
-  /* robe on the open door, slippers, nightstand phone + carafe */
-  B(0.4,0.78,0.09,boucle,4.68,1.18,-30.1,0,0,0.04);
-  B(0.42,0.05,0.1,rust,4.68,1.22,-30.1);
-  SP(0.05,brass,4.68,1.62,-30.14);
-  [[3.42,-31.25],[3.42,-31.02]].forEach(function(sl){
-    B(0.11,0.045,0.29,boucle,sl[0],0.025,sl[1],0.15);
+  CY(0.085,0.03,blackMetal,4.62,2.07,-30.48,Math.PI/2);
+  CY(0.074,0.036,cream,4.62,2.07,-30.48,Math.PI/2);
+  plant(5.0,1.98,-30.48,0.42,0x8a4a34);
+  /* slippers by the bed; the nightstand keeps lamp, book, alarm */
+  [[3.4,-31.2],[3.4,-30.98]].forEach(function(sl){
+    B(0.11,0.045,0.29,boucle,sl[0],0.025,sl[1],0.12);
     SP(0.055,boucle,sl[0]-0.02,0.05,sl[1]-0.1,1,0.6,1);
   });
-  B(0.075,0.015,0.15,blackMetal,3.3,0.435,-32.28,0.3);
-  PL(0.065,0.14,emissive(0x9fd8ff,0.9),3.3,0.445,-32.28,0.3,-Math.PI/2);
-  CY(0.035,0.16,glassMat,3.02,0.5,-32.3);
-  CY(0.028,0.07,glassMat,3.12,0.455,-32.18);
-  plant(2.62,0,-30.62,0.9,0x2e3a42);                           /* bedroom corner plant */
-  addCollider(2.62,-30.62,0.2,0.2);
+  plant(2.6,0,-30.68,0.82,0x2e3a42);                           /* bedroom corner plant */
+  addCollider(2.6,-30.68,0.19,0.19);
 
   /* robot vacuum roaming the living-room east lane */
   vacuum=new THREE.Group(); scene.add(vacuum);
@@ -5773,7 +5812,8 @@ var ApartmentLux=(function(){
       anim.rgb[i].emissive.setHSL((t*0.035+i*0.16)%1,0.78,0.6);
     }
   }
-  return {update:update};
+  return {update:update,
+    vacuumPos:function(){ return vacuum?{x:vacuum.position.x,z:vacuum.position.z}:null; }};
 })();
 
 
@@ -15699,7 +15739,7 @@ var PlayerCharSystem=(function(){
     if(!c||mode!=='foot') return false;
     mode='sit'; justAnim=true;
     var pts=[];
-    if(c.grp.position.x>1.35){ pts.push({x:2.62,z:-27.9}); pts.push({x:1.18,z:-27.72}); } // around ottoman + coffee table
+    if(c.grp.position.x>1.35){ pts.push({x:2.62,z:-27.9}); pts.push({x:1.18,z:-27.72}); } // around the coffee table
     else if(c.grp.position.z<-30.35) pts.push({x:1.3,z:-30.62}); // around the couch's north arm
     else if(c.grp.position.z>-27.95) pts.push({x:1.18,z:-27.72}); // around the couch's south arm
     pts.push({x:COUCH_FRONT.x,z:COUCH_FRONT.z});
@@ -17011,7 +17051,9 @@ function step(dt,t){
       reverse:drivingNow&&DriveSystem.phys&&DriveSystem.phys.vf<-1.2,
       braking:drivingNow&&DriveSystem.phys&&DriveSystem.phys.throttle<-0.5&&DriveSystem.velMag>6,
       nearPedD:nearPedD, nearPedRole:nearPedRole, nearPedSack:nearPedSack,
-      nearCarD:nearCarD, nearCarSpeed:nearCarSpeed
+      nearCarD:nearCarD, nearCarSpeed:nearCarSpeed,
+      vacX:(player.z<-20&&ApartmentLux.vacuumPos())?ApartmentLux.vacuumPos().x:null,
+      vacZ:(player.z<-20&&ApartmentLux.vacuumPos())?ApartmentLux.vacuumPos().z:null
     });
   });
 }
