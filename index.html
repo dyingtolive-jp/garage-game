@@ -117,7 +117,7 @@
     border:2px solid rgba(10,11,14,.92);background:#10151c;display:none;
     box-shadow:0 0 0 1px var(--lineAmber),0 0 0 5px rgba(10,11,14,.55),0 14px 34px rgba(0,0,0,.6);}
   body.playing #minimap{display:block;}
-  body.touch.playing #minimap{left:auto;right:12px;bottom:calc(228px + env(safe-area-inset-bottom));width:112px;height:112px;}
+  body.touch.playing #minimap{left:auto;right:12px;bottom:calc(226px + env(safe-area-inset-bottom));width:126px;height:126px;}
   #busted{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) scale(.92);font-family:var(--cond);
     font-size:clamp(48px,12vw,84px);font-weight:800;font-style:italic;letter-spacing:.16em;color:#f4f1e8;opacity:0;pointer-events:none;
     text-shadow:0 0 30px rgba(220,40,25,.9),0 4px 14px rgba(0,0,0,.95);transition:opacity .25s,transform .25s;}
@@ -10894,11 +10894,22 @@ var DriveSystem={
     player.pitch=-0.04; camPitch=-0.04;
     /* Whatever drive input is still held (brake stick pulled
        back, S key down) must not become a backwards walk the
-       instant his feet touch ground: foot movement stays
-       latched off until the input returns to neutral. */
+       instant his feet touch ground. Every input channel is
+       wiped here — stick, pedals, steer, turn/run buttons
+       (their elements swap visibility with the driving class,
+       so a thumb still down on one can leave it stuck on),
+       and any queued look drag, which would otherwise whip
+       the yaw away from the door facing on the first step.
+       The latch in step() covers keys/stick still physically
+       held: reverse and strafe stay dead until neutral,
+       forward works straight away. */
     footInputLatch=true;
     if(typeof joy!=='undefined'&&joy.active){ joy.active=false; joy.id=null; joy.x=0; joy.y=0;
       if(typeof knob!=='undefined'&&knob) knob.style.transform=''; }
+    lookQueueX=0; lookQueueY=0;
+    turnL=false; turnR=false; runBtn=false;
+    touchDrive.gas=false; touchDrive.brake=false; touchDrive.drift=false;
+    touchDrive.steerL=false; touchDrive.steerR=false;
     collide();
     if(this._audio){ try{ this._audio.stop(); }catch(e){} this._audio=null; }
     if(veh.state!==undefined){ if(veh.state==='stolen') veh.state='parked'; } // v45: any traffic vehicle (taxi, SUV, sedan…) parks like a Prius; garage cars carry no state field
@@ -11398,25 +11409,48 @@ var GTASystem=(function(){
     p.vx=(Math.random()-0.5)*0.35; p.vy=0.9+Math.random()*0.5; p.vz=(Math.random()-0.5)*0.35;
     p.s.visible=true;
   }
-  /* ---- the minimap: north-up, player-centred, GTA IV style.
-     Streets are the real grid; blips are the real cars, cops,
-     the garage, the diner and the park. Redrawn at 8 Hz
-     on a 2D canvas — a few dozen rects, nothing more. ---- */
+  /* ---- the minimap: north-up, player-centred, GTA style.
+     North in this borough is +z (the Northside) and east is
+     +x, so the map plots +z UP and +x right. The old plot
+     put +z down: north sat at the bottom, every turn read
+     backwards on the dial, and the on-foot arrow pointed
+     opposite the way he faced — the map was mirrored, which
+     is why it felt broken. Streets are the real grid; blips
+     are the real cars, cops, garage, gas and objectives.
+     Important blips clamp to the rim instead of vanishing
+     off-edge, the zoom eases out with speed, and it redraws
+     at 20 Hz so blips glide instead of stepping. ---- */
+  var mapScale=2.6;
   function drawMap(){
     if(!mg) return;
-    var S=296, C=S/2, scale=2.35;
+    var S=296, C=S/2;
+    /* zoom: close on foot, wider the faster he drives */
+    var targetScale=DriveSystem.driving
+      ? Math.max(1.5,2.65-DriveSystem.velMag*0.05)
+      : 3.3;
+    mapScale+=(targetScale-mapScale)*0.14;
+    var scale=mapScale;
     mg.clearRect(0,0,S,S);
     mg.save();
     mg.beginPath(); mg.arc(C,C,C-2,0,Math.PI*2); mg.clip();
-    mg.fillStyle='#12181f'; mg.fillRect(0,0,S,S);
+    mg.fillStyle='#0d1219'; mg.fillRect(0,0,S,S);
     function mx(x){ return C+(x-player.x)*scale; }
-    function mz(z){ return C+(z-player.z)*scale; }
-    mg.strokeStyle='#2e3640'; mg.lineCap='butt'; mg.lineWidth=8*scale;
-    [-30,0,30].forEach(function(x){ mg.beginPath(); mg.moveTo(mx(x),mz(-12)); mg.lineTo(mx(x),mz(192)); mg.stroke(); });
-    [22,52,82,112,142,172].forEach(function(z){ mg.beginPath(); mg.moveTo(mx(-74),mz(z)); mg.lineTo(mx(74),mz(z)); mg.stroke(); });
+    function mz(z){ return C-(z-player.z)*scale; } // north (+z) is up
+    function rect(x,z,w,d){ mg.fillRect(mx(x),mz(z+d),w*scale,d*scale); }
+    /* land: the town grid + the drift park ground */
+    mg.fillStyle='#18202b'; rect(-74,-12,148,204);
+    mg.fillStyle='#151d26'; rect(72,-2,420,104);
+    /* streets, cased so they read at a glance */
+    function streets(style,width){
+      mg.strokeStyle=style; mg.lineCap='butt'; mg.lineWidth=width*scale;
+      [-30,0,30].forEach(function(x){ mg.beginPath(); mg.moveTo(mx(x),mz(-12)); mg.lineTo(mx(x),mz(192)); mg.stroke(); });
+      [22,52,82,112,142,172].forEach(function(z){ mg.beginPath(); mg.moveTo(mx(-74),mz(z)); mg.lineTo(mx(74),mz(z)); mg.stroke(); });
+    }
+    streets('#0a0e13',9.4);
+    streets('#455262',8);
     /* the drift park + drag strip — entry, circuit loop, the
        big pad, the strip and its return road */
-    mg.lineWidth=12*scale;
+    mg.strokeStyle='#455262'; mg.lineWidth=12*scale;
     mg.beginPath(); mg.moveTo(mx(68),mz(52)); mg.lineTo(mx(104),mz(52)); mg.stroke();
     mg.lineWidth=13*scale; mg.lineJoin='round';
     mg.beginPath();
@@ -11425,59 +11459,102 @@ var GTASystem=(function(){
     mg.stroke();
     mg.lineWidth=8*scale;
     mg.beginPath(); mg.moveTo(mx(212),mz(64)); mg.lineTo(mx(233),mz(40)); mg.stroke();
-    mg.fillStyle='#2e3640';
-    mg.fillRect(mx(84),mz(14),84*scale,28*scale);       // drift pad
-    mg.fillRect(mx(164),mz(15),306*scale,28*scale);     // drag strip + return road
-    mg.fillRect(mx(467),mz(14),18*scale,30*scale);      // turnaround apron
-    mg.fillStyle='rgba(255,176,58,0.28)'; mg.fillRect(mx(-13),mz(-10),26*scale,20*scale);
-    mg.strokeStyle='#ffb03a'; mg.lineWidth=2; mg.strokeRect(mx(-13),mz(-10),26*scale,20*scale);
+    mg.fillStyle='#3d4959';
+    rect(84,14,84,28);        // drift pad
+    rect(164,15,306,28);      // drag strip + return road
+    rect(467,14,18,30);       // turnaround apron
+    /* the garage — home base, amber like its bay lights */
+    mg.fillStyle='rgba(255,176,58,0.30)'; rect(-13,-10,26,20);
+    mg.strokeStyle='#ffb03a'; mg.lineWidth=2.4;
+    mg.strokeRect(mx(-13),mz(10),26*scale,20*scale);
     mg.fillStyle='#3f9e4d'; mg.fillRect(mx(47)-5,mz(63)-5,10,10); // the park on the old club lot
-    mg.fillStyle='#ff7a5c'; mg.fillRect(mx(16)-4,mz(32)-4,8,8);
-    /* gas stations: Main Street + the Northside corner */
-    [[47,30.2],[64.5,182.5]].forEach(function(gs){
-      mg.fillStyle='#12303e'; mg.fillRect(mx(gs[0])-7,mz(gs[1])-7,14,14);
-      mg.strokeStyle='#5ec8ff'; mg.lineWidth=2; mg.strokeRect(mx(gs[0])-7,mz(gs[1])-7,14,14);
-      mg.fillStyle='#bfe9ff'; mg.font='800 11px "Barlow Condensed",sans-serif';
-      mg.textAlign='center'; mg.textBaseline='middle'; mg.fillText('GAS',mx(gs[0]),mz(gs[1])+0.5);
-    });
+    mg.fillStyle='#ff7a5c'; mg.fillRect(mx(16)-4,mz(32)-4,8,8);   // the diner
     /* north district attractions */
     mg.fillStyle='#ff5ca8'; mg.beginPath(); mg.arc(mx(-60),mz(127),6,0,Math.PI*2); mg.fill(); // ferris wheel
-    mg.fillStyle='#2e7d46'; mg.fillRect(mx(-23),mz(119),16*scale,16*scale); // hedge maze
+    mg.fillStyle='#2e7d46'; rect(-23,119,16,16); // hedge maze
     mg.fillStyle='#2a7fa8'; mg.beginPath(); mg.arc(mx(15),mz(127),7.5*scale,0,Math.PI*2); mg.fill(); // lake
-    mg.fillStyle='#e8e6df'; mg.fillRect(mx(43),mz(134),20*scale,3*scale); // drive-in screen
+    mg.fillStyle='#e8e6df'; rect(43,134,20,3); // drive-in screen
     mg.strokeStyle='#ffb03a'; mg.lineWidth=3; mg.beginPath(); mg.ellipse(mx(53),mz(157),13*scale,6*scale,0,0,Math.PI*2); mg.stroke(); // kart loop
+    /* blips: clamp=true pins an off-map target to the rim in
+       its true direction, ringed white so it reads as
+       "that way, further than the dial" */
+    function blip(x,z,r,color,clamp){
+      var sx=mx(x), sy=mz(z), dx=sx-C, dy=sy-C, d=Math.hypot(dx,dy), rim=C-17;
+      var pinned=false;
+      if(d>rim){
+        if(!clamp) return;
+        sx=C+dx/d*rim; sy=C+dy/d*rim; pinned=true;
+      }
+      mg.fillStyle=color;
+      mg.beginPath(); mg.arc(sx,sy,r,0,Math.PI*2); mg.fill();
+      mg.lineWidth=pinned?2.4:1.6; mg.strokeStyle=pinned?'#fff':'rgba(0,0,0,0.55)';
+      mg.stroke();
+    }
+    function chip(x,z,label,fill,ink,stroke){
+      var sx=mx(x), sy=mz(z), dx=sx-C, dy=sy-C, d=Math.hypot(dx,dy), rim=C-19;
+      if(d>rim){ sx=C+dx/d*rim; sy=C+dy/d*rim; }
+      var w=label.length>1?30:20;
+      mg.fillStyle=fill; mg.fillRect(sx-w/2,sy-10,w,20);
+      mg.strokeStyle=stroke; mg.lineWidth=2; mg.strokeRect(sx-w/2,sy-10,w,20);
+      mg.fillStyle=ink; mg.font='800 13px "Barlow Condensed",sans-serif';
+      mg.textAlign='center'; mg.textBaseline='middle';
+      mg.fillText(label,sx,sy+0.5);
+    }
+    /* gas stations: Main Street + the Northside corner —
+       rim-pinned, so low fuel always has a direction */
+    [[47,30.2],[64.5,182.5]].forEach(function(gs){
+      chip(gs[0],gs[1],'GAS','#12303e','#bfe9ff','#5ec8ff');
+    });
+    /* home blip once the garage itself is off the dial */
+    if(Math.hypot(mx(0)-C,mz(0)-C)>C-24)
+      chip(0,0,'G','#3a2a10','#ffb03a','#ffb03a');
     if(typeof LoopSystem!=='undefined'&&LoopSystem.mapBlips){ // only the target of a task already started
       var bl=LoopSystem.mapBlips(), bi;
-      for(bi=0;bi<bl.length;bi++){
-        mg.fillStyle=bl[bi].color;
-        mg.beginPath(); mg.arc(mx(bl[bi].x),mz(bl[bi].z),bl[bi].big?6:4,0,Math.PI*2); mg.fill();
-      }
+      for(bi=0;bi<bl.length;bi++)
+        blip(bl[bi].x,bl[bi].z,bl[bi].big?7:4.5,bl[bi].color,true);
     }
-    if(typeof DriftMapSystem!=='undefined'&&DriftMapSystem.mapBlips){ // pass 1c: drift park / next course gate
+    if(typeof DriftMapSystem!=='undefined'&&DriftMapSystem.mapBlips){ // drift park / next course gate
       var db=DriftMapSystem.mapBlips(), di;
-      for(di=0;di<db.length;di++){
-        mg.fillStyle=db[di].color;
-        mg.beginPath(); mg.arc(mx(db[di].x),mz(db[di].z),db[di].big?6:4.5,0,Math.PI*2); mg.fill();
-      }
+      for(di=0;di<db.length;di++)
+        blip(db[di].x,db[di].z,db[di].big?7:4.5,db[di].color,true);
     }
     var tv=TrafficSystem.vehicles(), i, gp;
     for(i=0;i<tv.length;i++){
       gp=tv[i].group.position;
-      mg.fillStyle=tv[i].state==='traffic'?'#e8e6df':'#878d97';
-      mg.beginPath(); mg.arc(mx(gp.x),mz(gp.z),4,0,Math.PI*2); mg.fill();
+      blip(gp.x,gp.z,3.8,tv[i].state==='traffic'?'#e8e6df':'#878d97',false);
     }
     var flash=Math.floor(performance.now()/280)%2===0;
     for(i=0;i<cops.length;i++){
       if(cops[i].offDuty) continue;
       gp=cops[i].group.position;
-      mg.fillStyle=flash?'#ff3524':'#2a5cff';
-      mg.beginPath(); mg.arc(mx(gp.x),mz(gp.z),5.5,0,Math.PI*2); mg.fill();
+      blip(gp.x,gp.z,6.2,flash?'#ff3524':'#2a5cff',true);
     }
-    var yawA=DriveSystem.driving?DriveSystem.heading:camYaw;
-    mg.translate(C,C); mg.rotate(Math.PI-yawA);
-    mg.beginPath(); mg.moveTo(0,-10); mg.lineTo(6.5,7.5); mg.lineTo(0,3.4); mg.lineTo(-6.5,7.5); mg.closePath();
+    /* the player: a view cone + arrow. Heading convention is
+       dir=(sin h,cos h) in world (x,z); on this north-up
+       dial that is screen (sin h,-cos h), which is the
+       up-arrow rotated by h. On foot the equivalent heading
+       is camYaw+PI (look dir is (-sin,-cos)) — feeding raw
+       camYaw here pointed the arrow exactly backwards. */
+    var headA=DriveSystem.driving?DriveSystem.heading:camYaw+Math.PI;
+    mg.save();
+    mg.translate(C,C); mg.rotate(headA);
+    mg.fillStyle='rgba(255,255,255,0.10)';
+    mg.beginPath(); mg.moveTo(0,0);
+    mg.arc(0,0,40,-Math.PI/2-0.52,-Math.PI/2+0.52);
+    mg.closePath(); mg.fill();
+    mg.beginPath();
+    mg.moveTo(0,-13); mg.lineTo(8,9); mg.lineTo(0,4.4); mg.lineTo(-8,9);
+    mg.closePath();
     mg.fillStyle='#fff'; mg.fill();
-    mg.lineWidth=1.6; mg.strokeStyle='rgba(0,0,0,0.65)'; mg.stroke();
+    mg.lineWidth=2; mg.strokeStyle='rgba(0,0,0,0.7)'; mg.stroke();
+    mg.restore();
+    /* north marker, fixed at the top of the dial */
+    mg.fillStyle='rgba(10,13,18,0.82)';
+    mg.beginPath(); mg.arc(C,17,12,0,Math.PI*2); mg.fill();
+    mg.strokeStyle='rgba(255,176,58,0.65)'; mg.lineWidth=1.6; mg.stroke();
+    mg.fillStyle='#ffb03a'; mg.font='800 15px "Barlow Condensed",sans-serif';
+    mg.textAlign='center'; mg.textBaseline='middle';
+    mg.fillText('N',C,17.5);
     mg.restore();
   }
   /* ---- siren: one oscillator, two tones, volume by the
@@ -11610,7 +11687,7 @@ var GTASystem=(function(){
     }
     sirenUpdate(dt);
     mapT-=dt;
-    if(mapT<=0){ mapT=0.12; if(started) drawMap(); }
+    if(mapT<=0){ mapT=0.05; if(started) drawMap(); } // 20 Hz: blips glide, still a few dozen shapes
   }
   drawHUD();
   return {
@@ -15209,6 +15286,7 @@ var PlayerCharSystem=(function(){
     var c=active();
     if(!c){ done(); return; }
     mode='exit'; justAnim=true;
+    lookQueueX=0; lookQueueY=0; // a drag queued while driving must not whip the exit facing
     if(c.grp.parent!==scene) scene.attach(c.grp);
     c.blob.visible=true;
     var doorZ=(veh.doorFront||0.75)-0.45;
@@ -15243,6 +15321,11 @@ var PlayerCharSystem=(function(){
        heading derived from it faces away from the car too —
        camera, body and forward input all agree */
     heading=wrap(player.yaw+Math.PI);
+    /* the follow distance he had before getting in must not
+       carry over: at full stretch the first foot frame put
+       the camera inside the car he just left, looking out
+       through it while it pulled in */
+    camDist=2.7;
     mode='foot';
     if(c.grp.parent!==scene) scene.add(c.grp);
     c.blob.visible=true; c.grp.visible=true;
@@ -15506,7 +15589,7 @@ var PlayerCharSystem=(function(){
       var sin=Math.sin(camYaw), cos=Math.cos(camYaw);
       var mx=-sin*f+cos*s, mz=-cos*f-sin*s;
       var want=Math.atan2(mx,mz);
-      heading+=wrap(want-heading)*Math.min(1,dt*11);
+      heading+=wrap(want-heading)*Math.min(1,dt*13);
       phase+=dt*(move.run>1?12.5:9);
       poseWalk(c,move.run>1?1:0.82);
     }else{
@@ -15561,12 +15644,26 @@ var PlayerCharSystem=(function(){
     var sideX=anim.side*Math.cos(h), sideZ=-anim.side*Math.sin(h);
     var tx=gp.x+sideX*4.9-Math.sin(h)*0.9;
     var tz=gp.z+sideZ*4.9-Math.cos(h)*0.9;
+    var ty=2.05, c=active();
+    var lx=(gp.x+c.grp.position.x)/2, lz=(gp.z+c.grp.position.z)/2;
+    if(mode==='exit'&&anim.phase==='step'&&anim.away){
+      /* Swing round behind him while he steps clear, so the
+         hand-off to the foot camera is continuous. The old
+         cut — side view of the door one frame, over-the-
+         shoulder facing the opposite way the next — flipped
+         the world 180° at the exact moment control returned,
+         and the first step read as walking backwards. */
+      var u=ease(Math.min(1,anim.t/0.38));
+      var bx=anim.away.x-sideX*3.1, bz=anim.away.z-sideZ*3.1;
+      tx+=(bx-tx)*u; tz+=(bz-tz)*u; ty+=(1.95-ty)*u;
+      lx+=((c.grp.position.x+sideX*1.4)-lx)*u;
+      lz+=((c.grp.position.z+sideZ*1.4)-lz)*u;
+    }
     var k=1-Math.exp(-dt*3.4);
     camera.position.x+=(tx-camera.position.x)*k;
     camera.position.z+=(tz-camera.position.z)*k;
-    camera.position.y+=(2.05-camera.position.y)*k;
-    var c=active();
-    camera.lookAt((gp.x+c.grp.position.x)/2,0.85,(gp.z+c.grp.position.z)/2);
+    camera.position.y+=(ty-camera.position.y)*k;
+    camera.lookAt(lx,0.85,lz);
   }
   function cameraSelect(){
     camera.position.set(0.4,1.62,11.55);
@@ -16349,11 +16446,19 @@ function step(dt,t){
   }
   var len=Math.sqrt(f*f+s*s); if(len>1){ f/=len; s/=len; }
   if(footInputLatch){
-    /* just got out of the car: held drive input (brake stick,
-       S key) stays dead until it returns to neutral, so he
-       never starts walking backwards off the door */
+    /* Just got out of the car. Held drive input — brake
+       stick pulled back, S key, a steer thumb — must not
+       walk him backwards or sideways off the door, so
+       reverse and strafe stay dead until the input returns
+       to neutral. Forward is different: pushing forward
+       after the exit is a deliberate first step, so it
+       clears the latch and walks him away from the car
+       immediately (the old all-or-nothing latch ate that
+       push too, leaving him rooted until he let go and
+       pushed again). */
     if(Math.abs(f)<0.15&&Math.abs(s)<0.15) footInputLatch=false;
-    else { f=0; s=0; }
+    else if(f>0.15) footInputLatch=false;
+    else { if(f<0) f=0; s=0; }
   }
   if(BongSystem.active){ f=0; s=0; } // rooted while hitting the bong
   if(sittingNow){
