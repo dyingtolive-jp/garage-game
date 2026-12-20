@@ -567,7 +567,7 @@
   <button class="tbtn driveBtn" id="btnBoost">BOOST</button>
 </div>
 
-<div id="keysHint"><b>WASD</b> walk / drive &nbsp;<b>Space</b> handbrake &nbsp;<b>Mouse</b> look &nbsp;<b>E</b> interact / get in &amp; out &nbsp;<b>Shift</b> run &nbsp;<b>F</b> nitro &nbsp;<b>Click scene</b> lock mouse</div>
+<div id="keysHint"><b>WASD</b> walk / drive &nbsp;<b>Space</b> handbrake &nbsp;<b>Mouse</b> look &nbsp;<b>E</b> interact / get in &amp; out &nbsp;<b>Shift</b> run &nbsp;<b>F</b> nitro &nbsp;<b>H</b> horn &nbsp;<b>Click scene</b> lock mouse</div>
 
 <div id="consoleUI">
   <div id="bootScr">
@@ -984,6 +984,427 @@ function clickSnd(){ var ac=audio(); if(!ac)return; var t=ac.currentTime;
   var o=ac.createOscillator(),g=ac.createGain(); o.type='square'; o.frequency.value=1900;
   g.gain.setValueAtTime(.12,t); g.gain.exponentialRampToValueAtTime(.001,t+.05);
   o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t+.06); }
+
+/* ================= SFX SYSTEM (all synthesized) =================
+   One self-contained module for every sound the game makes
+   besides the engine voices, siren, tire screech, flyovers,
+   stereo loop, bong and nitro whoosh (which predate it and
+   keep their own voices). Everything here is synthesized —
+   no audio files, no downloads — through one master gain +
+   compressor so stacked sounds can't clip the phone speaker.
+   Content code talks to it through three small doors only:
+     SfxSystem.play(name, {v:volume, p:pitch, surface:...})
+     SfxSystem.horn(on)            — the player's horn, held
+     SfxSystem.update(dt, ctx)     — ambient loops + footsteps,
+                                     fed plain numbers by step()
+   Every play is throttled per-name and wrapped so an audio
+   quirk on any device can never break the frame loop. The
+   HUD mute suspends the whole context, so it silences this
+   system along with everything else. */
+var SfxSystem=(function(){
+  var master=null, noiseBuf=null, loops=null, lastPlay={}, playCount=0;
+  var MININT={footstep:0.09,crash:0.22,scrape:0.3,cash:0.12,uiMove:0.05,
+    ratchet:0.15,emotePop:0.4,trafficHorn:2.5,bayDoor:1.2,copBump:0.35,
+    backfire:0.4,nearMiss:0.8,comboUp:0.15,denied:0.35};
+  function ctxAudio(){
+    var ac=audio(); if(!ac) return null;
+    if(!master){
+      try{
+        master=ac.createGain(); master.gain.value=0.9;
+        var comp=ac.createDynamicsCompressor();
+        comp.threshold.value=-18; comp.knee.value=24; comp.ratio.value=8;
+        comp.attack.value=0.003; comp.release.value=0.18;
+        master.connect(comp); comp.connect(ac.destination);
+        noiseBuf=noiseBuffer(ac,2);
+      }catch(e){ master=null; return null; }
+    }
+    return ac;
+  }
+  /* one oscillator blip: f->f2 sweep, exponential decay */
+  function T(ac,f,f2,type,dur,vol,delay){
+    var t=ac.currentTime+(delay||0);
+    var o=ac.createOscillator(), g=ac.createGain();
+    o.type=type||'sine'; o.frequency.setValueAtTime(Math.max(20,f),t);
+    if(f2&&f2!==f) o.frequency.exponentialRampToValueAtTime(Math.max(20,f2),t+dur);
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol),t+Math.min(0.015,dur*0.3));
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t+dur+0.05);
+  }
+  /* one filtered-noise hit: the workhorse for thuds, clicks,
+     whooshes, sizzles and scrapes */
+  function N(ac,dur,vol,freq,q,type,delay,f2){
+    var t=ac.currentTime+(delay||0);
+    var src=ac.createBufferSource(); src.buffer=noiseBuf; src.loop=true;
+    src.playbackRate.value=0.85+Math.random()*0.3;
+    var fl=ac.createBiquadFilter(); fl.type=type||'bandpass';
+    fl.frequency.setValueAtTime(freq||800,t); fl.Q.value=q||0.9;
+    if(f2) fl.frequency.exponentialRampToValueAtTime(f2,t+dur);
+    var g=ac.createGain();
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol),t+Math.min(0.02,dur*0.25));
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    src.connect(fl); fl.connect(g); g.connect(master);
+    src.start(t,Math.random()*1.4); src.stop(t+dur+0.05);
+  }
+  function arp(ac,notes,step,type,vol,dur){
+    notes.forEach(function(f,i){ T(ac,f,f,type||'triangle',dur||0.22,vol||0.10,i*(step||0.07)); });
+  }
+  function coins(ac,v,delay){
+    for(var i=0;i<3;i++) T(ac,1900+Math.random()*700,2400,'sine',0.09,0.05*v,(delay||0)+i*0.045);
+  }
+
+  var SOUNDS={
+    /* ---- UI / menus ---- */
+    uiMove:function(ac,v,p){ T(ac,660*p,660*p,'square',0.045,0.035*v); },
+    uiSelect:function(ac,v,p){ T(ac,880*p,880*p,'square',0.07,0.05*v); T(ac,1320*p,1320*p,'square',0.09,0.045*v,0.055); },
+    uiBack:function(ac,v,p){ T(ac,660*p,440*p,'square',0.09,0.045*v); },
+    uiTab:function(ac,v,p){ N(ac,0.05,0.06*v,2400,1.2,'bandpass'); T(ac,990*p,990*p,'triangle',0.05,0.04*v); },
+    uiToggle:function(ac,v,p){ T(ac,520*p,780*p,'square',0.06,0.05*v); },
+    uiOpen:function(ac,v){ N(ac,0.16,0.05*v,900,0.8,'bandpass',0,1800); T(ac,587,880,'triangle',0.14,0.05*v,0.02); },
+    uiClose:function(ac,v){ N(ac,0.14,0.05*v,1600,0.8,'bandpass',0,700); T(ac,880,587,'triangle',0.12,0.045*v,0.01); },
+    denied:function(ac,v){ T(ac,185,160,'square',0.11,0.06*v); T(ac,185,150,'square',0.13,0.06*v,0.12); },
+    titlePress:function(ac,v){ arp(ac,[392,587,784,1047],0.08,'triangle',0.09*v,0.3); N(ac,0.5,0.03*v,1200,0.6,'bandpass',0,2600); },
+    menuReady:function(ac,v){ T(ac,1047,1047,'sine',0.25,0.05*v); T(ac,1568,1568,'sine',0.3,0.035*v,0.09); },
+    charPick:function(ac,v,p){ T(ac,523*p,784*p,'triangle',0.12,0.08*v); T(ac,1047*p,1319*p,'triangle',0.16,0.07*v,0.08); },
+    gameStart:function(ac,v){ arp(ac,[262,392,523,784],0.09,'triangle',0.09*v,0.35); },
+    /* ---- money / rewards ---- */
+    cash:function(ac,v){ coins(ac,v,0); T(ac,1568,2093,'sine',0.14,0.045*v,0.02); },
+    spend:function(ac,v){ N(ac,0.06,0.08*v,3200,1,'highpass'); coins(ac,v,0.05); T(ac,880,660,'triangle',0.12,0.05*v,0.1); },
+    repUp:function(ac,v){ arp(ac,[659,880,1109],0.06,'triangle',0.06*v,0.18); },
+    fanfare:function(ac,v){ arp(ac,[523,659,784,1047,1319],0.09,'triangle',0.09*v,0.4); coins(ac,v,0.3); },
+    unlock:function(ac,v){ T(ac,440,440,'square',0.08,0.05*v); T(ac,440,440,'square',0.08,0.05*v,0.14);
+      arp(ac,[523,784,1047],0.08,'triangle',0.09*v,0.4); },
+    equip:function(ac,v){ for(var i=0;i<4;i++) N(ac,0.03,0.09*v,2600,2,'bandpass',i*0.055);
+      N(ac,0.12,0.14*v,420,1,'bandpass',0.24); T(ac,120,60,'sine',0.12,0.12*v,0.24); },
+    removePart:function(ac,v){ for(var i=0;i<3;i++) N(ac,0.03,0.07*v,2200,2,'bandpass',i*0.06);
+      N(ac,0.1,0.08*v,600,1,'bandpass',0.2); },
+    buyCar:function(ac,v){ for(var i=0;i<5;i++) T(ac,2400+Math.random()*900,3000,'sine',0.07,0.04*v,i*0.05);
+      T(ac,1568,1568,'square',0.09,0.05*v,0.3); T(ac,1568,1568,'square',0.09,0.05*v,0.45); },
+    crateOpen:function(ac,v){ N(ac,0.22,0.1*v,300,2.5,'bandpass',0,140); /* wood creak */
+      N(ac,0.1,0.14*v,500,1,'bandpass',0.16); coins(ac,v,0.2); arp(ac,[784,1047,1568],0.07,'triangle',0.07*v,0.3); },
+    /* ---- doors / car body ---- */
+    doorOpen:function(ac,v){ N(ac,0.07,0.1*v,1800,1.5,'bandpass'); N(ac,0.35,0.045*v,500,2,'bandpass',0.05,900); },
+    doorClose:function(ac,v){ N(ac,0.14,0.16*v,380,1,'bandpass'); T(ac,105,55,'sine',0.13,0.13*v); },
+    carDoorOpen:function(ac,v){ N(ac,0.05,0.12*v,2400,1.5,'bandpass'); N(ac,0.18,0.06*v,700,1.2,'bandpass',0.04,1100); },
+    carDoorClose:function(ac,v){ N(ac,0.16,0.2*v,300,0.9,'bandpass'); T(ac,95,48,'sine',0.16,0.16*v);
+      N(ac,0.05,0.06*v,2800,1.5,'bandpass',0.02); },
+    seatbelt:function(ac,v){ N(ac,0.16,0.04*v,3000,0.7,'highpass'); N(ac,0.04,0.12*v,2000,2,'bandpass',0.17); },
+    keyFob:function(ac,v){ T(ac,2093,2093,'square',0.07,0.045*v); T(ac,2093,2093,'square',0.07,0.045*v,0.16); },
+    headlight:function(ac,v,p){ N(ac,0.035,0.1*v,3000,1.5,'bandpass'); T(ac,740*p,740*p,'square',0.04,0.03*v,0.01); },
+    engineKill:function(ac,v){ T(ac,90,38,'sawtooth',0.4,0.07*v); N(ac,0.3,0.05*v,300,0.8,'lowpass',0,120); },
+    gearShift:function(ac,v){ N(ac,0.05,0.09*v,900,1.4,'bandpass'); N(ac,0.07,0.1*v,500,1.2,'bandpass',0.06); },
+    handbrake:function(ac,v){ for(var i=0;i<5;i++) N(ac,0.025,0.07*v,2400,2,'bandpass',i*0.04); },
+    bayDoor:function(ac,v){ N(ac,1.1,0.07*v,240,0.7,'bandpass',0,180);
+      for(var i=0;i<7;i++) N(ac,0.05,0.05*v,900+Math.random()*500,2,'bandpass',i*0.15); },
+    steal:function(ac,v){ T(ac,1568,1568,'square',0.08,0.06*v); T(ac,1568,1568,'square',0.08,0.06*v,0.15);
+      T(ac,1175,1175,'square',0.1,0.05*v,0.3); },
+    /* ---- on foot / apartment ---- */
+    footstep:function(ac,v,p,o){
+      var s=(o&&o.surface)||'asphalt';
+      if(s==='wood'){ N(ac,0.07,0.075*v,700*p,1.1,'bandpass'); T(ac,140*p,90*p,'sine',0.06,0.04*v); }
+      else if(s==='grass'){ N(ac,0.11,0.05*v,1100*p,0.6,'bandpass',0,600); }
+      else if(s==='concrete'){ N(ac,0.05,0.06*v,1500*p,1,'bandpass'); }
+      else N(ac,0.06,0.055*v,950*p,0.8,'bandpass');
+    },
+    sitCushion:function(ac,v){ N(ac,0.4,0.09*v,420,0.7,'lowpass',0,220); N(ac,0.2,0.04*v,900,1,'bandpass',0.05,500); },
+    standCushion:function(ac,v){ N(ac,0.3,0.07*v,500,0.7,'lowpass',0,800); },
+    tvOn:function(ac,v){ N(ac,0.18,0.06*v,4000,0.5,'highpass'); T(ac,1200,2400,'sine',0.12,0.03*v); },
+    tvOff:function(ac,v){ T(ac,1800,300,'sine',0.16,0.04*v); N(ac,0.05,0.05*v,3000,1,'bandpass',0.02); },
+    lampClick:function(ac,v,p){ N(ac,0.03,0.1*v,3400,1.5,'bandpass'); T(ac,880*p,880*p,'square',0.035,0.025*v); },
+    stereoPower:function(ac,v,p){ N(ac,0.04,0.09*v,2200,1.5,'bandpass'); T(ac,440*p,660*p,'triangle',0.09,0.05*v,0.02); },
+    lighter:function(ac,v){ N(ac,0.04,0.12*v,3800,1,'highpass'); N(ac,0.25,0.035*v,1600,0.6,'bandpass',0.05,900); },
+    burger:function(ac,v){ N(ac,0.7,0.07*v,5200,0.5,'highpass',0,3800);
+      T(ac,300,180,'triangle',0.1,0.06*v,0.75); T(ac,260,160,'triangle',0.1,0.06*v,0.95); },
+    paper:function(ac,v){ N(ac,0.22,0.06*v,2600,0.6,'bandpass',0,1600); },
+    /* ---- work / jobs ---- */
+    ratchet:function(ac,v){ for(var i=0;i<3;i++) N(ac,0.025,0.08*v,2800,2.2,'bandpass',i*0.045); },
+    jobStart:function(ac,v){ arp(ac,[440,587],0.07,'triangle',0.07*v,0.16); },
+    jobDone:function(ac,v){ arp(ac,[587,784,1047],0.07,'triangle',0.08*v,0.28); },
+    jobFail:function(ac,v){ arp(ac,[392,330,262],0.11,'triangle',0.07*v,0.25); },
+    checkpoint:function(ac,v){ T(ac,1047,1047,'sine',0.16,0.08*v); T(ac,1568,1568,'sine',0.2,0.07*v,0.08); },
+    raceWin:function(ac,v){ arp(ac,[523,659,784,1047,784,1047,1319],0.1,'triangle',0.09*v,0.45); },
+    raceLose:function(ac,v){ arp(ac,[440,392,330,262],0.14,'triangle',0.08*v,0.35); },
+    photoShutter:function(ac,v){ N(ac,0.03,0.14*v,3600,1,'highpass'); N(ac,0.05,0.12*v,2400,1.2,'bandpass',0.09);
+      T(ac,2093,2093,'sine',0.12,0.04*v,0.16); },
+    countBeep:function(ac,v){ T(ac,587,587,'square',0.14,0.07*v); },
+    goBeep:function(ac,v){ T(ac,1175,1175,'square',0.4,0.09*v); },
+    rivalRev:function(ac,v){ T(ac,70,190,'sawtooth',0.55,0.09*v); T(ac,190,75,'sawtooth',0.5,0.08*v,0.6);
+      N(ac,1.0,0.05*v,500,0.8,'bandpass',0,1100); },
+    /* ---- driving events ---- */
+    crash:function(ac,v){ N(ac,0.32,0.34*v,260,0.6,'lowpass'); T(ac,110,42,'sine',0.3,0.3*v);
+      N(ac,0.18,0.12*v,1400,0.7,'bandpass',0.01,500);
+      if(v>0.55) for(var i=0;i<4;i++) T(ac,3200+Math.random()*2400,4200,'sine',0.12,0.03*v,0.03+i*0.04); },
+    scrape:function(ac,v){ N(ac,0.3,0.09*v,2100,3.5,'bandpass',0,1300); },
+    thud:function(ac,v){ N(ac,0.16,0.2*v,220,0.7,'lowpass'); T(ac,90,45,'sine',0.16,0.18*v); },
+    copBump:function(ac,v){ N(ac,0.18,0.16*v,300,0.8,'bandpass'); T(ac,100,50,'sine',0.15,0.13*v); },
+    nearMiss:function(ac,v){ N(ac,0.45,0.14*v,700,1.1,'bandpass',0,2400); N(ac,0.4,0.1*v,2400,1.1,'bandpass',0.18,600); },
+    backfire:function(ac,v){ N(ac,0.13,0.22*v,420,0.7,'bandpass'); T(ac,150,55,'square',0.1,0.12*v);
+      N(ac,0.07,0.1*v,1800,1,'bandpass',0.02); },
+    driftBank:function(ac,v){ arp(ac,[659,880,1109,1319],0.06,'triangle',0.07*v,0.25); },
+    driftLost:function(ac,v){ T(ac,520,240,'triangle',0.3,0.07*v); N(ac,0.25,0.05*v,900,1,'bandpass',0,400); },
+    comboUp:function(ac,v,p){ T(ac,700*p,1050*p,'triangle',0.12,0.07*v); },
+    comboLost:function(ac,v){ T(ac,660,330,'triangle',0.28,0.07*v); },
+    nitroFull:function(ac,v){ T(ac,1568,2093,'sine',0.18,0.06*v); },
+    nitroEmpty:function(ac,v){ T(ac,900,420,'sine',0.22,0.05*v); N(ac,0.15,0.04*v,1200,1,'bandpass',0,500); },
+    launch:function(ac,v){ N(ac,0.6,0.1*v,600,1,'bandpass',0,2200); },
+    landing:function(ac,v){ N(ac,0.22,0.24*v,200,0.6,'lowpass'); T(ac,85,40,'sine',0.22,0.2*v);
+      N(ac,0.3,0.05*v,700,2.5,'bandpass',0.08,420); },
+    gate:function(ac,v){ T(ac,880,880,'sine',0.14,0.07*v); T(ac,1319,1319,'sine',0.18,0.06*v,0.07); },
+    courseStart:function(ac,v){ arp(ac,[440,587,880],0.08,'triangle',0.08*v,0.25); },
+    dragAmber:function(ac,v){ T(ac,440,440,'square',0.16,0.08*v); },
+    dragGreen:function(ac,v){ T(ac,880,880,'square',0.45,0.1*v); },
+    dragRed:function(ac,v){ T(ac,220,196,'square',0.5,0.09*v); },
+    /* ---- police / heat ---- */
+    wantedUp:function(ac,v){ T(ac,392,392,'square',0.12,0.06*v); T(ac,311,311,'square',0.18,0.06*v,0.12);
+      N(ac,0.2,0.04*v,700,1,'bandpass'); },
+    wantedDown:function(ac,v){ T(ac,587,440,'triangle',0.2,0.05*v); },
+    busted:function(ac,v){ N(ac,0.4,0.3*v,180,0.6,'lowpass'); T(ac,196,98,'square',0.55,0.1*v,0.05);
+      T(ac,147,73,'square',0.6,0.09*v,0.3); },
+    evaded:function(ac,v){ arp(ac,[523,659,784,1047],0.09,'triangle',0.08*v,0.4); },
+    safeGarage:function(ac,v){ arp(ac,[392,523,659],0.08,'triangle',0.06*v,0.3); },
+    /* ---- street life ---- */
+    trafficHorn:function(ac,v,p){ T(ac,392*p,392*p,'sawtooth',0.32,0.05*v); T(ac,494*p,494*p,'sawtooth',0.32,0.04*v);
+      N(ac,0.3,0.015*v,900,0.7,'bandpass'); },
+    trafficPass:function(ac,v){ N(ac,0.9,0.11*v,500,0.9,'bandpass',0,1500); N(ac,0.7,0.07*v,1500,0.9,'bandpass',0.35,400); },
+    bikeBell:function(ac,v){ T(ac,2093,2093,'sine',0.22,0.05*v); T(ac,2093,2093,'sine',0.22,0.045*v,0.16); },
+    catMeow:function(ac,v){ T(ac,720,980,'triangle',0.16,0.05*v); T(ac,980,620,'triangle',0.22,0.05*v,0.15); },
+    pikaChirp:function(ac,v){ T(ac,1180,1560,'triangle',0.09,0.045*v); T(ac,1320,1760,'triangle',0.11,0.045*v,0.11); },
+    sackBoing:function(ac,v){ T(ac,300,620,'sine',0.16,0.05*v); T(ac,620,380,'sine',0.14,0.04*v,0.13); },
+    emotePop:function(ac,v){ T(ac,990,1480,'sine',0.09,0.035*v); },
+    birdChirp:function(ac,v){ var f=2400+Math.random()*900;
+      T(ac,f,f*1.3,'sine',0.09,0.03*v); T(ac,f*1.15,f*0.9,'sine',0.08,0.025*v,0.12); },
+    shootingStar:function(ac,v){ T(ac,2093,1047,'sine',0.7,0.022*v); },
+    foghorn:function(ac,v){ T(ac,98,92,'triangle',1.6,0.11*v); T(ac,147,140,'triangle',1.6,0.05*v); },
+    balloonBurner:function(ac,v){ N(ac,1.1,0.1*v,900,0.6,'bandpass',0,500); },
+    ferrisCreak:function(ac,v){ T(ac,180+Math.random()*60,140,'sawtooth',0.5,0.018*v); },
+    skateClack:function(ac,v){ N(ac,0.05,0.09*v,1600,1.2,'bandpass'); N(ac,0.05,0.07*v,1200,1.2,'bandpass',0.14); },
+    fireCrackle:function(ac,v){ N(ac,0.04,0.07*v,2400+Math.random()*1600,1.4,'bandpass'); }
+  };
+
+  function play(name,opt){
+    if(MUTED) return;
+    var fn=SOUNDS[name]; if(!fn) return;
+    var now=performance.now()/1000, min=MININT[name]||0.03;
+    if(lastPlay[name]&&now-lastPlay[name]<min) return;
+    lastPlay[name]=now;
+    try{
+      var ac=ctxAudio(); if(!ac) return;
+      var fire=function(){
+        try{ fn(ac,(opt&&opt.v!==undefined)?opt.v:1,(opt&&opt.p)||1,opt||{}); playCount++; }catch(e){}
+      };
+      /* first tap: resume() is async, so a sound fired in the
+         same gesture would see a suspended context and vanish —
+         retry once it is actually running */
+      if(ac.state!=='running'){ setTimeout(function(){ if(!MUTED&&ac.state==='running') fire(); },90); return; }
+      fire();
+    }catch(e){ /* a sound failing never breaks the game */ }
+  }
+
+  /* ---- the player's horn: held, dual-tone, through a lowpass
+     so it honks instead of buzzing ---- */
+  var hornNodes=null;
+  function horn(on){
+    try{
+      if(on&&!hornNodes&&!MUTED){
+        var ac=ctxAudio(); if(!ac||ac.state!=='running') return;
+        var lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=1400;
+        var g=ac.createGain(); g.gain.setValueAtTime(0.0001,ac.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.11,ac.currentTime+0.03);
+        lp.connect(g); g.connect(master);
+        var os=[370,466].map(function(f){
+          var o=ac.createOscillator(); o.type='sawtooth'; o.frequency.value=f;
+          o.connect(lp); o.start(); return o;
+        });
+        hornNodes={os:os,g:g};
+      }else if(!on&&hornNodes){
+        var h=hornNodes; hornNodes=null;
+        var ac2=AC;
+        h.g.gain.setTargetAtTime(0.0001,ac2.currentTime,0.03);
+        setTimeout(function(){ h.os.forEach(function(o){ try{o.stop();}catch(e){} }); },180);
+      }
+    }catch(e){ hornNodes=null; }
+  }
+
+  /* ---- ambient loops: one shared noise source per loop,
+     gain steered by where the player is. Created lazily on
+     the first frame audio is actually running, then only
+     gain values move (throttled) — no per-frame allocation. ---- */
+  function makeLoop(ac,type,freq,q,oscType,oscFreq){
+    var g=ac.createGain(); g.gain.value=0; g.connect(master);
+    var fl=ac.createBiquadFilter(); fl.type=type; fl.frequency.value=freq; fl.Q.value=q||0.8;
+    fl.connect(g);
+    var src;
+    if(oscType){
+      src=ac.createOscillator(); src.type=oscType; src.frequency.value=oscFreq;
+      var og=ac.createGain(); og.gain.value=0.5; src.connect(og); og.connect(fl);
+    }else{
+      src=ac.createBufferSource(); src.buffer=noiseBuf; src.loop=true; src.connect(fl);
+    }
+    src.start();
+    return {g:g,fl:fl,src:src};
+  }
+  function buildLoops(ac){
+    loops={
+      wind:makeLoop(ac,'lowpass',420,0.6),
+      crickets:makeLoop(ac,'bandpass',4300,9),
+      fountain:makeLoop(ac,'bandpass',1050,0.7),
+      lake:makeLoop(ac,'lowpass',520,0.6),
+      sizzle:makeLoop(ac,'highpass',4800,0.5),
+      aquarium:makeLoop(ac,'bandpass',620,1.4),
+      vacuum:makeLoop(ac,'bandpass',850,0.8),
+      fluoro:makeLoop(ac,'bandpass',240,6,'sawtooth',120),
+      kart:makeLoop(ac,'lowpass',500,0.8,'sawtooth',72),
+      tireRoll:makeLoop(ac,'lowpass',340,0.7),
+      brakeSqueal:makeLoop(ac,'bandpass',2650,11),
+      driveIn:makeLoop(ac,'lowpass',340,0.6),
+      gasHum:makeLoop(ac,'bandpass',180,4,'triangle',90)
+    };
+    /* crickets pulse; the kart putters; the lake breathes */
+    function lfo(loop,freq,depthFrac){
+      var o=ac.createOscillator(), og=ac.createGain();
+      o.frequency.value=freq; og.gain.value=0;
+      o.connect(og); og.connect(loop.g.gain); o.start();
+      loop._lfoGain=og; loop._lfoFrac=depthFrac;
+    }
+    lfo(loops.crickets,13,0.45);
+    lfo(loops.kart,11,0.55);
+    lfo(loops.lake,0.14,0.4);
+    lfo(loops.aquarium,2.7,0.35);
+  }
+  function setGain(loop,val,ac){
+    if(!loop) return;
+    val=Math.max(0,val);
+    loop.g.gain.setTargetAtTime(val,ac.currentTime,0.35);
+    /* LFO depth scales with the loop's own level, so a loop
+       steered to zero is truly silent, not pulsing faintly */
+    if(loop._lfoGain) loop._lfoGain.gain.setTargetAtTime(val*loop._lfoFrac,ac.currentTime,0.35);
+  }
+  function distFall(d,range){ return Math.max(0,1-d/range); }
+
+  var ambT=0, strideAcc=0, strideSide=1, revT=0;
+  var timers={crackle:0.4,chirp:6,ped:5,fog:14,burner:9,creak:7,skate:5,carousel:0,driveIn:0,passPrev:999};
+  var carouselSeq=[523,659,784,659,587,740,880,740,523,659,784,1047,880,784,659,587], carouselIdx=0;
+  var driveInSeq=[262,330,392,330,294,370,440,370], driveInIdx=0;
+
+  /* ctx from step(): {started,x,z,driving,speed,moved,run,
+     surface,reverse,braking,nearPedD,nearPedRole,nearPedSack,
+     nearCarD,nearCarSpeed} — plain numbers, no game objects */
+  function update(dt,ctx){
+    if(!ctx||!ctx.started||MUTED) return;
+    var ac;
+    try{ ac=ctxAudio(); }catch(e){ return; }
+    if(!ac||ac.state!=='running') return;
+    if(!loops){ try{ buildLoops(ac); }catch(e){ loops=null; return; } }
+
+    /* footsteps by distance travelled, alternating pitch */
+    if(!ctx.driving&&ctx.moved>0){
+      strideAcc+=ctx.moved;
+      var stride=ctx.run>1?2.5:1.9;
+      if(strideAcc>=stride){
+        strideAcc=0; strideSide=-strideSide;
+        play('footstep',{v:ctx.run>1?1:0.8,p:strideSide>0?1:0.92,surface:ctx.surface});
+      }
+    } else strideAcc=Math.min(strideAcc,1.2);
+
+    /* reverse beeper while backing up */
+    if(ctx.driving&&ctx.reverse){
+      revT-=dt;
+      if(revT<=0){ revT=0.85; try{ T(ac,1047,1047,'square',0.11,0.028); }catch(e){} }
+    } else revT=0.2;
+
+    /* traffic passing close by */
+    if(ctx.nearCarD<5.5&&timers.passPrev>=7&&ctx.nearCarSpeed>4)
+      play('trafficPass',{v:Math.min(1,ctx.nearCarSpeed/10)});
+    timers.passPrev=ctx.nearCarD;
+
+    ambT-=dt;
+    if(ambT>0) return;
+    ambT=0.16;
+    var x=ctx.x, z=ctx.z;
+    var apt=z<-20, garage=!apt&&Math.abs(x)<13.5&&z<10.5&&z>-10.5, outdoor=!apt&&!garage;
+    var spd=ctx.driving?Math.abs(ctx.speed||0):0;
+    function dTo(px,pz){ var dx=x-px,dz=z-pz; return Math.sqrt(dx*dx+dz*dz); }
+
+    setGain(loops.wind,(outdoor?0.012:0.004)+Math.min(0.085,spd*0.0038),ac);
+    loops.wind.fl.frequency.setTargetAtTime(380+spd*26,ac.currentTime,0.3);
+    setGain(loops.crickets,outdoor?Math.max(0.004,0.02-spd*0.0008):0,ac);
+    setGain(loops.fountain,Math.max(distFall(dTo(47,63),17),distFall(dTo(-15,127),17))*0.055,ac);
+    setGain(loops.lake,distFall(dTo(15,127),26)*0.045,ac);
+    setGain(loops.sizzle,distFall(dTo(16,33.4),9)*0.035,ac);
+    setGain(loops.aquarium,apt?0.016:0,ac);
+    setGain(loops.vacuum,apt?0.02+distFall(dTo(3.85,-27.85),6)*0.03:0,ac);
+    setGain(loops.fluoro,garage?0.012:0,ac);
+    setGain(loops.kart,distFall(dTo(53,157),30)*0.04,ac);
+    setGain(loops.tireRoll,ctx.driving?Math.min(0.05,spd*0.0022):0,ac);
+    setGain(loops.brakeSqueal,(ctx.driving&&ctx.braking)?0.028:0,ac);
+    setGain(loops.driveIn,distFall(dTo(53,127),30)*0.03,ac);
+    setGain(loops.gasHum,distFall(dTo(47,30),14)*0.03,ac);
+
+    /* ---- occasional place / life sounds ---- */
+    var step16=0.16;
+    if(apt){ timers.crackle-=step16;
+      if(timers.crackle<=0){ timers.crackle=0.15+Math.random()*0.9; play('fireCrackle',{v:0.7}); } }
+    if(outdoor&&spd<12){ timers.chirp-=step16;
+      if(timers.chirp<=0){ timers.chirp=5+Math.random()*9; play('birdChirp',{v:0.8}); } }
+    timers.ped-=step16;
+    if(timers.ped<=0){
+      timers.ped=3.5+Math.random()*5;
+      if(ctx.nearPedD<15&&Math.random()<0.75){
+        var pv=Math.max(0.25,1-ctx.nearPedD/16);
+        if(ctx.nearPedRole==='bike') play('bikeBell',{v:pv});
+        else if(ctx.nearPedRole&&/cat/.test(ctx.nearPedRole)) play('catMeow',{v:pv});
+        else if(ctx.nearPedSack) play('sackBoing',{v:pv});
+        else play('pikaChirp',{v:pv});
+      }
+      if(ctx.nearCarD<9&&ctx.nearCarSpeed<2&&Math.random()<0.3)
+        play('trafficHorn',{v:0.7,p:0.9+Math.random()*0.25});
+    }
+    var fogD=dTo(53,184);
+    if(fogD<95){ timers.fog-=step16;
+      if(timers.fog<=0){ timers.fog=22+Math.random()*8; play('foghorn',{v:distFall(fogD,95)*0.9+0.1}); } }
+    var balD=dTo(-15,184);
+    if(balD<42){ timers.burner-=step16;
+      if(timers.burner<=0){ timers.burner=8+Math.random()*7; play('balloonBurner',{v:distFall(balD,42)}); } }
+    var ferD=dTo(-60,127);
+    if(ferD<34){ timers.creak-=step16;
+      if(timers.creak<=0){ timers.creak=5+Math.random()*6; play('ferrisCreak',{v:distFall(ferD,34)}); } }
+    var skD=dTo(-58,157);
+    if(skD<30){ timers.skate-=step16;
+      if(timers.skate<=0){ timers.skate=3+Math.random()*5; play('skateClack',{v:distFall(skD,30)}); } }
+    /* carousel music box, louder the closer you stand */
+    var carD=dTo(-43,127);
+    if(carD<36){
+      timers.carousel-=step16;
+      if(timers.carousel<=0){
+        timers.carousel=0.42;
+        var cv=distFall(carD,36)*0.055;
+        try{ T(ac,carouselSeq[carouselIdx%carouselSeq.length],
+          carouselSeq[carouselIdx%carouselSeq.length],'triangle',0.5,cv);
+          T(ac,carouselSeq[carouselIdx%carouselSeq.length]*2,
+          carouselSeq[carouselIdx%carouselSeq.length]*2,'sine',0.3,cv*0.4); }catch(e){}
+        carouselIdx++;
+      }
+    }
+    /* drive-in movie murmur: soft wandering chords */
+    var diD=dTo(53,127);
+    if(diD<32){
+      timers.driveIn-=step16;
+      if(timers.driveIn<=0){
+        timers.driveIn=1.1;
+        var dv=distFall(diD,32)*0.03, f=driveInSeq[driveInIdx%driveInSeq.length];
+        try{ T(ac,f,f,'triangle',1.2,dv); T(ac,f*1.5,f*1.5,'sine',1.2,dv*0.6); }catch(e){}
+        driveInIdx++;
+      }
+    }
+  }
+
+  return {play:play,horn:horn,update:update,
+    state:function(){ return {ready:!!master,loops:loops?Object.keys(loops).length:0,
+      played:playCount,horn:!!hornNodes}; }};
+})();
+window.__SFX__=SfxSystem; // headless verification hook, same spirit as __GTA__
+
 function startEngineAudio(car){
   var ac=audio(); if(!ac)return null; var t=ac.currentTime;
   /* v15 engine voices — richer, deeper, per-car character.
@@ -5214,7 +5635,7 @@ var couchInter=addDecor('apt-couch',function(it){ return it.on?'Get up from the 
 /* the bed is plain furniture now — no girl, no bed hint
    (see the removal note at FollowerSystem's old home). */
 function teleport(x,z,yaw,msg){
-  clunk(.4,300);
+  SfxSystem.play('doorClose');
   player.x=x; player.z=z; player.yaw=yaw; player.pitch=-0.02;
   camYaw=yaw; camPitch=-0.02; lookQueueX=0; lookQueueY=0;
   if(msg) toast(msg,2400);
@@ -5235,13 +5656,21 @@ function toggleInter(it){
   // crashed the game". The toggle state, the found count and the
   // car plate below always update, whatever an effect does.
   try{
-    if(it.kind==='drive'){ DriveSystem.enter(it.car); it.on=false; it.target=0; } // v38: getting in is not an objective find — the toggle resets itself
-    else if(it.onToggle){ it.onToggle(it); if(it.kind!=='door') clickSnd(); }
+    if(it.kind==='drive'){ SfxSystem.play('keyFob'); DriveSystem.enter(it.car); it.on=false; it.target=0; } // v38: getting in is not an objective find — the toggle resets itself
+    else if(it.onToggle){
+      it.onToggle(it);
+      /* each fixture sounds like itself; jobs/diner/steal/rival/
+         contracts play their own sounds inside their handlers */
+      if(it.kind==='door') SfxSystem.play('doorOpen');
+      else if(it.kind==='apt-tv') SfxSystem.play(it.on?'tvOn':'tvOff');
+      else if(it.kind==='apt-lamp') SfxSystem.play('lampClick',{p:it.on?1.15:0.85});
+      else if(it.kind==='apt-stereo') SfxSystem.play('stereoPower',{p:it.on?1:0.8});
+    }
     else if(it.kind==='engine'){
       it.car.engineOn=it.on;
-      if(it.on){ it.car._audio=startEngineAudio(it.car.spec); }
-      else { stopEngineAudio(it.car); clunk(.25,300); }
-    } else if(it.kind==='lights'){ clickSnd(); }
+      if(it.on){ SfxSystem.play('keyFob'); it.car._audio=startEngineAudio(it.car.spec); }
+      else { stopEngineAudio(it.car); SfxSystem.play('engineKill'); }
+    } else if(it.kind==='lights'){ SfxSystem.play('headlight',{p:it.on?1.12:0.88}); }
     else { clunk(.4,520); }
   }catch(e){ /* effect failed; the toggle itself still counts */ }
   if(it.on) markFound(it);
@@ -5409,6 +5838,7 @@ var BongSystem={
     }
   },
   _bubbleStart:function(){
+    SfxSystem.play('lighter');
     try{
       var ac=audio(); if(!ac) return; var t=ac.currentTime;
       var src=ac.createBufferSource(); src.buffer=noiseBuffer(ac,1); src.loop=true;
@@ -6339,6 +6769,7 @@ var CitySystem=(function(){
       function(it2){
         it2.on=false; it2.target=0;
         if(typeof GTASystem!=='undefined'&&GTASystem.spend(12)){
+          SfxSystem.play('burger');
           toast('One burger, hot off the grill. -$12',2200);
         } else toast('Not enough cash for a burger.',2000);
       }, true);
@@ -7783,10 +8214,12 @@ var DriftMapSystem=(function(){
     } else beam.visible=false;
   }
   function startCourse(){
+    SfxSystem.play('courseStart');
     course.active=true; course.gate=0; course.t=0; showGate();
     toast('Drift course — 7 gates, finish back through the arch. Gold under '+PAR_GOLD+'s.',3200);
   }
   function endCourse(msg){
+    if(msg&&!/^(GOLD|SILVER|FINISH)/.test(msg)) SfxSystem.play('jobFail',{v:0.85});
     course.active=false; course.cool=5; showGate(); setHud('');
     if(msg) toast(msg,3000);
   }
@@ -7797,6 +8230,7 @@ var DriftMapSystem=(function(){
     else { pay=60; rp=2; word='FINISH'; }
     var bestTxt='';
     if(!course.best||t<course.best){ course.best=t; bestTxt=' · new best'; }
+    SfxSystem.play(word==='GOLD'?'fanfare':'raceWin');
     if(typeof GTASystem!=='undefined') GTASystem.earn(pay);
     if(typeof LoopSystem!=='undefined'&&LoopSystem.addRep) LoopSystem.addRep(rp);
     endCourse(word+' — '+t.toFixed(1)+'s'+bestTxt+'. +$'+pay+' · +'+rp+' rep');
@@ -7817,7 +8251,8 @@ var DriftMapSystem=(function(){
         toast('Drag strip — stop in the green staging box and wait for the tree to go green.',3400);
       }
       if(inStage&&speed<0.9){
-        drag.state='staging'; drag.t=0;
+        SfxSystem.play('countBeep',{v:0.7});
+        drag.state='staging'; drag.t=0; drag._ambers=0;
         setTree(true,0,false,false);
         setDragHud('STAGED — WAIT FOR GREEN');
       }
@@ -7826,8 +8261,10 @@ var DriftMapSystem=(function(){
     if(drag.state==='staging'){
       drag.t+=dt;
       var ambers=drag.t>1.7?3:(drag.t>1.3?2:(drag.t>0.9?1:0));
+      if(ambers>(drag._ambers||0)){ drag._ambers=ambers; SfxSystem.play('dragAmber'); }
       setTree(true,ambers,false,false);
       if(speed>2.0||vp.x>191.5){
+        SfxSystem.play('dragRed');
         drag.state='foul'; drag.cool=0;
         setTree(true,ambers,false,true);
         setDragHud('RED LIGHT — YOU JUMPED IT');
@@ -7836,6 +8273,7 @@ var DriftMapSystem=(function(){
       }
       if(!inStage&&speed<0.9&&vp.x<172){ dragReset(''); return; }
       if(drag.t>=2.1){
+        SfxSystem.play('dragGreen');
         drag.state='run'; drag.greenT=0; drag.launchT=-1; drag.reaction=0;
         setTree(true,3,true,false);
         setDragHud('GREEN — GO!');
@@ -7854,6 +8292,7 @@ var DriftMapSystem=(function(){
         var pay=40+(drag.reaction<0.30?20:(drag.reaction<0.60?10:0));
         var bestTxt='';
         if(!drag.best||et<drag.best){ drag.best=et; bestTxt=' · new best'; }
+        SfxSystem.play('jobDone');
         if(typeof GTASystem!=='undefined') GTASystem.earn(pay);
         drag.state='done'; drag.cool=0;
         setDragHud('ET '+et.toFixed(2)+'s · '+trap+' KM/H · REACTION '+drag.reaction.toFixed(2)+'s');
@@ -7897,6 +8336,7 @@ var DriftMapSystem=(function(){
     setHud('DRIFT COURSE · '+(course.gate<GATES.length?('GATE '+(course.gate+1)+'/7 · '+target.label.toUpperCase()):'FINISH')+' · '+course.t.toFixed(1)+'s');
     if(near(target.x,target.z,8.5)){
       if(course.gate>=GATES.length){ finishCourse(); return; }
+      SfxSystem.play('gate');
       gateMeshes[course.gate].scale.set(1,1,1);
       course.gate++; showGate();
       toast(course.gate>=GATES.length?'Last stretch — through the arch!':
@@ -8592,6 +9032,7 @@ var TrafficSystem=(function(){
       spawnPed(gp.x+sx*1.1,gp.z+sz*1.1,sx,sz);
       toast('The driver steps out — the '+p.spec.short+' is yours.',2600);
     }
+    SfxSystem.play('steal');
     if(typeof GTASystem!=='undefined') GTASystem.crime('steal'); // v45: grand theft auto earns its stars
     DriveSystem.enter(p);
   }
@@ -10155,7 +10596,10 @@ var DriftFX=(function(){
         var kmh=Math.round(s.speed*3.6);
         if(kmh!==lastKmh){ speedoNum.textContent=kmh; lastKmh=kmh; }
         var gear=s.vf>0.4?'D':(s.vf<-0.4?'R':'N');
-        if(gear!==lastGear){ gearEl.textContent=gear; lastGear=gear; }
+        if(gear!==lastGear){
+          if(lastGear&&(gear==='D'||gear==='R')) SfxSystem.play('gearShift',{v:0.8});
+          gearEl.textContent=gear; lastGear=gear;
+        }
         speedoEl.classList.toggle('hb',!!handbrake);
       }
     },
@@ -10277,7 +10721,7 @@ var DriveSystem={
   },
   exit:function(force){
     if(!this.driving||this._anim) return false;
-    if(this.velMag>1.4&&!force){ toast('Stop the car first.',1400); return false; }
+    if(this.velMag>1.4&&!force){ SfxSystem.play('denied'); toast('Stop the car first.',1400); return false; }
     if(!force&&typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.ready()&&typeof started!=='undefined'&&started){
       this._anim=true; var self=this;
       PlayerCharSystem.beginExit(this.veh,function(){ self._anim=false; self._exitNow(); });
@@ -10368,6 +10812,7 @@ var DriveSystem={
     if(touchDrive.steerR) st-=1;
     th=Math.max(-1,Math.min(1,th)); st=Math.max(-1,Math.min(1,st));
     var hb=!!(keys['Space']||keys['ShiftLeft']||keys['ShiftRight']||touchDrive.drift);
+    if(hb&&!this.handbrake) SfxSystem.play('handbrake',{v:0.8});
     this.handbrake=hb;
     /* Modification shop (1a) feeds the drift model (1b): power,
        grip, braking, plus drift ease / stability / recovery /
@@ -10427,6 +10872,10 @@ var DriveSystem={
     if(hit){
       var pm=Math.sqrt(pushX*pushX+pushZ*pushZ);
       if(pm>0.0001) this._hit=DriftPhysics.collide(s,pushX/pm,pushZ/pm);
+      /* impact sound scaled by how hard the wall said no;
+         a graze at speed scrapes instead of crashing */
+      if(this._hit>1.1) SfxSystem.play('crash',{v:Math.min(1,0.25+this._hit/9)});
+      else if(this._hit>0.25&&s.speed>5) SfxSystem.play('scrape',{v:Math.min(1,s.speed/18)});
     }
     gp.x=Math.max(-70.6,Math.min(486.4,gp.x)); // drift park + drag strip included
     gp.z=Math.max(-9.3,Math.min(189.6,gp.z)); // north fence at 191.6 — the whole doubled city, not just the old south half (this clamp stayed at the old 98.6 edge when the Northside was added, so cars hit an invisible wall at the gateway)
@@ -10456,9 +10905,11 @@ var DriveSystem={
       if(typeof GTASystem!=='undefined') GTASystem.earn(this.score.lastCash);
       var repGain=this.score.lastPoints>=9000?1:0;
       if(repGain&&typeof LoopSystem!=='undefined'&&LoopSystem.addRep) LoopSystem.addRep(repGain);
+      SfxSystem.play('driftBank');
       toast('DRIFT BANKED — '+this.score.lastPoints.toLocaleString('en-US')+' pts · +$'+this.score.lastCash+(repGain?' · +1 rep':''),2800);
       DriftFX.flash('bank','+$'+this.score.lastCash);
     } else if(ev==='lost'){
+      SfxSystem.play('driftLost');
       toast('DRIFT LOST — '+this.score.lastPoints.toLocaleString('en-US')+' pts gone.',2200);
       DriftFX.flash('lost','LOST');
     } else if(ev==='end'&&this.score.lastPoints>=800){
@@ -10519,6 +10970,9 @@ var DriveSystem={
       // wider while driving so a car at town speed arrives at an
       // open door, not a closed one.
       var target=dist<(this.driving?8.5:5.4)?1:0;
+      if(d._sndTarget!==undefined&&target!==d._sndTarget&&dist<17)
+        SfxSystem.play('bayDoor',{v:Math.max(0.25,1-dist/18)});
+      d._sndTarget=target;
       d.t+=(target-d.t)*Math.min(1,dt*3.2);
       if(Math.abs(d.t-target)<0.01) d.t=target;
       d.group.scale.y=1-0.92*d.t;
@@ -10579,10 +11033,11 @@ var GTASystem=(function(){
        five-star wanted level at a glance */
     if(starsEl) starsEl.style.visibility=wanted>0?'visible':'hidden';
   }
-  function setWanted(n){
+  function setWanted(n,quiet){
     n=Math.max(0,Math.min(5,n));
     if(n===wanted) return;
     var up=n>wanted;
+    if(!quiet) SfxSystem.play(up?'wantedUp':'wantedDown',{v:up?1:0.8});
     wanted=n; if(wanted>peakWanted) peakWanted=wanted;
     drawHUD();
     if(up&&starsEl){ starsEl.classList.remove('hot'); void starsEl.offsetWidth; starsEl.classList.add('hot'); }
@@ -10595,8 +11050,11 @@ var GTASystem=(function(){
     else if(kind==='crash'){ setWanted(wanted+1); }
     else if(kind==='ped'){ setWanted(wanted+1); toast('WANTED — you hit a pedestrian.',1800); }
   }
-  function spend(n){ if(money<n) return false; money-=n; drawHUD(); return true; }
-  function earn(n){ money+=n; drawHUD(); }
+  function spend(n){
+    if(money<n){ SfxSystem.play('denied'); return false; }
+    money-=n; drawHUD(); SfxSystem.play('spend',{v:0.85}); return true;
+  }
+  function earn(n){ money+=n; drawHUD(); SfxSystem.play('cash',{v:Math.min(1,0.45+n/220)}); }
   /* ---- police ---- */
   var cops=[];
   function spawnCop(){
@@ -10713,7 +11171,10 @@ var GTASystem=(function(){
     if(DriveSystem.driving&&DriveSystem.veh){
       var vp=DriveSystem.veh.group.position;
       var vx=gp.x-vp.x, vz=gp.z-vp.z, vd=Math.sqrt(vx*vx+vz*vz);
-      if(vd<2.7&&vd>0.001){ gp.x=vp.x+vx/vd*2.7; gp.z=vp.z+vz/vd*2.7; }
+      if(vd<2.7&&vd>0.001){
+        if(c.speed>3.5) SfxSystem.play('copBump',{v:Math.min(1,c.speed/11)});
+        gp.x=vp.x+vx/vd*2.7; gp.z=vp.z+vz/vd*2.7;
+      }
       return Math.sqrt((vp.x-gp.x)*(vp.x-gp.x)+(vp.z-gp.z)*(vp.z-gp.z));
     }
     return Math.sqrt((player.x-gp.x)*(player.x-gp.x)+(player.z-gp.z)*(player.z-gp.z));
@@ -10721,7 +11182,8 @@ var GTASystem=(function(){
   function doBusted(){
     bustLock=3; bustMeter=0; peakWanted=0;
     var fine=Math.min(money,150); money-=fine;
-    setWanted(0); drawHUD();
+    SfxSystem.play('busted');
+    setWanted(0,true); drawHUD();
     if(bustedEl){ bustedEl.classList.add('show'); setTimeout(function(){ bustedEl.classList.remove('show'); },2100); }
     toast('BUSTED — $'+fine+' fine. They keep the cash, not the car.',3400);
     if(typeof LoopSystem!=='undefined'&&LoopSystem.onBusted) LoopSystem.onBusted(fine); // Slice 3: a bust also costs the active job payout
@@ -10872,7 +11334,7 @@ var GTASystem=(function(){
        open-street rule, cop distance irrelevant: they can
        wait outside all night, it still cools. */
     var pInG=targetInGarage();
-    if(pInG&&!wasInGarage&&wanted>0) toast('SAFE — the heat can\'t follow you into the garage.',2600);
+    if(pInG&&!wasInGarage&&wanted>0){ SfxSystem.play('safeGarage'); toast('SAFE — the heat can\'t follow you into the garage.',2600); }
     wasInGarage=pInG;
     /* wanted decay: keep every cop 30 m away for 16 s and a
        star falls off; clearing a real heat pays the bonus */
@@ -10881,7 +11343,7 @@ var GTASystem=(function(){
       else if(minCopD>30){ decayT+=dt; if(decayT>16){ setWanted(wanted-1); decayT=0; } }
       else decayT=0;
     }
-    if(wanted===0&&peakWanted>=2){ earn(100); toast('EVADED — you lost the heat. +$100',2600); peakWanted=0; }
+    if(wanted===0&&peakWanted>=2){ SfxSystem.play('evaded'); earn(100); toast('EVADED — you lost the heat. +$100',2600); peakWanted=0; }
     /* BUSTED: an on-duty cop within 5.5 m while you are stopped
        fills the meter; a full meter ends the run. v46 fairness:
        your REAL speed counts — car or feet. Sprinting away on
@@ -10928,6 +11390,7 @@ var GTASystem=(function(){
         var pdx=aps[i].grp.position.x-veh.group.position.x, pdz=aps[i].grp.position.z-veh.group.position.z;
         if(pdx*pdx+pdz*pdz<2.2&&asp>2){
           aps[i].down=6;
+          SfxSystem.play('thud');
           veh.__dmg=Math.min(1,(veh.__dmg||0)+0.08);
           crime('ped');
         }
@@ -11312,12 +11775,14 @@ var LoopSystem=(function(){
     it._job=job;
   });
   function startGarageJob(job,it){
-    if(active){ toast('Finish the job you are on first.',2000); it.on=false; it.target=0; return; }
+    if(active){ SfxSystem.play('denied'); toast('Finish the job you are on first.',2000); it.on=false; it.target=0; return; }
+    SfxSystem.play('jobStart');
     active={type:'garage',job:job,it:it,t:0,dur:5};
     toast('Wrenching — stay at the bay.',1800);
     refreshHUD();
   }
   function finishGarage(){
+    SfxSystem.play('jobDone');
     var job=active.job, it=active.it;
     GTASystem.earn(job.pay); rep+=1; jobsDone++;
     toast(job.name+' done. +$'+job.pay+' · +1 rep',2600);
@@ -11328,7 +11793,7 @@ var LoopSystem=(function(){
     if(!active) return;
     if(active.type==='garage'&&active.it){ active.it.on=false; active.it.target=0; }
     active=null; hideBeacon();
-    if(msg) toast(msg,2000);
+    if(msg){ SfxSystem.play('jobFail',{v:0.8}); toast(msg,2000); }
     refreshHUD();
   }
 
@@ -11341,13 +11806,14 @@ var LoopSystem=(function(){
      driving, so taking one on foot costs nothing until the
      player gets in a car. */
   function startDelivery(destId){
-    if(active){ toast('Finish the job you are on first.',2000); return false; }
+    if(active){ SfxSystem.play('denied'); toast('Finish the job you are on first.',2000); return false; }
     var dest=null;
     if(destId){ for(var i=0;i<DESTS.length;i++) if(DESTS[i].id===destId) dest=DESTS[i]; }
     else dest=DESTS[(Math.random()*DESTS.length)|0];
     if(!dest) return false;
     var heat=GTASystem.state().wanted;
     var pay=45+15*heat;
+    SfxSystem.play('jobStart');
     active={type:'delivery',dest:dest,pay:pay,t:0,limit:100};
     showBeacon(dest.x,dest.z);
     toast('Delivery to '+dest.name+' — get in a car, '+active.limit+'s on the clock. Worth $'+pay+(heat>0?' with the heat on.':'.'),3200);
@@ -11355,7 +11821,8 @@ var LoopSystem=(function(){
     return true;
   }
   function startRace(){
-    if(active){ toast('Finish the job you are on first.',2000); return false; }
+    if(active){ SfxSystem.play('denied'); toast('Finish the job you are on first.',2000); return false; }
+    SfxSystem.play('jobStart');
     active={type:'race',cp:0,t:0,limit:RACE_LIMIT,par:RACE_PAR};
     showBeacon(RACE_CP[0][0],RACE_CP[0][1]);
     toast('Race — get in a car. 4 checkpoints around the borough, beat '+RACE_PAR+'s for the big payout.',3200);
@@ -11363,11 +11830,12 @@ var LoopSystem=(function(){
     return true;
   }
   function startPhoto(spotId){
-    if(active){ toast('Finish the job you are on first.',2000); return false; }
+    if(active){ SfxSystem.play('denied'); toast('Finish the job you are on first.',2000); return false; }
     var spot=null;
     for(var i=0;i<SPOTS.length;i++) if(SPOTS[i].id===spotId) spot=SPOTS[i];
     if(!spot) return false;
-    if(photoLast[spotId]&&Date.now()-photoLast[spotId]<60000){ toast('That spot needs a breather first.',2000); return false; }
+    if(photoLast[spotId]&&Date.now()-photoLast[spotId]<60000){ SfxSystem.play('denied'); toast('That spot needs a breather first.',2000); return false; }
+    SfxSystem.play('jobStart');
     active={type:'photo',spot:spot,hold:0};
     toast('Hold still for the shot…',2000);
     refreshHUD();
@@ -11748,15 +12216,16 @@ var LoopSystem=(function(){
     for(var j=0;j<ownedBlanks.length;j++) if(ownedBlanks[j].veh) applyMods(ownedBlanks[j].veh);
   }
   function afterBuy(carId,label,price){
+    SfxSystem.play('equip');
     var veh=carVeh(carId);
     if(veh) applyMods(veh);
     save(); renderPanel();
     toast(label+(price?' fitted. -$'+price:' fitted.'),2200);
   }
   function equipSlot(carId,slot,value,price,ownedKey,label){
-    if(isLocked(carId)){ toast('Unlock this car first.',2200); return false; }
+    if(isLocked(carId)){ SfxSystem.play('denied'); toast('Unlock this car first.',2200); return false; }
     var m=modFor(carId);
-    if(m[slot]===value){ toast(label+' already fitted.',2000); return false; }
+    if(m[slot]===value){ SfxSystem.play('denied'); toast(label+' already fitted.',2000); return false; }
     var paid=0;
     if(m[ownedKey].indexOf(value)<0&&price>0){
       if(!GTASystem.spend(price)){ toast('Not enough cash — '+label+' is $'+price+'.',2200); return false; }
@@ -11768,13 +12237,14 @@ var LoopSystem=(function(){
     return true;
   }
   function toggleAero(carId,partId){
-    if(isLocked(carId)){ toast('Unlock this car first.',2200); return false; }
+    if(isLocked(carId)){ SfxSystem.play('denied'); toast('Unlock this car first.',2200); return false; }
     var part=catalogFind(AERO_PARTS,partId);
     if(!part) return false;
     var m=modFor(carId);
     if(m.aero[partId]){
       m.aero[partId]=false;
       var veh=carVeh(carId); if(veh) applyMods(veh);
+      SfxSystem.play('removePart');
       save(); renderPanel();
       toast(part.name+' removed — it stays in your parts bin.',2200);
       return true;
@@ -11789,13 +12259,13 @@ var LoopSystem=(function(){
     return true;
   }
   function buyTuning(carId,partId){
-    if(isLocked(carId)){ toast('Unlock this car first.',2200); return false; }
+    if(isLocked(carId)){ SfxSystem.play('denied'); toast('Unlock this car first.',2200); return false; }
     var part=catalogFind(TUNING,partId);
     if(!part) return false;
     var m=modFor(carId), level=m[partId];
-    if(level>=3){ toast(part.name+' is maxed out.',2000); return false; }
+    if(level>=3){ SfxSystem.play('denied'); toast(part.name+' is maxed out.',2000); return false; }
     var stage=part.stages[level];
-    if(rep<stage.rep){ toast(stage.name+' needs '+stage.rep+' rep.',2400); return false; }
+    if(rep<stage.rep){ SfxSystem.play('denied'); toast(stage.name+' needs '+stage.rep+' rep.',2400); return false; }
     if(!GTASystem.spend(stage.price)){ toast('Not enough cash — '+stage.name+' is $'+stage.price+'.',2200); return false; }
     m[partId]=level+1;
     afterBuy(carId,stage.name,stage.price);
@@ -11834,9 +12304,10 @@ var LoopSystem=(function(){
   }
   function buyUnlock(id){
     var u=UNLOCKS[id]; if(!u||unlocked[id]) return;
-    if(rep<u.rep){ toast('Need '+u.rep+' rep to unlock the '+u.name+'.',2400); return; }
+    if(rep<u.rep){ SfxSystem.play('denied'); toast('Need '+u.rep+' rep to unlock the '+u.name+'.',2400); return; }
     if(!GTASystem.spend(u.price)){ toast('Not enough cash — the '+u.name+' is $'+u.price+'.',2400); return; }
     unlocked[id]=true;
+    SfxSystem.play('unlock');
     save(); renderPanel();
     toast('The '+u.name+' is yours to build. -$'+u.price,2800);
   }
@@ -11864,6 +12335,7 @@ var LoopSystem=(function(){
     var spot=BLANK_SPOTS[ownedBlanks.length%BLANK_SPOTS.length];
     var p=spawnBlank(kind,def.color,spot[0],spot[1],0.05,false);
     if(!p){ GTASystem.earn(def.price); toast('Could not park that one — cash back.',2200); return; }
+    SfxSystem.play('buyCar');
     save(); renderPanel();
     toast(def.name+' parked by the garage — yours now. -$'+def.price,3000);
   }
@@ -12043,6 +12515,7 @@ var LoopSystem=(function(){
   }
   panelEl.addEventListener('scroll',updateScrollCue);
   function openPanel(){
+    if(!panelEl.classList.contains('open')) SfxSystem.play('uiOpen');
     renderPanel();
     panelEl.classList.add('open');
     document.body.classList.add('panelOpen'); /* hides touch controls + hint/plate behind it */
@@ -12050,6 +12523,7 @@ var LoopSystem=(function(){
     requestAnimationFrame(updateScrollCue);
   }
   function closePanel(){
+    if(panelEl.classList.contains('open')) SfxSystem.play('uiClose');
     panelEl.classList.remove('open');
     document.body.classList.remove('panelOpen');
   }
@@ -12066,8 +12540,8 @@ var LoopSystem=(function(){
     var act=b.getAttribute('data-act'), id=b.getAttribute('data-id');
     if(act==='unlock') buyUnlock(id);
     else if(act==='buyblank') buyBlank(id);
-    else if(act==='shopcar'){ shopCarId=id; renderPanel(); }
-    else if(act==='shopcat'){ shopCat=id; renderPanel(); panelEl.scrollTop=0; }
+    else if(act==='shopcar'){ SfxSystem.play('uiTab'); shopCarId=id; renderPanel(); }
+    else if(act==='shopcat'){ SfxSystem.play('uiTab'); shopCat=id; renderPanel(); panelEl.scrollTop=0; }
     else if(act==='mod'){
       var kind=b.getAttribute('data-kind'), v=b.getAttribute('data-val');
       if((kind==='paint'||kind==='wheels'||kind==='rideHeight'||kind==='camber')&&v!=='stock') v=parseInt(v,10);
@@ -12101,18 +12575,20 @@ var LoopSystem=(function(){
       var gp=active.it.point;
       var d=Math.sqrt(Math.pow(player.x-gp.x,2)+Math.pow(player.z-gp.z,2));
       if(d>4.5){ cancelActive('Walked off the job.'); return; }
+      if(Math.floor(active.t*2)!==Math.floor((active.t-dt)*2)) SfxSystem.play('ratchet');
       if(active.t>=active.dur) finishGarage();
       return;
     }
     if(active.type==='delivery'){
       if(DriveSystem.driving) active.t+=dt; // clock starts in the car, not on foot
       if(distTo(active.dest.x,active.dest.z)<6){
+        SfxSystem.play('jobDone');
         GTASystem.earn(active.pay); rep+=3; jobsDone++;
         toast('Delivered. +$'+active.pay+' · +3 rep',2800);
         active=null; hideBeacon(); save(); refreshHUD();
         return;
       }
-      if(active.t>=active.limit){ toast('Delivery missed the clock — no payout.',2600); active=null; hideBeacon(); refreshHUD(); }
+      if(active.t>=active.limit){ SfxSystem.play('jobFail'); toast('Delivery missed the clock — no payout.',2600); active=null; hideBeacon(); refreshHUD(); }
       return;
     }
     if(active.type==='race'){
@@ -12123,15 +12599,17 @@ var LoopSystem=(function(){
         if(active.cp>=RACE_CP.length){
           var under=active.t<=active.par;
           var pay=under?130:60, rp=under?6:3;
+          SfxSystem.play(under?'raceWin':'jobDone');
           GTASystem.earn(pay); rep+=rp; if(under) racesWon++;
           toast(under?('Race won in '+Math.floor(active.t)+'s. +$'+pay+' · +'+rp+' rep'):('Finished in '+Math.floor(active.t)+'s. +$'+pay+' · +'+rp+' rep'),3000);
           active=null; hideBeacon(); save(); refreshHUD();
           return;
         }
+        SfxSystem.play('checkpoint');
         showBeacon(RACE_CP[active.cp][0],RACE_CP[active.cp][1]);
         toast('Checkpoint '+(active.cp)+' of 4.',1400);
       }
-      if(active.t>=active.limit){ toast('Race over — out of time.',2600); active=null; hideBeacon(); refreshHUD(); }
+      if(active.t>=active.limit){ SfxSystem.play('raceLose'); toast('Race over — out of time.',2600); active=null; hideBeacon(); refreshHUD(); }
       return;
     }
     if(active.type==='photo'){
@@ -12143,6 +12621,7 @@ var LoopSystem=(function(){
       if(onFoot||parked){
         active.hold+=dt;
         if(active.hold>=3){
+          SfxSystem.play('photoShutter');
           photoLast[active.spot.id]=Date.now();
           GTASystem.earn(15); rep+=2; jobsDone++;
           toast('Shot. +$15 · +2 rep',2400);
@@ -12168,7 +12647,7 @@ var LoopSystem=(function(){
   refreshHUD();
   return {
     update:update, perfFor:perfFor, onBusted:onBusted, mapBlips:mapBlips,
-    addRep:function(n){ rep+=n; save(); refreshHUD(); }, // 1b: big drift chains earn rep
+    addRep:function(n){ rep+=n; save(); refreshHUD(); SfxSystem.play('repUp',{v:0.6}); }, // 1b: big drift chains earn rep
     openPanel:openPanel, closePanel:closePanel, togglePanel:togglePanel,
     startDelivery:startDelivery, startRace:startRace, startPhoto:startPhoto,
     buyMod:buyMod, buyUnlock:buyUnlock, buyBlank:buyBlank, save:save,
@@ -12336,6 +12815,7 @@ var CoolSystem=(function(){
         mt.vx=26+Math.random()*14; mt.vy=-13-Math.random()*6;
         mt.spr.material.rotation=Math.atan2(mt.vy,mt.vx);
         mt.spr.visible=true;
+        if(pz>6) SfxSystem.play('shootingStar');
         break;
       }
     }
@@ -12363,6 +12843,8 @@ var CoolSystem=(function(){
           var em=emotes[e];
           em.ped=near[(Math.random()*near.length)|0];
           em.life=em.max;
+          if(Math.hypot(em.ped.grp.position.x-px,em.ped.grp.position.z-pz)<18)
+            SfxSystem.play('emotePop',{v:0.7});
           em.spr.material.map=emoteTexs[(Math.random()*emoteTexs.length)|0];
           em.spr.visible=true;
           break;
@@ -12428,6 +12910,7 @@ var CoolSystem=(function(){
               q.__nmArmed=false;
               if(q.__nmMin>2.1&&q.__nmMin<3.7){
                 var pay=q.__nmMin<2.7?25:15;
+                SfxSystem.play('nearMiss');
                 if(typeof GTASystem!=='undefined') GTASystem.earn(pay);
                 toast('NEAR MISS +$'+pay,1300);
                 nearCd=3.5;
@@ -12441,6 +12924,7 @@ var CoolSystem=(function(){
       var th=phys.throttle||0;
       if(prevThrottle>0.65&&th<0.2&&(phys.rpm||0)>0.52&&spd>6&&flameCd<=0){
         flameCd=0.7;
+        SfxSystem.play('backfire',{v:0.9});
         var h=DriveSystem.heading;
         var back=(veh.spec.L||4.6)/2+0.15;
         var offs=(veh.spec.exhausts&&veh.spec.exhausts.length)?veh.spec.exhausts:[0.35];
@@ -12554,11 +13038,12 @@ var AddictSystem=(function(){
       save.contractDone[id]=true;
       GTASystem.earn(def.pay); LoopSystem.addRep(2);
       toast('CONTRACT DONE — '+def.name+'. +$'+def.pay+' · +2 rep',3400);
-      chime(880,1320);
+      SfxSystem.play('jobDone');
       var all=true;
       save.contractIds.forEach(function(cid){ if(!save.contractDone[cid]) all=false; });
       if(all&&!save.contractBonus){
         save.contractBonus=true;
+        SfxSystem.play('fanfare');
         GTASystem.earn(200); LoopSystem.addRep(3);
         toast('ALL CONTRACTS CLEARED — bonus +$200 · +3 rep. New board tomorrow.',4200);
       }
@@ -12575,11 +13060,12 @@ var AddictSystem=(function(){
     combo.chain++;
     combo.mult=Math.min(5,combo.chain);
     combo.timer=6;
+    if(combo.mult>=2) SfxSystem.play('comboUp',{p:0.8+combo.mult*0.14});
     if(combo.mult>=2) cEvent('combo4',combo.mult,true);
     drawCombo();
   }
   function comboKill(why){
-    if(combo.mult>=2&&why) toast('COMBO LOST — '+why,1600);
+    if(combo.mult>=2&&why){ SfxSystem.play('comboLost'); toast('COMBO LOST — '+why,1600); }
     combo.chain=0; combo.mult=1; combo.timer=0; drawCombo();
   }
   function drawCombo(){
@@ -12763,15 +13249,15 @@ var AddictSystem=(function(){
     new THREE.Vector3(RIVAL_PARK.x-0.5,1.0,RIVAL_PARK.z+2.1), null,
     function(it){ it.on=false; it.target=0; startRivalRace(); }, true);
   function startRivalRace(){
-      if(race){ toast('The race is already on.',1600); return false; }
-      if(rival.state!=='parked'){ toast('GHOST is still rolling back. Give him a second.',2000); return false; }
+      if(race){ SfxSystem.play('denied'); toast('The race is already on.',1600); return false; }
+      if(rival.state!=='parked'){ SfxSystem.play('denied'); toast('GHOST is still rolling back. Give him a second.',2000); return false; }
       race={phase:'wait',t:0,count:3,cp:0,clock:0};
       rival.cp=0; rival.speed=0; rival.state='racing';
       rivalParkCollider(false);
       toast(DriveSystem.driving
         ? 'GHOST revs it up — line up anywhere, the checkpoints are the borough loop.'
         : 'GHOST is waiting. Get in a car and the countdown starts.',3400);
-      chime(392,587);
+      SfxSystem.play('rivalRev');
       return true;
   }
 
@@ -12825,7 +13311,7 @@ var AddictSystem=(function(){
         return (save.contractDone[id]?'✓ ':'')+def.name+' ('+def.fmt(p)+') $'+def.pay;
       });
       toast(lines.join('  ·  '),5200);
-      clickSnd();
+      SfxSystem.play('paper');
     }, true);
   rollContracts(); drawBoard();
 
@@ -12899,6 +13385,7 @@ var AddictSystem=(function(){
     if(air) nitro=clamp(nitro+dt*16,0,100);
     var wantBoost=driving&&nitro>0.5&&((typeof keys!=='undefined'&&keys['KeyF'])||boostTouch)&&DriveSystem.speed>-1;
     burning=!!wantBoost;
+    if(wasBurning&&!burning&&nitro<=0.5) SfxSystem.play('nitroEmpty');
     if(burning){
       nitro=Math.max(0,nitro-dt*30);
       cEvent('nitro8',dt);
@@ -12929,6 +13416,7 @@ var AddictSystem=(function(){
     if(hudT<=0){
       hudT=0.08;
       if(nitroBar) nitroBar.style.width=nitro.toFixed(1)+'%';
+      if(nitro>97&&!(nitroEl&&nitroEl.classList.contains('full'))) SfxSystem.play('nitroFull');
       if(nitroEl){
         nitroEl.classList.toggle('full',nitro>97);
         nitroEl.classList.toggle('burning',burning);
@@ -12955,9 +13443,10 @@ var AddictSystem=(function(){
         nitro=clamp(nitro+30,0,100);
         toast('HIDDEN CRATE '+save.crates.length+'/'+CRATE_SPOTS.length+' — +$'+pay+
           (combo.mult>1?' (combo x'+combo.mult+')':'')+' · nitro topped',3000);
-        chime(660,990);
+        SfxSystem.play('crateOpen');
         cEvent('crate2',1);
         if(save.crates.length>=CRATE_SPOTS.length){
+          SfxSystem.play('fanfare');
           GTASystem.earn(500); LoopSystem.addRep(5);
           toast('EVERY CRATE FOUND — +$500 · +5 rep. They restock tomorrow.',4600);
         }
@@ -12983,7 +13472,8 @@ var AddictSystem=(function(){
           GTASystem.earn(airPay);
           toast((sketchy?'SKETCHY LANDING':'AIR TIME')+' — '+air.t.toFixed(1)+'s · '+
             Math.round(dist)+'m · +$'+airPay+(combo.mult>1?' (combo x'+combo.mult+')':''),3000);
-          clunk(0.5,90);
+          SfxSystem.play('landing',{v:Math.min(1,0.5+air.t*0.35)});
+          if(sketchy) SfxSystem.play('scrape',{v:0.8});
           cEvent('air4',air.t); cEvent('jump2',1);
           if(air.t>save.bestAir){ save.bestAir=Math.round(air.t*100)/100; persist(); }
           veh2.group.position.y=0; veh2.group.rotation.x=0;
@@ -13009,6 +13499,7 @@ var AddictSystem=(function(){
             air={t:0,vy:dirSpeed*Math.sin(rampAngle)*1.05+1.4,y:RAMP_H,sx:gp3.x,sz:gp3.z,peak:RAMP_H};
             veh2.group.position.y=air.y;
             toast('AIRBORNE',1100);
+            SfxSystem.play('launch',{v:0.8});
             whooshStart(); setTimeout(whooshStop,650);
             break;
           }
@@ -13057,8 +13548,9 @@ var AddictSystem=(function(){
     }
     if(race.phase==='count'){
       var n=Math.ceil(3-race.t);
+      if(n>0&&race._lastN!==n){ race._lastN=n; SfxSystem.play('countBeep'); }
       setRivalHud(n>0?('RIVAL RACE — '+n):'GO!');
-      if(race.t>=3){ race.phase='run'; race.clock=0; toast('GO — beat GHOST around the borough!',2000); chime(587,880); }
+      if(race.t>=3){ race.phase='run'; race.clock=0; toast('GO — beat GHOST around the borough!',2000); SfxSystem.play('goBeep'); }
       return;
     }
     /* run */
@@ -13091,11 +13583,12 @@ var AddictSystem=(function(){
           save.rivalWins++; save.rivalLevel++; persist();
           stunt('rival');
           toast('YOU BEAT GHOST in '+Math.floor(race.clock)+'s — +$'+pay+' · +3 rep. He will be faster next time (Lv '+save.rivalLevel+').',4600);
-          chime(784,1175);
+          SfxSystem.play('raceWin');
           cEvent('rival',1);
           endRace(null);
           return;
         }
+        SfxSystem.play('checkpoint');
         toast('Checkpoint '+race.cp+' of '+RACE_ROUTE.length+' — '+(gap>0?'GHOST is ahead!':'you are ahead!'),1600);
       }
     }else beacon.visible=false;
@@ -13142,6 +13635,7 @@ var AddictSystem=(function(){
       rival.spinWheels[i].rotation.x+=rival.speed*dt/0.33;
   }
   function endRace(msg){
+    if(msg) SfxSystem.play('raceLose',{v:0.85});
     race=null; rival.state='returning';
     setRivalHud(''); beacon.visible=false;
     if(msg) toast(msg,3200);
@@ -13467,6 +13961,7 @@ var PlayerCharSystem=(function(){
       if(!pointBlocked(alt.x,alt.z)){ side=-1; door=alt; }
     }
     var sl=seatLocal(veh), seat=carLocal(veh,sl.x,sl.z);
+    SfxSystem.play('carDoorOpen');
     anim={veh:veh,done:done,phase:'slide',t:0,side:side,door:door,seat:seat,seatY:sl.y,
           fromX:seat.x,fromZ:seat.z};
     c.grp.position.set(seat.x,sl.y,seat.z);
@@ -13518,6 +14013,7 @@ var PlayerCharSystem=(function(){
   }
   function beginStand(){
     if(mode!=='sit'||!anim||anim.phase!=='seated') return false;
+    SfxSystem.play('standCushion');
     anim.phase='stand'; anim.t=0;
     return true;
   }
@@ -13532,7 +14028,7 @@ var PlayerCharSystem=(function(){
       var d=Math.hypot(dx,dz);
       if(d<0.08||anim.t>2.2){
         anim.pi++; anim.t=0;
-        if(anim.pi>=anim.pts.length){ anim.phase='lower'; anim.t=0; }
+        if(anim.pi>=anim.pts.length){ anim.phase='lower'; anim.t=0; SfxSystem.play('sitCushion'); }
       }else{
         var sp=Math.min(2.4,d/Math.max(dt,0.001));
         c.grp.position.x+=dx/d*sp*dt; c.grp.position.z+=dz/d*sp*dt;
@@ -13630,7 +14126,7 @@ var PlayerCharSystem=(function(){
     if(mode==='enter'&&anim.phase==='walk'){
       var dx=anim.door.x-c.grp.position.x, dz=anim.door.z-c.grp.position.z;
       var d=Math.hypot(dx,dz);
-      if(d<0.09||anim.t>1.5){ anim.phase='reach'; anim.t=0; }
+      if(d<0.09||anim.t>1.5){ anim.phase='reach'; anim.t=0; SfxSystem.play('carDoorOpen'); }
       else{
         var sp=Math.min(2.8,d/Math.max(dt,0.001));
         c.grp.position.x+=dx/d*sp*dt; c.grp.position.z+=dz/d*sp*dt;
@@ -13659,6 +14155,7 @@ var PlayerCharSystem=(function(){
       c.grp.rotation.y=heading;
       poseSeated(c,0.25+0.75*u,0);
       if(anim.t>=0.62){
+        SfxSystem.play('carDoorClose'); SfxSystem.play('seatbelt',{v:0.8});
         var done=anim.done; anim=null;
         done();              // DriveSystem takes the wheel
         onSeated(veh);       // and he stays in the seat, visible
@@ -13693,6 +14190,7 @@ var PlayerCharSystem=(function(){
       phase+=dt*8; poseWalk(c,0.8);
       player.x=c.grp.position.x; player.z=c.grp.position.z;
       if(anim.t>=0.4){
+        SfxSystem.play('carDoorClose');
         veh._exitPoint={x:anim.away.x,z:anim.away.z};
         var done2=anim.done; anim=null; // mode stays 'exit' so onFoot keeps his door-facing heading
         done2();
@@ -13880,7 +14378,7 @@ function dismissPlate(){
   plateEl.classList.remove('show');
 }
 document.getElementById('plateClose').addEventListener('click',function(e){
-  e.stopPropagation(); dismissPlate();
+  e.stopPropagation(); SfxSystem.play('uiClose',{v:0.7}); dismissPlate();
 });
 /* A garage car's hints ride with the car: it.point is its
    bay-home position, so the live point is that offset rotated
@@ -13963,6 +14461,7 @@ function refreshHintUI(){
     return;
   }
   var n=nearest();
+  if(n.inter&&n.inter!==currentInter) SfxSystem.play('emotePop',{v:0.45});
   currentInter=n.inter;
   if(n.car!==currentCar){
     currentCar=n.car;
@@ -13988,17 +14487,19 @@ function doInteract(){ if(BongSystem.active) return;
   var n=nearest();
   currentInter=n.inter;
   if(currentInter){ audio(); toggleInter(currentInter); }
+  else SfxSystem.play('denied',{v:0.45});
   refreshHintUI();
 }
 
 /* ---- input: keyboard ---- */
 window.addEventListener('keydown',function(e){
   if(e.code==='KeyE'&&started){ doInteract(); }
+  if(e.code==='KeyH'&&started&&!e.repeat&&DriveSystem.driving) SfxSystem.horn(true);
   if(e.code==='Escape'){ if(typeof LoopSystem!=='undefined') LoopSystem.closePanel(); dismissPlate(); }
   keys[e.code]=true;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].indexOf(e.code)>=0) e.preventDefault();
 });
-window.addEventListener('keyup',function(e){ keys[e.code]=false; });
+window.addEventListener('keyup',function(e){ keys[e.code]=false; if(e.code==='KeyH') SfxSystem.horn(false); });
 
 /* ---- input: look (pointer lock + drag) — rebuilt for two-thumb play ----
    Why walking + looking kept snapping the view, and why it can't now:
@@ -14074,6 +14575,7 @@ function lookEnd(e){
 window.addEventListener('pointerup',lookEnd);
 window.addEventListener('pointercancel',lookEnd);
 window.addEventListener('blur',function(){
+  SfxSystem.horn(false);
   lookId=null; lookQueueX=0; lookQueueY=0;
   joy.active=false; joy.id=null; joy.x=0; joy.y=0; knob.style.transform='';
   turnL=false; turnR=false; runBtn=false;
@@ -14169,6 +14671,7 @@ function startGame(){
   if(typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.state().mode!=='foot'&&PlayerCharSystem.state().mode!=='seated')
     PlayerCharSystem.choose(PlayerCharSystem.state().highlight);
   started=true; document.body.classList.add('playing');
+  SfxSystem.play('gameStart');
 }
 var ConsoleUI=null;
 try{ ConsoleUI=(function(){
@@ -14212,6 +14715,7 @@ try{ ConsoleUI=(function(){
     +'<div class="ctlRow"><b>E / INTERACT</b><span>Use · get in &amp; out of cars</span></div>'
     +'<div class="ctlRow"><b>SHIFT / RUN</b><span>Run (handbrake while driving)</span></div>'
     +'<div class="ctlRow"><b>ARROWS / &#9664; &#9654;</b><span>Turn (touch)</span></div>'
+    +'<div class="ctlRow"><b>H</b><span>Horn (while driving)</span></div>'
     +'<div class="ctlRow"><b>CHARACTER</b><span>Sackboy or Pikachu — pick on the start screen, third person on foot</span></div>'
     +'<p class="tagline" style="margin-top:12px">The garage is a safe zone — the heat can\'t follow you in.</p>';
   var CREDITS='<h3>CREDITS</h3>'
@@ -14259,7 +14763,7 @@ try{ ConsoleUI=(function(){
   }
   var loadTimer=null, loadFadeTimer=null, loadSafetyTimer=null, loadPoll=null;
   function showTitle(){ stage='title'; level='menu'; bootScr.classList.add('hidden'); menuScr.classList.add('hidden'); if(loadScr){ loadScr.classList.add('hidden'); loadScr.classList.remove('fading'); } titleScr.classList.remove('hidden'); paintStatus(); }
-  function showMenu(){ stage='menu'; titleScr.classList.add('hidden'); if(loadScr){ loadScr.classList.add('hidden'); loadScr.classList.remove('fading'); } menuScr.classList.remove('hidden'); if(refreshContinue()&&!menuShown) sel=0; menuShown=true; paintSel(); paintStatus(); }
+  function showMenu(){ if(!menuShown) SfxSystem.play('menuReady'); stage='menu'; titleScr.classList.add('hidden'); if(loadScr){ loadScr.classList.add('hidden'); loadScr.classList.remove('fading'); } menuScr.classList.remove('hidden'); if(refreshContinue()&&!menuShown) sel=0; menuShown=true; paintSel(); paintStatus(); }
   /* The loading screen is real now: it shows the actual phase
      (assets → warm-up → speed check), the file loading, and
      honest counts — and it only moves on to the menu once the
@@ -14309,6 +14813,7 @@ try{ ConsoleUI=(function(){
     },9000);
   }
   function cycleOpt(){
+    SfxSystem.play('uiToggle');
     if(optSel===0){ setMuted(!MUTED); }
     else {
       qualIdx=(qualIdx+1)%QUALS.length;
@@ -14335,6 +14840,7 @@ try{ ConsoleUI=(function(){
     paintChar();
   }
   function chooseChar(){
+    SfxSystem.play('charPick',{p:charSel===1?1.25:0.9});
     if(typeof PlayerCharSystem!=='undefined')
       PlayerCharSystem.choose(charSel===1?'pika':'sack');
     if(charScr) charScr.classList.add('hidden');
@@ -14343,29 +14849,32 @@ try{ ConsoleUI=(function(){
   charCards.forEach(function(card,i){
     card.addEventListener('click',function(){
       if(stage!=='char') return;
-      if(charSel!==i){ charSel=i; paintChar(); return; } // first tap highlights, second plays
+      if(charSel!==i){ charSel=i; paintChar(); SfxSystem.play('uiMove'); return; } // first tap highlights, second plays
       chooseChar();
     });
     card.addEventListener('mouseenter',function(){
-      if(stage==='char'&&charSel!==i){ charSel=i; paintChar(); }
+      if(stage==='char'&&charSel!==i){ charSel=i; paintChar(); SfxSystem.play('uiMove'); }
     });
   });
   function select(){
     var act=items[sel].getAttribute('data-act');
-    if(act==='continue'&&!menuHasSave()) return; // greyed: no save data
+    if(act==='continue'&&!menuHasSave()){ SfxSystem.play('denied'); return; } // greyed: no save data
     if(act==='continue'||act==='newgame'){
-      if(BootReady.gameReady) showCharSelect();
-      else { paintSel(); paintStatus(); }
+      if(BootReady.gameReady){ SfxSystem.play('uiSelect'); showCharSelect(); }
+      else { SfxSystem.play('denied'); paintSel(); paintStatus(); }
       return;
     }
+    SfxSystem.play('uiSelect');
     if(act==='options'){ level='options'; renderPanel(); return; }
     paintSel();
   }
   function back(){
+    SfxSystem.play('uiBack');
     if(stage==='char'){ if(charScr) charScr.classList.add('hidden'); showMenu(); return; }
     if(level==='options'){ level='menu'; renderPanel(); } else if(stage==='menu'){ showTitle(); }
   }
   function move(d){
+    SfxSystem.play('uiMove');
     if(level==='options'){ optSel=(optSel+d+2)%2; renderPanel(); return; }
     sel=(sel+d+items.length)%items.length; paintSel();
   }
@@ -14379,10 +14888,10 @@ try{ ConsoleUI=(function(){
       if(startReady&&el>1350) showTitle();
     }
   },120);
-  titleScr.addEventListener('click',function(){ if(stage==='title') showLoadingThenMenu(); });
+  titleScr.addEventListener('click',function(){ if(stage==='title'){ audio(); SfxSystem.play('titlePress'); showLoadingThenMenu(); } });
   for(var i=0;i<items.length;i++)(function(li,idx){
     li.addEventListener('click',function(){ if(stage!=='menu') return; sel=idx; level='menu'; paintSel(); select(); });
-    li.addEventListener('mouseenter',function(){ if(stage==='menu'&&level==='menu'&&sel!==idx){ sel=idx; paintSel(); } });
+    li.addEventListener('mouseenter',function(){ if(stage==='menu'&&level==='menu'&&sel!==idx){ sel=idx; paintSel(); SfxSystem.play('uiMove'); } });
   })(items[i],i);
   window.addEventListener('keydown',function(e){
     if(started||stage==='boot') return;
@@ -14390,7 +14899,7 @@ try{ ConsoleUI=(function(){
     if(stage==='loading'){ e.preventDefault(); return; }
     if(stage==='char'){
       if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A'||e.key==='ArrowRight'||e.key==='d'||e.key==='D'){
-        e.preventDefault(); charSel=charSel===1?0:1; paintChar();
+        e.preventDefault(); charSel=charSel===1?0:1; paintChar(); SfxSystem.play('uiMove');
       }
       else if(e.key==='Enter'||e.key===' '){ e.preventDefault(); chooseChar(); }
       else if(e.key==='Escape'||e.key==='Backspace'){ e.preventDefault(); back(); }
@@ -14420,6 +14929,7 @@ function setMuted(v){ // v46: one mute path — the HUD button and the console O
   MUTED=!!v;
   if(muteBtn){ muteBtn.textContent=MUTED?'SOUND OFF':'SOUND ON'; muteBtn.setAttribute('aria-label',MUTED?'Unmute sound':'Mute sound'); }
   if(AC){ try{ var p=MUTED?AC.suspend():AC.resume(); if(p&&p.catch) p.catch(function(){}); }catch(e){} }
+  if(!MUTED) setTimeout(function(){ SfxSystem.play('uiToggle'); },80); // confirm sound is back
 }
 muteBtn.addEventListener('click',function(e){
   e.stopPropagation();
@@ -14582,6 +15092,7 @@ function step(dt,t){
     f=0; s=0; // rooted while seated / sitting / standing
   }
   var run=(keys['ShiftLeft']||keys['ShiftRight']||runBtn)?1.65:1;
+  var footMoved=0;
   var moveInfo={f:f,s:s,run:run};
   var sp=3.1*run;
   // walk relative to what you actually see (the smoothed heading), so
@@ -14595,6 +15106,7 @@ function step(dt,t){
     /* wedged detection for the unstick safety above */
     var wantMove=Math.sqrt(f*f+s*s);
     var moved=Math.sqrt((player.x-preX)*(player.x-preX)+(player.z-preZ)*(player.z-preZ));
+    footMoved=moved;
     if(started&&wantMove>0.35&&moved<sp*dt*wantMove*0.08){
       stuckT+=dt;
       if(stuckT>2.2){ stuckT=0; unstickPlayer(); }
@@ -14701,6 +15213,39 @@ function step(dt,t){
   SimulationSystem.guard('apt-lux',function(){ ApartmentLux.update(dt,t); }); // v69: fans, fish, fireplace, vacuum — apartment only
   SimulationSystem.guard('cool',function(){ CoolSystem.update(dt,t); }); // fireflies, meteors, emotes, birds, near-miss, backfire
   SimulationSystem.guard('addict',function(){ AddictSystem.update(dt,t); }); // nitro, crates, combo, rival, ramps, contracts
+  /* ambient SFX: place loops, footsteps, street life — fed
+     plain numbers so SfxSystem stays content-free */
+  SimulationSystem.guard('sfx',function(){
+    var nearPedD=999, nearPedRole=null, nearPedSack=false, nearCarD=999, nearCarSpeed=0, i2;
+    var aps=TrafficSystem.ambPeds();
+    for(i2=0;i2<aps.length;i2++){
+      if(aps[i2].down>0) continue;
+      var pdx=aps[i2].grp.position.x-player.x, pdz=aps[i2].grp.position.z-player.z;
+      var pd=Math.sqrt(pdx*pdx+pdz*pdz);
+      if(pd<nearPedD){ nearPedD=pd; nearPedRole=aps[i2].role; nearPedSack=!!aps[i2].isSack; }
+    }
+    var tvs=TrafficSystem.vehicles();
+    for(i2=0;i2<tvs.length;i2++){
+      if(tvs[i2].state!=='traffic') continue;
+      if(drivingNow&&DriveSystem.veh===tvs[i2]) continue;
+      var cdx=tvs[i2].group.position.x-player.x, cdz=tvs[i2].group.position.z-player.z;
+      var cd=Math.sqrt(cdx*cdx+cdz*cdz);
+      if(cd<nearCarD){ nearCarD=cd; nearCarSpeed=tvs[i2].speed||0; }
+    }
+    var surface=player.z<-20?'wood'
+      :(Math.abs(player.x)<13.5&&player.z<10.5?'concrete'
+      :((player.x>40&&player.x<54&&player.z>57&&player.z<69)||
+        (player.x>-24&&player.x<-6&&player.z>118&&player.z<136)?'grass':'asphalt'));
+    SfxSystem.update(dt,{
+      started:started, x:player.x, z:player.z,
+      driving:drivingNow, speed:drivingNow?DriveSystem.velMag:0,
+      moved:drivingNow?0:footMoved, run:run, surface:surface,
+      reverse:drivingNow&&DriveSystem.phys&&DriveSystem.phys.vf<-1.2,
+      braking:drivingNow&&DriveSystem.phys&&DriveSystem.phys.throttle<-0.5&&DriveSystem.velMag>6,
+      nearPedD:nearPedD, nearPedRole:nearPedRole, nearPedSack:nearPedSack,
+      nearCarD:nearCarD, nearCarSpeed:nearCarSpeed
+    });
+  });
 }
 
 buildAtmosphere();
