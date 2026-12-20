@@ -296,10 +296,11 @@
   #courseHud.show,#dragHud.show,#rivalHud.show{opacity:1;}
 
   /* ---------- nitro / combo / speedo ---------- */
-  #nitroHud{position:absolute;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  #nitroHud{position:absolute;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);
     width:min(240px,52vw);display:none;pointer-events:none;text-align:center;font-family:var(--cond);}
   body.playing.driving #nitroHud{display:block;}
-  body.touch.driving #nitroHud{left:18px;transform:none;width:164px;bottom:calc(172px + env(safe-area-inset-bottom));}
+  body.touch.driving #nitroHud{left:18px;transform:none;width:164px;bottom:calc(324px + env(safe-area-inset-bottom));}
+  body.touch.driving #toast{bottom:calc(372px + env(safe-area-inset-bottom));}
   #nitroHud .nLabel{font-size:12px;font-weight:800;font-style:italic;letter-spacing:.36em;text-indent:.36em;color:var(--cyan);
     text-shadow:0 0 11px rgba(94,200,255,.55),0 1px 3px rgba(0,0,0,.85);}
   #nitroWrap{height:10px;background:rgba(8,14,20,.72);border:1px solid rgba(94,200,255,.5);border-radius:3px;
@@ -324,8 +325,9 @@
   #btnBoost.held{background:linear-gradient(180deg,#a8e4ff,#3fa9e0);border-color:transparent;color:#081826;
     box-shadow:0 0 0 1px rgba(94,200,255,.65),0 8px 28px rgba(63,169,224,.5),inset 0 1px 0 rgba(255,255,255,.65);}
   #speedo{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    width:min(238px,66vw);
     background:var(--carbon),var(--plate);border:1px solid var(--line);border-radius:4px;
-    padding:6px 18px 7px;text-align:center;font-family:var(--cond);display:none;pointer-events:none;
+    padding:6px 16px 9px;text-align:center;font-family:var(--cond);display:none;pointer-events:none;
     box-shadow:var(--shadow);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
   body.playing.driving #speedo{display:block;}
   body.touch.driving #speedo{bottom:calc(196px + env(safe-area-inset-bottom));}
@@ -335,6 +337,40 @@
   #speedoGear{color:var(--amberInk);background:var(--sel);font-weight:800;padding:0 6px;border-radius:2px;letter-spacing:.1em;}
   #speedoHb{display:none;color:var(--red);font-weight:800;letter-spacing:.16em;}
   #speedo.hb #speedoHb{display:inline;}
+  /* engine-health + gas gauges, part of the speedo plate so
+     the whole cluster reads as one instrument */
+  .gaugeRow{display:flex;align-items:center;gap:8px;margin-top:7px;text-align:left;}
+  .gaugeRow .gLabel{flex:0 0 52px;font-size:11px;font-weight:800;letter-spacing:.18em;color:var(--dim);}
+  .gaugeRow .gPct{flex:0 0 38px;text-align:right;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink);}
+  .gaugeWrap{flex:1;height:9px;background:rgba(8,10,14,.78);border:1px solid rgba(255,255,255,.20);
+    border-radius:3px;overflow:hidden;position:relative;}
+  .gaugeWrap::after{content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(90deg,transparent 0 13px,rgba(5,8,12,.88) 13px 15px);}
+  .gaugeBar{height:100%;width:100%;transform-origin:left center;}
+  #engBar{background:linear-gradient(90deg,#2f9e57,var(--green),#d8ffd8);}
+  #gasBar{background:linear-gradient(90deg,var(--amber2),var(--amber),#ffe1a8);}
+  .gaugeRow.warn .gLabel,.gaugeRow.warn .gPct{color:var(--amber);}
+  .gaugeRow.warn #engBar{background:linear-gradient(90deg,#d97a16,var(--amber),#ffe1a8);}
+  .gaugeRow.crit .gLabel,.gaugeRow.crit .gPct{color:#ff7a5c;}
+  .gaugeRow.crit .gaugeBar{background:linear-gradient(90deg,#c22a16,var(--red),#ffb0a0)!important;}
+  .gaugeRow.crit .gaugeWrap{border-color:rgba(255,75,51,.75);animation:gaugeFlash .55s steps(2) infinite;}
+  @keyframes gaugeFlash{50%{box-shadow:0 0 12px rgba(255,75,51,.75);}}
+  @media (prefers-reduced-motion: reduce){ .gaugeRow.crit .gaugeWrap{animation:none;} }
+  /* fill-up / repair readout while a pump is working */
+  #fillHud{position:absolute;left:50%;top:calc(122px + env(safe-area-inset-top));transform:translate(-50%,-6px);
+    width:min(300px,86vw);background:var(--carbon),var(--plate);border:1px solid var(--line);
+    border-top:2px solid var(--cyan);border-radius:4px;padding:8px 16px 10px;text-align:center;
+    font-family:var(--cond);opacity:0;transition:opacity .22s,transform .22s;pointer-events:none;
+    box-shadow:var(--shadow);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:9;}
+  #fillHud.show{opacity:1;transform:translate(-50%,0);}
+  #fillHud.repair{border-top-color:var(--amber);}
+  #fillTitle{font-size:13px;font-weight:800;letter-spacing:.3em;color:var(--cyan);}
+  #fillHud.repair #fillTitle{color:var(--amber);}
+  #fillNums{font-size:27px;font-weight:800;font-style:italic;line-height:1.1;font-variant-numeric:tabular-nums;}
+  #fillSub{font-size:12.5px;font-weight:700;letter-spacing:.14em;color:var(--dim);}
+  #fillWrap{height:6px;background:rgba(255,255,255,.12);border-radius:2px;overflow:hidden;margin-top:6px;}
+  #fillBar{height:100%;width:0%;background:linear-gradient(90deg,#1f7fd6,var(--cyan),#d8f5ff);transform-origin:left center;}
+  #fillHud.repair #fillBar{background:linear-gradient(90deg,var(--amber2),#ffc65c);}
 
   /* desktop hints */
   #keysHint{position:fixed;left:172px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;pointer-events:none;
@@ -533,7 +569,11 @@
   <div id="rivalHud"></div>
   <div id="comboHud"><div id="comboTxt">COMBO x2</div><div id="comboWrap"><div id="comboBar"></div></div></div>
   <div id="nitroHud"><div class="nLabel">NITRO</div><div id="nitroWrap"><div id="nitroBar"></div></div></div>
-  <div id="speedo"><span id="speedoNum">0</span><small><span id="speedoGear">N</span> &middot; KM/H <span id="speedoHb">&middot; HANDBRAKE</span></small></div>
+  <div id="speedo"><span id="speedoNum">0</span><small><span id="speedoGear">N</span> &middot; KM/H <span id="speedoHb">&middot; HANDBRAKE</span></small>
+    <div class="gaugeRow" id="engRow"><span class="gLabel">ENGINE</span><div class="gaugeWrap"><div class="gaugeBar" id="engBar"></div></div><span class="gPct" id="engPct">100%</span></div>
+    <div class="gaugeRow" id="gasRow"><span class="gLabel">GAS</span><div class="gaugeWrap"><div class="gaugeBar" id="gasBar"></div></div><span class="gPct" id="gasPct">100%</span></div>
+  </div>
+  <div id="fillHud"><div id="fillTitle">FILLING UP</div><div id="fillNums">0.0 gal</div><div id="fillSub">$0.00</div><div id="fillWrap"><div id="fillBar"></div></div></div>
   <div id="gtaHud"><div id="gtaStars"><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span></div><div id="gtaMoney">$200</div></div>
   <canvas id="minimap" width="296" height="296"></canvas>
   <div id="busted">BUSTED</div>
@@ -1005,7 +1045,8 @@ var SfxSystem=(function(){
   var master=null, noiseBuf=null, loops=null, lastPlay={}, playCount=0;
   var MININT={footstep:0.09,crash:0.22,scrape:0.3,cash:0.12,uiMove:0.05,
     ratchet:0.15,emotePop:0.4,trafficHorn:2.5,bayDoor:1.2,copBump:0.35,
-    backfire:0.4,nearMiss:0.8,comboUp:0.15,denied:0.35};
+    backfire:0.4,nearMiss:0.8,comboUp:0.15,denied:0.35,
+    fuelGlug:0.16,lowFuel:1.2,engineSputter:0.5};
   function ctxAudio(){
     var ac=audio(); if(!ac) return null;
     if(!master){
@@ -1151,6 +1192,19 @@ var SfxSystem=(function(){
     landing:function(ac,v){ N(ac,0.22,0.24*v,200,0.6,'lowpass'); T(ac,85,40,'sine',0.22,0.2*v);
       N(ac,0.3,0.05*v,700,2.5,'bandpass',0.08,420); },
     gate:function(ac,v){ T(ac,880,880,'sine',0.14,0.07*v); T(ac,1319,1319,'sine',0.18,0.06*v,0.07); },
+    /* ---- fuel / engine health / gas station ---- */
+    lowFuel:function(ac,v){ T(ac,988,988,'sine',0.16,0.07*v); T(ac,988,988,'sine',0.16,0.07*v,0.22); },
+    fuelNozzle:function(ac,v){ N(ac,0.06,0.12*v,2200,1.4,'bandpass'); N(ac,0.1,0.1*v,700,1.1,'bandpass',0.07);
+      T(ac,180,90,'sine',0.1,0.08*v,0.07); },
+    fuelGlug:function(ac,v,p){ T(ac,240*p,150*p,'sine',0.13,0.055*v); N(ac,0.16,0.045*v,900,0.8,'bandpass',0,520); },
+    fuelClick:function(ac,v){ N(ac,0.035,0.16*v,3200,1.6,'bandpass'); N(ac,0.05,0.1*v,1800,1.4,'bandpass',0.055); },
+    fuelDone:function(ac,v){ T(ac,1319,1319,'sine',0.22,0.07*v); coins(ac,v,0.1);
+      T(ac,1760,1760,'sine',0.26,0.05*v,0.16); },
+    engineSputter:function(ac,v){ for(var i=0;i<4;i++){ T(ac,95-i*9,52,'sawtooth',0.09,0.07*v,i*0.11);
+      N(ac,0.07,0.06*v,420,0.8,'bandpass',i*0.11); } },
+    outOfGas:function(ac,v){ T(ac,120,42,'sawtooth',0.65,0.09*v); N(ac,0.5,0.07*v,360,0.8,'lowpass',0,110);
+      T(ac,740,520,'triangle',0.2,0.05*v,0.55); },
+    repairDone:function(ac,v){ arp(ac,[523,784,1047],0.08,'triangle',0.08*v,0.3); coins(ac,v,0.18); },
     courseStart:function(ac,v){ arp(ac,[440,587,880],0.08,'triangle',0.08*v,0.25); },
     dragAmber:function(ac,v){ T(ac,440,440,'square',0.16,0.08*v); },
     dragGreen:function(ac,v){ T(ac,880,880,'square',0.45,0.1*v); },
@@ -1339,7 +1393,7 @@ var SfxSystem=(function(){
     setGain(loops.tireRoll,ctx.driving?Math.min(0.05,spd*0.0022):0,ac);
     setGain(loops.brakeSqueal,(ctx.driving&&ctx.braking)?0.028:0,ac);
     setGain(loops.driveIn,distFall(dTo(53,127),30)*0.03,ac);
-    setGain(loops.gasHum,distFall(dTo(47,30),14)*0.03,ac);
+    setGain(loops.gasHum,Math.max(distFall(dTo(47,30),14),distFall(dTo(64.5,182.5),15))*0.03,ac); // both gas stations
 
     /* ---- occasional place / life sounds ---- */
     var step16=0.16;
@@ -6372,7 +6426,7 @@ var TownSystem=(function(){
     var trunkMat=new THREE.MeshStandardMaterial({color:0x2c2119,roughness:1});
     /* instanced: the pines were 3 meshes each; now 3 draw calls */
     (function(){
-      var spots=[[-23.5,29.5],[-8,44],[24,29.5],[8,44],[24,74],[-8,92],[63,44],[-56.6,74],[37.5,59.5],[-37.5,92],[58,92],[-60,29.5],[24,92],[-64,59.5],[62,39],[-68,104],[68,104],[-68,186],[68,186],[24,186],[-24,186]];
+      var spots=[[-23.5,29.5],[-8,44],[24,29.5],[8,44],[24,74],[-8,92],[63,44],[-56.6,74],[37.5,59.5],[-37.5,92],[58,92],[-60,29.5],[24,92],[-64,59.5],[62,39],[-68,104],[68,104],[-68,186],[24,186],[-24,186]];
       var M=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),SC=new THREE.Vector3();
       function inst(geo,mat,place){
         var im=new THREE.InstancedMesh(geo,mat,spots.length);
@@ -7224,7 +7278,7 @@ var NorthSystem=(function(){
     cyl(0.14,0.17,6.2,darkSteel,x,3.1,104); addCollider(x,104,0.2,0.2);
   });
   box(12.4,0.45,0.45,darkSteel,0,6.2,104);
-  signPlane(9.5,1.7,0,5.05,104,Math.PI,signText('NORTHSIDE','FAIR · LAKE · DRIVE-IN · KARTS','#ffb03a','#0d0f12'));
+  signPlane(9.5,1.7,0,5.05,104,Math.PI,signText('NORTHSIDE','FAIR · LAKE · GAS · KARTS','#ffb03a','#0d0f12'));
   var gateGlow=glowSprite(0xffb03a,6,0.20); gateGlow.position.set(0,5,103.4); gs.add(gateGlow);
 
   /* ================= NIGHT FAIR (west, z 117-137) ================= */
@@ -7698,7 +7752,7 @@ var NorthSystem=(function(){
 
   /* pines + benches dressing the new blocks */
   var pineSpots=[[-68,120],[-38,134],[38,120],[68,134],[-68,150],[-38,164],[68,164],
-                 [-24,180],[24,180],[-68,188],[68,188],[38,180],[-38,180]];
+                 [-24,180],[24,180],[-68,188],[38,180],[-38,180]];
   inst(new THREE.ConeGeometry(1,4.6,7),
     new THREE.MeshStandardMaterial({color:0x152419,roughness:1}),
     pineSpots.map(function(p,i){ var r=1.5+((i*31)%10)/10*0.5; return [p[0],2.3,p[1],0,r,1,0,0,r]; }));
@@ -7751,7 +7805,7 @@ var NorthSystem=(function(){
     }
   }
   return { update:update, group:g,
-    audit:{attractions:['fair','maze','lake','drive-in','skate','garden','stage','karts','tower','balloon','monument','lighthouse'],
+    audit:{attractions:['fair','maze','lake','drive-in','skate','garden','stage','karts','tower','balloon','monument','lighthouse','gas-station'],
       cabins:cabins.length,bulbs:bulbs.length} };
 })();
 window.__NORTH__=NorthSystem; // headless verification hook
@@ -9083,7 +9137,7 @@ var TrafficSystem=(function(){
     // a traffic Prius is solid to walk into — update() tracks this
     // box around the moving car; stealing removes it (DriveSystem
     // owns the car's collider from then on)
-    p.col={minX:0,maxX:0,minZ:0,maxZ:0}; colliders.push(p.col);
+    p.col={minX:0,maxX:0,minZ:0,maxZ:0}; p.col._veh=p; colliders.push(p.col);
     var it=addDecor('steal',function(it2){ var pr=it2.priusRef; if(!pr) return 'Steal the car'; return pr.state==='parked'?('Get in the '+pr.spec.short):('Steal the '+pr.spec.short); },
       new THREE.Vector3(999,0,999), null,
       function(it2){
@@ -9117,7 +9171,7 @@ var TrafficSystem=(function(){
     var padGrp=new THREE.Group(); padGrp.position.set(x,0,z); padGrp.rotation.y=heading; scene.add(padGrp);
     var pad=new THREE.Mesh(new THREE.PlaneGeometry(3.4,6.4),new THREE.MeshStandardMaterial({color:0x232529,roughness:0.97}));
     pad.rotation.x=-Math.PI/2; pad.position.y=0.014; padGrp.add(pad);
-    p.col={minX:0,maxX:0,minZ:0,maxZ:0}; colliders.push(p.col);
+    p.col={minX:0,maxX:0,minZ:0,maxZ:0}; p.col._veh=p; colliders.push(p.col);
     var it=addDecor('steal',function(it2){ var pr=it2.priusRef; return pr?('Get in the '+pr.spec.short):'Get in'; },
       new THREE.Vector3(999,0,999), null,
       function(it2){
@@ -9506,6 +9560,20 @@ var TrafficSystem=(function(){
         p.wp=bw; gp.x=p.loop[bw][0]; gp.z=p.loop[bw][1];
         var nw=p.loop[(bw+1)%p.loop.length];
         p.heading=Math.atan2(nw[0]-gp.x,nw[1]-gp.z); p.group.rotation.y=p.heading;
+        /* never respawn inside another car: nudge down the
+           loop until the spot is clear (OBB resolve would
+           shove them apart anyway, but a visible pop-apart
+           is worse than a quiet offset) */
+        for(var tries=0;tries<4;tries++){
+          var clash=false;
+          for(var cj=0;cj<priuses.length;cj++){
+            if(priuses[cj]===p) continue;
+            var cdx=priuses[cj].group.position.x-gp.x, cdz=priuses[cj].group.position.z-gp.z;
+            if(cdx*cdx+cdz*cdz<36){ clash=true; break; }
+          }
+          if(!clash) break;
+          gp.x+=Math.sin(p.heading)*6.5; gp.z+=Math.cos(p.heading)*6.5;
+        }
         p.speed=p.cruise; p.blockTime=0;
       }
       var wp=p.loop[p.wp];
@@ -9540,6 +9608,25 @@ var TrafficSystem=(function(){
         var ql=qdx*fz-qdz*fx;
         var qdot=fx*Math.sin(q.heading)+fz*Math.cos(q.heading);
         if(Math.abs(ql)<(Math.abs(qdot)>0.5?1.9:3.3)){ blocked=true; (blockers||(blockers=[])).push(j); }
+      }
+      /* cops and the rival get the same corridor yield — a
+         chase used to drive straight through traffic because
+         only Priuses were ever checked (the physical shove is
+         VehicleCollisionSystem's job; this is the braking) */
+      var others=[];
+      if(typeof GTASystem!=='undefined'&&GTASystem.copsList) others=others.concat(GTASystem.copsList());
+      if(typeof AddictSystem!=='undefined'&&AddictSystem.rivalBody) others.push(AddictSystem.rivalBody());
+      for(j=0;j<others.length;j++){
+        var oq=others[j]; if(!oq||!oq.group) continue;
+        if(oq.offDuty) continue;
+        if(oq.state==='parked') continue; // GHOST parked at the kerb is scenery, not a blocker
+        var odx2=oq.group.position.x-gp.x, odz2=oq.group.position.z-gp.z;
+        var od2=Math.sqrt(odx2*odx2+odz2*odz2);
+        if(od2>=7.5||od2<0.01) continue;
+        var of2=odx2*fx+odz2*fz; if(of2<=0) continue;
+        var ol2=odx2*fz-odz2*fx;
+        var odot=fx*Math.sin(oq.heading||0)+fz*Math.cos(oq.heading||0);
+        if(Math.abs(ol2)<(Math.abs(odot)>0.5?1.9:3.3)){ blocked=true; hardBlock=true; }
       }
       // anti-gridlock: two cars arriving at a crossing together can
       // each sit in the other's corridor and wait forever. If this
@@ -10679,6 +10766,7 @@ var DriveSystem={
     var ch=Math.abs(Math.cos(h)), sh=Math.abs(Math.sin(h));
     var ahx=ch*(s.W/2+0.04)+sh*(s.L/2+0.04), ahz=sh*(s.W/2+0.04)+ch*(s.L/2+0.04);
     veh._parkCol={minX:gp.x-ahx,maxX:gp.x+ahx,minZ:gp.z-ahz,maxZ:gp.z+ahz};
+    veh._parkCol._veh=veh; // vehicle-vs-vehicle is OBB now; this box is for feet
     colliders.push(veh._parkCol);
   },
   _anim:false,
@@ -10715,9 +10803,15 @@ var DriveSystem={
     if(typeof joy!=='undefined'&&joy.active){ joy.active=false; joy.id=null; joy.x=0; joy.y=0;
       if(typeof knob!=='undefined'&&knob) knob.style.transform=''; }
     var touch=(typeof isTouch!=='undefined'&&isTouch);
-    toast(touch
+    var warn='';
+    if(typeof FuelSystem!=='undefined'){
+      FuelSystem.ensure(veh);
+      if(veh.__fuel<0.18) warn=' Low on gas ('+Math.round(veh.__fuel*100)+'%) — fill up on Main Street or the Northside.';
+      else if(veh.__dmg>0.55) warn=' Engine health '+Math.round((1-veh.__dmg)*100)+'% — a gas station can repair it.';
+    }
+    toast((touch
       ? 'Driving — '+veh.spec.name+'. GAS + steer, DRIFT breaks the back loose — counter-steer to hold it.'
-      : 'Driving — '+veh.spec.name+'. Space = handbrake, counter-steer to hold the slide. E to get out.',3400);
+      : 'Driving — '+veh.spec.name+'. Space = handbrake, counter-steer to hold the slide. E to get out.')+warn,3400);
   },
   exit:function(force){
     if(!this.driving||this._anim) return false;
@@ -10731,6 +10825,7 @@ var DriveSystem={
   },
   _exitNow:function(){
     if(!this.driving) return false;
+    if(typeof GasStationSystem!=='undefined') GasStationSystem.cancel(true); // nozzle/cart home, bill settled
     var veh=this.veh, gp=veh.group.position, h=this.heading;
     var outX,outZ;
     if(veh._exitPoint){
@@ -10812,6 +10907,21 @@ var DriveSystem={
     if(touchDrive.steerR) st-=1;
     th=Math.max(-1,Math.min(1,th)); st=Math.max(-1,Math.min(1,st));
     var hb=!!(keys['Space']||keys['ShiftLeft']||keys['ShiftRight']||touchDrive.drift);
+    /* a pump nozzle in the tank (or a mechanic under the
+       hood) holds the car still — E stops the fill first */
+    if(typeof GasStationSystem!=='undefined'&&GasStationSystem.busy()){ th=0; st=0; hb=true; }
+    /* fuel + engine health bite here: an empty tank makes no
+       power at all (braking still works), a hurt engine is
+       down on power and top end, a dying one sputters */
+    var fuelPower=1;
+    if(typeof FuelSystem!=='undefined'){
+      FuelSystem.ensure(veh);
+      fuelPower=FuelSystem.powerFor(veh,t);
+      if(veh.__fuel<=0.001){
+        if(th>0) th=0;
+        if(th<0&&this.phys.vf<0.6) th=0; // brake yes, reverse power no
+      }
+    }
     if(hb&&!this.handbrake) SfxSystem.play('handbrake',{v:0.8});
     this.handbrake=hb;
     /* Modification shop (1a) feeds the drift model (1b): power,
@@ -10821,9 +10931,15 @@ var DriveSystem={
        car, S15 = natural slider, Gallardo = grip). */
     var perf=(typeof LoopSystem!=='undefined')?LoopSystem.perfFor(veh.spec.id):null;
     var tune=DriftPhysics.tuneFor(perf,veh.spec.id,veh.spec.wb||2.65);
-    if(typeof AddictSystem!=='undefined'&&AddictSystem.boosting()){ tune.top*=1.34; tune.accel*=1.9; } // nitro: the meter lives in AddictSystem
+    tune.accel*=fuelPower;
+    tune.top*=0.38+0.62*fuelPower;
+    var boosting=typeof AddictSystem!=='undefined'&&AddictSystem.boosting()
+      &&(typeof FuelSystem==='undefined'||(veh.__fuel>0.02&&veh.__dmg<0.82));
+    if(boosting){ tune.top*=1.34; tune.accel*=1.9; } // nitro: the meter lives in AddictSystem
     s.x=gp.x; s.z=gp.z; // a cop bump may have moved the body — physics starts from where it is
     DriftPhysics.step(s,{throttle:th,steer:st,handbrake:hb,analog:analog},tune,dt);
+    if(typeof FuelSystem!=='undefined')
+      FuelSystem.consume(veh,dt,{throttle:th,speed:s.speed,boost:boosting,drift:s.drifting});
     gp.x=s.x; gp.z=s.z; this.heading=s.heading;
     var h=this.heading;
     /* v41 collision — two circles, one per axle line, pushed out
@@ -10842,6 +10958,7 @@ var DriveSystem={
         var cxp=gp.x+fx*coff*sgn, czp=gp.z+fz*coff*sgn;
         for(i=0;i<colliders.length;i++){
           b=colliders[i];
+          if(b._veh) continue; // cars are OBB bodies now (VehicleCollisionSystem), not walls
           if(cxp<b.minX-cr||cxp>b.maxX+cr||czp<b.minZ-cr||czp>b.maxZ+cr) continue;
           var nx=Math.max(b.minX,Math.min(cxp,b.maxX)), nz=Math.max(b.minZ,Math.min(czp,b.maxZ));
           var ddx=cxp-nx, ddz=czp-nz, d2=ddx*ddx+ddz*ddz;
@@ -10859,15 +10976,11 @@ var DriveSystem={
         }
       }
     }
-    var tv=TrafficSystem.vehicles();
-    for(i=0;i<tv.length;i++){
-      var q=tv[i]; if(q===veh||q.state!=='traffic') continue;
-      var qx=gp.x-q.group.position.x, qz=gp.z-q.group.position.z, qd=Math.sqrt(qx*qx+qz*qz);
-      if(qd<2.7&&qd>0.001){
-        var qpx=q.group.position.x+qx/qd*2.7-gp.x, qpz=q.group.position.z+qz/qd*2.7-gp.z;
-        gp.x+=qpx; gp.z+=qpz; pushX+=qpx; pushZ+=qpz; hit=true;
-      }
-    }
+    /* vehicle-vs-vehicle (traffic, parked, garage cars, cops,
+       the rival) is resolved as oriented boxes after every
+       actor has moved — see VehicleCollisionSystem. The old
+       2.7 m centre-circle shove is gone: it let corners and
+       whole cop cars sit inside each other. */
     this._hit=0;
     if(hit){
       var pm=Math.sqrt(pushX*pushX+pushZ*pushZ);
@@ -10876,7 +10989,10 @@ var DriveSystem={
          a graze at speed scrapes instead of crashing */
       if(this._hit>1.1) SfxSystem.play('crash',{v:Math.min(1,0.25+this._hit/9)});
       else if(this._hit>0.25&&s.speed>5) SfxSystem.play('scrape',{v:Math.min(1,s.speed/18)});
+      if(this._hit>2.6&&typeof FuelSystem!=='undefined')
+        FuelSystem.damage(veh,Math.min(0.12,Math.pow(this._hit-1.4,1.3)*0.007),'wall');
     }
+    if(this._pendingHit){ this._hit=Math.max(this._hit,this._pendingHit); this._pendingHit=0; }
     gp.x=Math.max(-70.6,Math.min(486.4,gp.x)); // drift park + drag strip included
     gp.z=Math.max(-9.3,Math.min(189.6,gp.z)); // north fence at 191.6 — the whole doubled city, not just the old south half (this clamp stayed at the old 98.6 edge when the Northside was added, so cars hit an invisible wall at the gateway)
     s.x=gp.x; s.z=gp.z;
@@ -10957,6 +11073,8 @@ var DriveSystem={
       speed:Math.round(this.speed*10)/10,velMag:Math.round(this.velMag*10)/10,
       slipDeg:Math.round(this.slipDeg),drifting:this.drifting,handbrake:this.handbrake,
       loose:this.phys?Math.round(this.phys.loose*100)/100:0,
+      fuel:this.veh&&this.veh.__fuel!==undefined?Math.round(this.veh.__fuel*100)/100:null,
+      engine:this.veh?Math.round((1-(this.veh.__dmg||0))*100)/100:null,
       score:{active:this.score.active,points:Math.floor(this.score.points),
         mult:this.score.mult,best:this.score.best,transitions:this.score.transitions}};
   },
@@ -11059,16 +11177,36 @@ var GTASystem=(function(){
   var cops=[];
   function spawnCop(){
     var built=buildTrafficCar('cop',0);
-    var ang=Math.random()*Math.PI*2;
-    var px=player.x+Math.sin(ang)*36, pz=player.z+Math.cos(ang)*36;
-    var xs=[-30,0,30], zs=[22,52,82,112,142,172], bx=xs[0], bz=zs[0], bd=1e9, i;
-    for(i=0;i<3;i++){ var d1=Math.abs(xs[i]-px); if(d1<bd){ bd=d1; bx=xs[i]; } }
-    bd=1e9;
-    for(i=0;i<zs.length;i++){ var d2=Math.abs(zs[i]-pz); if(d2<bd){ bd=d2; bz=zs[i]; } }
-    if(Math.abs(bx-px)<Math.abs(bz-pz)) px=bx+2; else pz=bz+2; // his lane, not the centre line
-    px=Math.max(-68,Math.min(68,px)); pz=Math.max(13,Math.min(188,pz)); // cops spawn in the Northside too
+    /* try a ring of street-snapped spawn points and take the
+       one clearest of every other car — a cop used to be able
+       to spawn already inside his partner */
+    var px=player.x, pz=player.z+36, bestClear=-1, i;
+    for(var attempt=0;attempt<10;attempt++){
+      var ang=Math.random()*Math.PI*2;
+      var cx=player.x+Math.sin(ang)*36, cz=player.z+Math.cos(ang)*36;
+      var xs=[-30,0,30], zs=[22,52,82,112,142,172], bx=xs[0], bz=zs[0], bd=1e9;
+      for(i=0;i<3;i++){ var d1=Math.abs(xs[i]-cx); if(d1<bd){ bd=d1; bx=xs[i]; } }
+      bd=1e9;
+      for(i=0;i<zs.length;i++){ var d2=Math.abs(zs[i]-cz); if(d2<bd){ bd=d2; bz=zs[i]; } }
+      if(Math.abs(bx-cx)<Math.abs(bz-cz)) cx=bx+2; else cz=bz+2; // his lane, not the centre line
+      cx=Math.max(-68,Math.min(68,cx)); cz=Math.max(13,Math.min(188,cz)); // cops spawn in the Northside too
+      var clear=1e9;
+      for(i=0;i<cops.length;i++){
+        var cd=Math.hypot(cops[i].group.position.x-cx,cops[i].group.position.z-cz);
+        if(cd<clear) clear=cd;
+      }
+      var tvs=TrafficSystem.vehicles();
+      for(i=0;i<tvs.length;i++){
+        var td=Math.hypot(tvs[i].group.position.x-cx,tvs[i].group.position.z-cz);
+        if(td<clear) clear=td;
+      }
+      if(clear>bestClear){ bestClear=clear; px=cx; pz=cz; }
+      if(bestClear>9) break;
+    }
     var c={group:built.group,spinWheels:built.spinWheels,wheelFL:built.wheelFL,wheelFR:built.wheelFR,
-      lightMats:built.lightMats,heading:Math.atan2(player.x-px,player.z-pz),speed:0,offDuty:false,goneT:0,stuckT:0,lastX:px,lastZ:pz};
+      spec:{id:'cop',name:'Police Cruiser',short:'Cop',W:1.8,L:4.72,idleHz:50,crankHz:27},
+      lightMats:built.lightMats,heading:Math.atan2(player.x-px,player.z-pz),speed:0,offDuty:false,goneT:0,stuckT:0,lastX:px,lastZ:pz,
+      _slot:cops.length%3}; // pursuit slot: centre / left / right, so partners don't converge on one point
     built.onSwap=function(){ c.wheelFL=built.wheelFL; c.wheelFR=built.wheelFR; c.lightMats=built.lightMats; };
     c.group.position.set(px,0,pz); c.group.rotation.y=c.heading;
     scene.add(c.group);
@@ -11104,7 +11242,26 @@ var GTASystem=(function(){
       var tx=player.x, tz=player.z;
       if(DriveSystem.driving&&DriveSystem.veh){ tx=DriveSystem.veh.group.position.x; tz=DriveSystem.veh.group.position.z; }
       var safe=targetInGarage();
-      if(safe){ tx=Math.max(-10.5,Math.min(10.5,gp.x)); tz=12.6; } // v46: pull up outside the bay doors and wait there
+      /* each cop hunts his own slot around the target — dead
+         astern, rear-left, rear-right — instead of all three
+         steering for the same point and ending up inside
+         each other. Slots rotate with the player's heading
+         (or the way he is facing on foot). */
+      var slotLat=[0,-3.4,3.4][c._slot||0], slotBack=[4.6,3.4,3.4][c._slot||0];
+      var ph=DriveSystem.driving?DriveSystem.heading:camYaw+Math.PI; // foot yaw looks down (-sin,-cos)
+      if(!safe&&(slotLat||slotBack)){
+        tx+=Math.cos(ph)*slotLat-Math.sin(ph)*slotBack;
+        tz+=-Math.sin(ph)*slotLat-Math.cos(ph)*slotBack;
+      }
+      if(safe){ tx=[0,-4.2,4.2][c._slot||0]; tz=12.6; } // v46: pull up outside the bay doors and wait there, one per door slot
+      /* partner avoidance: bend the target away from any cop
+         close by, so they fan out instead of grinding */
+      for(var ci2=0;ci2<cops.length;ci2++){
+        var oc=cops[ci2]; if(oc===c||oc.offDuty) continue;
+        var odx=gp.x-oc.group.position.x, odz=gp.z-oc.group.position.z;
+        var od=Math.hypot(odx,odz);
+        if(od>0.01&&od<6){ tx+=odx/od*(6-od)*1.5; tz+=odz/od*(6-od)*1.5; }
+      }
       var dx=tx-gp.x, dz=tz-gp.z, dist=Math.sqrt(dx*dx+dz*dz);
       var turn=angWrap(Math.atan2(dx,dz)-c.heading);
       c.heading+=Math.max(-1.9*dt,Math.min(1.9*dt,turn));
@@ -11120,19 +11277,12 @@ var GTASystem=(function(){
     }
     gp.x+=Math.sin(c.heading)*c.speed*dt;
     gp.z+=Math.cos(c.heading)*c.speed*dt;
-    // circle push-out against the shared colliders, the lite
-    // version of DriveSystem's — a cop may lean on a wall but
-    // never through one
-    var cr=1.05, i, b;
-    for(i=0;i<colliders.length;i++){
-      b=colliders[i];
-      if(gp.x<b.minX-cr||gp.x>b.maxX+cr||gp.z<b.minZ-cr||gp.z>b.maxZ+cr) continue;
-      var nx=Math.max(b.minX,Math.min(gp.x,b.maxX)), nz=Math.max(b.minZ,Math.min(gp.z,b.maxZ));
-      var ddx=gp.x-nx, ddz=gp.z-nz, d2=ddx*ddx+ddz*ddz;
-      if(d2>=cr*cr) continue;
-      if(d2>0.000001){ var dd=Math.sqrt(d2); gp.x+=ddx/dd*(cr-dd); gp.z+=ddz/dd*(cr-dd); }
-      else gp.x=b.maxX+cr;
-    }
+    var i;
+    /* walls and other cars are VehicleCollisionSystem's job
+       now — two axle circles + oriented boxes, run after
+       every actor has moved. The old centre circle (r=1.05
+       on a 4.7 m car) let noses and tails sink into walls,
+       traffic and partner cops alike. */
     /* v46: the safe-zone line. While he is inside the garage,
        a cop gets no further than just outside the bay doors:
        the door gaps in the wall colliders stop mattering, and
@@ -11170,11 +11320,6 @@ var GTASystem=(function(){
     for(i=0;i<c.spinWheels.length;i++) c.spinWheels[i].rotation.x+=c.speed*dt/0.33;
     if(DriveSystem.driving&&DriveSystem.veh){
       var vp=DriveSystem.veh.group.position;
-      var vx=gp.x-vp.x, vz=gp.z-vp.z, vd=Math.sqrt(vx*vx+vz*vz);
-      if(vd<2.7&&vd>0.001){
-        if(c.speed>3.5) SfxSystem.play('copBump',{v:Math.min(1,c.speed/11)});
-        gp.x=vp.x+vx/vd*2.7; gp.z=vp.z+vz/vd*2.7;
-      }
       return Math.sqrt((vp.x-gp.x)*(vp.x-gp.x)+(vp.z-gp.z)*(vp.z-gp.z));
     }
     return Math.sqrt((player.x-gp.x)*(player.x-gp.x)+(player.z-gp.z)*(player.z-gp.z));
@@ -11244,6 +11389,13 @@ var GTASystem=(function(){
     mg.strokeStyle='#ffb03a'; mg.lineWidth=2; mg.strokeRect(mx(-13),mz(-10),26*scale,20*scale);
     mg.fillStyle='#3f9e4d'; mg.fillRect(mx(47)-5,mz(63)-5,10,10); // the park on the old club lot
     mg.fillStyle='#ff7a5c'; mg.fillRect(mx(16)-4,mz(32)-4,8,8);
+    /* gas stations: Main Street + the Northside corner */
+    [[47,30.2],[64.5,182.5]].forEach(function(gs){
+      mg.fillStyle='#12303e'; mg.fillRect(mx(gs[0])-7,mz(gs[1])-7,14,14);
+      mg.strokeStyle='#5ec8ff'; mg.lineWidth=2; mg.strokeRect(mx(gs[0])-7,mz(gs[1])-7,14,14);
+      mg.fillStyle='#bfe9ff'; mg.font='800 11px "Barlow Condensed",sans-serif';
+      mg.textAlign='center'; mg.textBaseline='middle'; mg.fillText('GAS',mx(gs[0]),mz(gs[1])+0.5);
+    });
     /* north district attractions */
     mg.fillStyle='#ff5ca8'; mg.beginPath(); mg.arc(mx(-60),mz(127),6,0,Math.PI*2); mg.fill(); // ferris wheel
     mg.fillStyle='#2e7d46'; mg.fillRect(mx(-23),mz(119),16*scale,16*scale); // hedge maze
@@ -11368,13 +11520,9 @@ var GTASystem=(function(){
       if(crashCd>0) crashCd-=dt;
       if(drop>4.5&&crashCd<=0){
         crashCd=2.5;
-        veh.__dmg=Math.min(1,(veh.__dmg||0)+0.06+drop*0.012);
-        var tv2=TrafficSystem.vehicles();
-        for(i=0;i<tv2.length;i++){
-          if(tv2[i]===veh||tv2[i].state!=='traffic') continue;
-          var qd=Math.sqrt(Math.pow(tv2[i].group.position.x-veh.group.position.x,2)+Math.pow(tv2[i].group.position.z-veh.group.position.z,2));
-          if(qd<3.1) tv2[i].__dmg=Math.min(1,(tv2[i].__dmg||0)+0.25);
-        }
+        /* engine damage itself is dealt by the impact that
+           caused the speed drop (VehicleCollisionSystem /
+           DriveSystem wall hits) — this only reads the crime */
         if(drop>7) crime('crash');
       }
       prevSpeed=asp;
@@ -11383,7 +11531,8 @@ var GTASystem=(function(){
         recklessT+=dt*(DriveSystem.drifting?0.35:1); // 1b: a held slide is skill, not recklessness — heat builds slower
         if(recklessT>4&&recklessCd<=0){ crime('reckless'); recklessT=0; recklessCd=25; }
       } else recklessT=Math.max(0,recklessT-dt);
-      if(veh.__dmg>0.72&&asp>11) DriveSystem.capSpeed(11); // 1b: cap the vector, keep the slide direction
+      if(veh.__dmg>0.88&&asp>7) DriveSystem.capSpeed(7);        // limping home
+      else if(veh.__dmg>0.72&&asp>11) DriveSystem.capSpeed(11); // 1b: cap the vector, keep the slide direction
       var aps=TrafficSystem.ambPeds();
       for(i=0;i<aps.length;i++){
         if(aps[i].down>0) continue;
@@ -11400,7 +11549,7 @@ var GTASystem=(function(){
     smokeT-=dt;
     if(smokeT<=0){
       smokeT=0.13;
-      var sources=cars.concat(TrafficSystem.vehicles());
+      var sources=cars.concat(TrafficSystem.vehicles()).concat(cops);
       for(i=0;i<sources.length;i++){
         var v=sources[i];
         if(!v.__dmg||v.__dmg<0.42||!v.group) continue;
@@ -11427,10 +11576,1087 @@ var GTASystem=(function(){
     update:update, crime:crime, spend:spend, earn:earn,
     money:function(){ return money; }, // Slice 3: the loop reads / restores cash through here
     setMoney:function(n){ money=Math.max(0,Math.round(n)); drawHUD(); },
-    state:function(){ return {money:money,wanted:wanted,cops:cops.length,bust:Math.round(bustMeter*100)/100}; }
+    charge:function(n){ n=Math.max(0,Math.round(n)); if(n>money) n=money; money-=n; drawHUD(); return n; }, // pump/repair billing, no spend jingle
+    copsList:function(){ return cops; },
+    state:function(){ return {money:money,wanted:wanted,cops:cops.length,bust:Math.round(bustMeter*100)/100,
+      copPos:cops.map(function(c){ return {x:Math.round(c.group.position.x*10)/10,
+        z:Math.round(c.group.position.z*10)/10,speed:Math.round(c.speed*10)/10,offDuty:!!c.offDuty}; })}; }
   };
 })();
 window.__GTA__=GTASystem; // headless verification hook, same spirit as __DRIVE__
+
+/* ================= FUEL + ENGINE HEALTH (FuelSystem) =================
+   Every drivable car carries two numbers: __fuel (0..1 of its
+   tank) and __dmg (0..0.92; engine health is 1-__dmg, floored
+   so a wrecked engine limps instead of stranding the player).
+   This module owns both, the speedo gauges that show them,
+   consumption while driving, power loss when the tank is dry
+   or the engine is hurt, impact damage intake, and the
+   roadside-splash mercy rule for a truly empty tank. The
+   three garage cars persist across sessions beside the loop
+   save; traffic/cops/rival get a fresh tank per spawn.
+   DriveSystem reads powerFor() + consume(); the collision
+   system and wall hits call damage(); GasStationSystem
+   refills and repairs through addFuel()/repair(). */
+var FuelSystem=(function(){
+  var PRICE=2.89;              // $ per gallon, both stations
+  var REPAIR_RATE=130;         // $ for a full 0->100% engine
+  var TANKS={civic:11.9,s15:17.2,lambo:23.8,prius:11.9,taxi:15.9,cop:19.0};
+  var THIRST={civic:0.9,s15:1.12,lambo:1.38,prius:0.55,taxi:1.0,cop:1.15};
+  var START_FUEL={civic:0.66,s15:0.58,lambo:0.52,prius:0.68,taxi:0.55,cop:0.82,coupe:0.75};
+  var SAVE_KEY='auto-dream-vehicle-v1';
+  var saved={};
+  try{ var raw=localStorage.getItem(SAVE_KEY); if(raw) saved=JSON.parse(raw)||{}; }catch(e){ saved={}; }
+  var engRow=document.getElementById('engRow'), gasRow=document.getElementById('gasRow'),
+      engBar=document.getElementById('engBar'), gasBar=document.getElementById('gasBar'),
+      engPct=document.getElementById('engPct'), gasPct=document.getElementById('gasPct');
+  var lastEng=-1,lastGas=-1,emptyT=0,sputterT=0,plateT=0,persistT=0,dirty=false;
+
+  function isGarageCar(veh){ return veh&&veh.spec&&(veh.spec.id==='civic'||veh.spec.id==='s15'||veh.spec.id==='lambo'); }
+  function ensure(veh){
+    if(!veh||!veh.spec) return veh;
+    if(veh.__fuel===undefined){
+      var id=veh.spec.id, sv=isGarageCar(veh)?saved[id]:null;
+      if(sv&&typeof sv.fuel==='number') veh.__fuel=Math.max(0,Math.min(1,sv.fuel));
+      else if(START_FUEL[id]!==undefined) veh.__fuel=START_FUEL[id];
+      else {
+        var gp=veh.group?veh.group.position:{x:0,z:0};
+        var h=Math.abs(Math.round(gp.x*7+gp.z*13))%40;
+        veh.__fuel=0.45+h/100;
+      }
+      veh._fuelWarn=veh.__fuel<0.05?3:(veh.__fuel<0.12?2:(veh.__fuel<0.25?1:0));
+    }
+    if(veh.__dmg===undefined){
+      var sv2=isGarageCar(veh)?saved[veh.spec.id]:null;
+      veh.__dmg=(sv2&&typeof sv2.dmg==='number')?Math.max(0,Math.min(0.92,sv2.dmg)):0;
+    }
+    return veh;
+  }
+  function persist(){
+    if(!dirty) return; dirty=false;
+    try{
+      var out={};
+      cars.forEach(function(c){
+        if(isGarageCar(c)){ ensure(c); out[c.spec.id]={fuel:Math.round(c.__fuel*1000)/1000,dmg:Math.round(c.__dmg*1000)/1000}; }
+      });
+      localStorage.setItem(SAVE_KEY,JSON.stringify(out));
+    }catch(e){ /* a blocked store never breaks the game */ }
+  }
+  function tankGal(veh){ return TANKS[veh.spec.id]||14.5; }
+  function health(veh){ ensure(veh); return 1-veh.__dmg; }
+  function driven(veh){ return typeof DriveSystem!=='undefined'&&DriveSystem.driving&&DriveSystem.veh===veh; }
+
+  /* power multiplier from fuel + engine state, read every
+     drive step: dry tank = 0, hurt engine steps down through
+     78% / 55% / 34%, and the last drops of fuel (or a nearly
+     dead engine) sputter instead of pulling clean */
+  function powerFor(veh,t){
+    ensure(veh);
+    if(veh.__fuel<=0.001) return 0;
+    var h=1-veh.__dmg, f=h>0.55?1:(h>0.35?0.78:(h>0.18?0.55:0.34));
+    if(veh.__fuel<0.03||h<0.16){
+      var s=0.45+0.55*Math.abs(Math.sin((t||0)*16.5));
+      f*=s;
+    }
+    return f;
+  }
+  function consume(veh,dt,ctx){
+    ensure(veh);
+    if(veh.__fuel<=0||dt<=0) return;
+    var th=Math.max(0,ctx.throttle||0);
+    var rate=0.00006+th*0.00082+Math.min(1,(ctx.speed||0)/30)*0.00026
+      +(ctx.boost?0.00072:0)+(ctx.drift?0.0002:0);
+    rate*=THIRST[veh.spec.id]||1;
+    var prev=veh.__fuel;
+    veh.__fuel=Math.max(0,veh.__fuel-rate*dt);
+    if(isGarageCar(veh)) dirty=true;
+    if(!driven(veh)) return;
+    var stage=veh.__fuel<=0.001?4:(veh.__fuel<0.05?3:(veh.__fuel<0.12?2:(veh.__fuel<0.25?1:0)));
+    if(stage>(veh._fuelWarn||0)){
+      veh._fuelWarn=stage;
+      if(stage===1){ SfxSystem.play('lowFuel'); toast('Low on gas — '+Math.round(veh.__fuel*100)+'% left. Stations on Main Street and the Northside.',3200); }
+      else if(stage===2){ SfxSystem.play('lowFuel'); toast('Fuel light is on — '+Math.round(veh.__fuel*100)+'% left. Find a pump.',3200); }
+      else if(stage===3){ SfxSystem.play('lowFuel'); toast('Running on fumes — the engine is about to sputter.',3200); }
+      else if(stage===4){ SfxSystem.play('outOfGas'); toast('OUT OF GAS — she\'s coasting. Stop and help will find you, or roll to a pump.',4200); }
+    }
+    if(prev>0&&veh.__fuel<=0) emptyT=0;
+  }
+  function addFuel(veh,amt){
+    ensure(veh);
+    veh.__fuel=Math.max(0,Math.min(1,veh.__fuel+amt));
+    veh._fuelWarn=veh.__fuel<0.05?3:(veh.__fuel<0.12?2:(veh.__fuel<0.25?1:0));
+    if(isGarageCar(veh)) dirty=true;
+    return veh.__fuel;
+  }
+  function damage(veh,amt,source){
+    if(!veh||amt<=0) return 0;
+    ensure(veh);
+    var now=performance.now()/1000;
+    if(veh._dmgT&&now-veh._dmgT<0.4) return 0; // one bite per impact, not per frame of grinding
+    veh._dmgT=now;
+    var before=veh.__dmg;
+    veh.__dmg=Math.min(0.92,veh.__dmg+amt);
+    if(isGarageCar(veh)) dirty=true;
+    if(driven(veh)){
+      var hB=1-before,hA=1-veh.__dmg;
+      if(hB>=0.55&&hA<0.55) toast('Engine health '+Math.round(hA*100)+'% — she\'s losing power. A gas station can repair it.',3400);
+      else if(hB>=0.35&&hA<0.35){ SfxSystem.play('engineSputter'); toast('Engine health '+Math.round(hA*100)+'% — smoking and down on power. Get her repaired.',3600); }
+      else if(hB>=0.18&&hA<0.18){ SfxSystem.play('engineSputter'); toast('Engine health '+Math.round(hA*100)+'% — limping now. Nearest pump, gently.',3600); }
+    }
+    return veh.__dmg-before;
+  }
+  function repair(veh,amt){
+    ensure(veh);
+    veh.__dmg=Math.max(0,veh.__dmg-amt);
+    if(isGarageCar(veh)) dirty=true;
+    return 1-veh.__dmg;
+  }
+  function drawGauges(veh){
+    if(!engBar||!veh) return;
+    ensure(veh);
+    var e=Math.round((1-veh.__dmg)*100), g=Math.round(veh.__fuel*100);
+    if(e!==lastEng){
+      lastEng=e; engPct.textContent=e+'%';
+      engBar.style.transform='scaleX('+Math.max(0,Math.min(1,1-veh.__dmg))+')';
+      engRow.className='gaugeRow'+(e<30?' crit':(e<55?' warn':''));
+    }
+    if(g!==lastGas){
+      lastGas=g; gasPct.textContent=g+'%';
+      gasBar.style.transform='scaleX('+Math.max(0,Math.min(1,veh.__fuel))+')';
+      gasRow.className='gaugeRow'+(g<12?' crit':(g<25?' warn':''));
+    }
+  }
+  function update(dt){
+    persistT-=dt;
+    if(persistT<=0){ persistT=2.5; persist(); }
+    if(typeof DriveSystem==='undefined'||!DriveSystem.driving||!DriveSystem.veh){
+      plateT-=dt;
+      if(plateT<=0){ plateT=1; if(typeof currentCar!=='undefined'&&currentCar&&typeof refreshPlate==='function') refreshPlate(); }
+      return;
+    }
+    var veh=DriveSystem.veh;
+    ensure(veh);
+    drawGauges(veh);
+    /* sputter voice while she is starving or nearly dead */
+    sputterT-=dt;
+    if(sputterT<=0){
+      sputterT=0.85;
+      var th=DriveSystem.phys?DriveSystem.phys.throttle:0;
+      if(th>0.25&&(veh.__fuel<0.03&&veh.__fuel>0||veh.__dmg>0.84)) SfxSystem.play('engineSputter',{v:0.8});
+    }
+    /* roadside splash: truly empty and stopped for a few
+       seconds, help arrives with a can — $35 if he has it,
+       on the house if he doesn't. Never a soft-lock. */
+    if(veh.__fuel<=0.001&&DriveSystem.velMag<0.4){
+      emptyT+=dt;
+      if(emptyT>3.5){
+        emptyT=0;
+        var cost=(typeof GTASystem!=='undefined')?GTASystem.charge(35):0;
+        addFuel(veh,0.16);
+        SfxSystem.play('fuelDone');
+        toast(cost>0?'A stranger with a jerry can splashes you 16% — $'+cost+'. Get to a pump.'
+                    :'A stranger with a jerry can splashes you 16%, on the house. Get to a pump.',4200);
+      }
+    } else emptyT=0;
+  }
+  cars.forEach(ensure);
+  return {
+    PRICE:PRICE,REPAIR_RATE:REPAIR_RATE,
+    ensure:ensure,tankGal:tankGal,health:health,powerFor:powerFor,
+    consume:consume,addFuel:addFuel,damage:damage,repair:repair,
+    update:update,drawGauges:drawGauges,persist:persist,
+    state:function(){
+      var v=(typeof DriveSystem!=='undefined'&&DriveSystem.driving)?DriveSystem.veh:null;
+      return {price:PRICE,
+        driven:v?{car:v.spec.id,fuel:Math.round(v.__fuel*100)/100,engine:Math.round((1-v.__dmg)*100)/100}:null,
+        garage:cars.map(function(c){ ensure(c); return {car:c.spec.id,
+          fuel:Math.round(c.__fuel*100)/100,engine:Math.round((1-c.__dmg)*100)/100}; })};
+    }
+  };
+})();
+window.__FUEL__=FuelSystem; // headless verification hook
+
+/* ================= VEHICLE COLLISION (VehicleCollisionSystem) =================
+   One oriented-box body per car in the world — the player's
+   car, traffic, parked cars, the three garage cars, every
+   cop and GHOST — resolved after all of them have moved:
+   SAT overlap on the four box axes, positional separation
+   split by mass, an impulse along the contact normal with a
+   whisper of restitution, tangential friction, and a yaw
+   kick when the hit lands on a corner. Non-player cars carry
+   a decaying push velocity, so a rammed parked car slides
+   and settles instead of acting like a wall, and a cop
+   shoved sideways recovers his line. The same pass runs the
+   two-axle-circle world push-out for AI cars (the player
+   already did his in DriveSystem, and only re-runs it here
+   if a car shoved him into a wall). This replaces three
+   centre-circle hacks (2.7 m player/traffic, cop/player,
+   rival/player) and the missing cop-vs-cop case that let
+   two cruisers sit inside each other. ~20 bodies, ~190
+   pairs, three relaxation passes — nothing on a phone. */
+var VehicleCollisionSystem=(function(){
+  var bodies=[],pool=[],nextId=1;
+  var stats={bodies:0,pairs:0,impacts:0,maxOverlap:0,lastClosing:0};
+  var pairHitT={};
+  var scratch={depth:0,nx:0,nz:0};
+
+  function axes(b){
+    b.fx=Math.sin(b.heading); b.fz=Math.cos(b.heading);
+    b.lx=Math.cos(b.heading); b.lz=-Math.sin(b.heading);
+  }
+  function bodyFor(obj,kind){
+    var b=pool[bodies.length];
+    if(!b){ b={}; pool.push(b); }
+    if(!obj._vid) obj._vid=nextId++;
+    if(typeof FuelSystem!=='undefined') FuelSystem.ensure(obj);
+    var gp=obj.group.position;
+    b.obj=obj; b.kind=kind; b.x=gp.x; b.z=gp.z;
+    b.heading=(kind==='player')?DriveSystem.heading
+      :(typeof obj.heading==='number'?obj.heading:obj.group.rotation.y);
+    var spec=obj.spec||{W:1.8,L:4.6};
+    b.hw=spec.W/2+0.03; b.hl=spec.L/2+0.03;
+    b.mass=kind==='cop'?1.15:(kind==='garage'?1.55:((kind==='parked'||obj.state==='parked')?1.4:1));
+    b.inv=1/b.mass;
+    b.moved=0; b.yawKick=0;
+    axes(b);
+    if(kind==='player'&&DriveSystem.phys){
+      b.vx=DriveSystem.phys.vx; b.vz=DriveSystem.phys.vz;
+    } else {
+      var sp=(kind==='traffic'||kind==='cop'||kind==='rival')?(obj.speed||0):0;
+      b.vx=b.fx*sp+(obj._pushVx||0);
+      b.vz=b.fz*sp+(obj._pushVz||0);
+    }
+    bodies.push(b);
+    return b;
+  }
+  function gather(){
+    bodies.length=0;
+    var driven=(typeof DriveSystem!=='undefined'&&DriveSystem.driving)?DriveSystem.veh:null;
+    if(driven) bodyFor(driven,'player');
+    cars.forEach(function(c){ if(c!==driven) bodyFor(c,'garage'); });
+    if(typeof TrafficSystem!=='undefined'){
+      var tv=TrafficSystem.vehicles();
+      for(var i=0;i<tv.length;i++){
+        if(tv[i]===driven) continue;
+        bodyFor(tv[i],tv[i].state==='traffic'?'traffic':'parked');
+      }
+    }
+    if(typeof GTASystem!=='undefined'&&GTASystem.copsList){
+      var cops=GTASystem.copsList();
+      for(var j=0;j<cops.length;j++) bodyFor(cops[j],'cop');
+    }
+    if(typeof AddictSystem!=='undefined'&&AddictSystem.rivalBody){
+      var rival=AddictSystem.rivalBody();
+      if(rival&&rival!==driven) bodyFor(rival,'rival');
+    }
+    stats.bodies=bodies.length;
+  }
+  /* SAT overlap of two oriented boxes; scratch.depth<=0 or
+     null means separated. Normal points a -> b. */
+  function overlap(a,b){
+    var dx=b.x-a.x, dz=b.z-a.z;
+    var reach=a.hl+b.hl+0.6;
+    if(dx*dx+dz*dz>reach*reach) return null;
+    var best=1e9,bnx=0,bnz=0;
+    var axx=[a.fx,a.lx,b.fx,b.lx], axz=[a.fz,a.lz,b.fz,b.lz];
+    for(var i=0;i<4;i++){
+      var ux=axx[i], uz=axz[i];
+      var ra=a.hl*Math.abs(ux*a.fx+uz*a.fz)+a.hw*Math.abs(ux*a.lx+uz*a.lz);
+      var rb=b.hl*Math.abs(ux*b.fx+uz*b.fz)+b.hw*Math.abs(ux*b.lx+uz*b.lz);
+      var d=dx*ux+dz*uz;
+      var ov=ra+rb-Math.abs(d);
+      if(ov<=0) return null;
+      if(ov<best){ best=ov; var sgn=d<0?-1:1; bnx=ux*sgn; bnz=uz*sgn; }
+    }
+    scratch.depth=best; scratch.nx=bnx; scratch.nz=bnz;
+    return scratch;
+  }
+  function impact(a,b,closing){
+    stats.impacts++; stats.lastClosing=Math.round(closing*10)/10;
+    var amt=Math.min(0.14,Math.pow(Math.max(0,closing-1.2),1.35)*0.006);
+    if(typeof FuelSystem!=='undefined'){
+      FuelSystem.damage(a.obj,amt,'car');
+      FuelSystem.damage(b.obj,amt,'car');
+    }
+    if(a.kind==='player'||b.kind==='player'){
+      if(typeof DriveSystem!=='undefined')
+        DriveSystem._pendingHit=Math.max(DriveSystem._pendingHit||0,closing*0.8);
+    }
+    var pdx=(a.x+b.x)/2-player.x, pdz=(a.z+b.z)/2-player.z;
+    if(pdx*pdx+pdz*pdz<900){
+      if((a.kind==='cop'||b.kind==='cop')&&closing<6) SfxSystem.play('copBump',{v:Math.min(1,0.3+closing/9)});
+      else if(closing>5.5) SfxSystem.play('crash',{v:Math.min(1,0.3+closing/11)});
+      else SfxSystem.play('thud',{v:Math.min(1,0.25+closing/10)});
+    }
+  }
+  function resolvePair(a,b,firstPass){
+    var ov=overlap(a,b);
+    if(!ov) return;
+    var depth=ov.depth,nx=ov.nx,nz=ov.nz;
+    var invSum=a.inv+b.inv;
+    var pushA=depth*(a.inv/invSum), pushB=depth*(b.inv/invSum);
+    a.x-=nx*pushA; a.z-=nz*pushA; a.moved+=pushA;
+    b.x+=nx*pushB; b.z+=nz*pushB; b.moved+=pushB;
+    var rvx=b.vx-a.vx, rvz=b.vz-a.vz;
+    var vn=rvx*nx+rvz*nz;
+    if(vn<0){
+      var closing=-vn;
+      var rest=closing>4?0.14:0.03;
+      var jimp=-(1+rest)*vn/invSum;
+      var dvAx=-jimp*a.inv*nx, dvAz=-jimp*a.inv*nz;
+      var dvBx=jimp*b.inv*nx, dvBz=jimp*b.inv*nz;
+      /* tangential friction: a side-swipe scrubs speed
+         instead of sliding through like ice */
+      var tx=-nz,tz=nx, vt=rvx*tx+rvz*tz;
+      var jt=-vt*0.12/invSum;
+      dvAx-=jt*a.inv*tx; dvAz-=jt*a.inv*tz;
+      dvBx+=jt*b.inv*tx; dvBz+=jt*b.inv*tz;
+      a.vx+=dvAx; a.vz+=dvAz; b.vx+=dvBx; b.vz+=dvBz;
+      /* corner hits twist the car a little */
+      var cxp=(a.x+b.x)/2, czp=(a.z+b.z)/2;
+      a.yawKick+=Math.max(-0.5,Math.min(0.5,((czp-a.z)*dvAx-(cxp-a.x)*dvAz)*0.035));
+      b.yawKick+=Math.max(-0.5,Math.min(0.5,((czp-b.z)*dvBx-(cxp-b.x)*dvBz)*0.035));
+      if(firstPass&&closing>1.6){
+        var key=a.obj._vid<b.obj._vid?(a.obj._vid+'_'+b.obj._vid):(b.obj._vid+'_'+a.obj._vid);
+        var now=performance.now()/1000;
+        if(!pairHitT[key]||now-pairHitT[key]>0.45){
+          pairHitT[key]=now;
+          impact(a,b,closing);
+        }
+      }
+    }
+  }
+  /* two axle circles vs the shared world colliders — the
+     same shape DriveSystem uses for the player, so an AI car
+     leans on a wall with its corners, not its centre */
+  function worldPush(b){
+    var cr=b.hw+0.02, coff=Math.max(0.8,b.hl-1.02);
+    var pushX=0,pushZ=0,hit=false;
+    for(var pass=0;pass<2;pass++){
+      for(var oi=0;oi<2;oi++){
+        var sgn=oi===0?1:-1;
+        var cxp=b.x+b.fx*coff*sgn, czp=b.z+b.fz*coff*sgn;
+        for(var i=0;i<colliders.length;i++){
+          var c=colliders[i];
+          if(c._veh) continue;
+          if(cxp<c.minX-cr||cxp>c.maxX+cr||czp<c.minZ-cr||czp>c.maxZ+cr) continue;
+          var nx=Math.max(c.minX,Math.min(cxp,c.maxX));
+          var nz=Math.max(c.minZ,Math.min(czp,c.maxZ));
+          var ddx=cxp-nx, ddz=czp-nz, d2=ddx*ddx+ddz*ddz;
+          if(d2>=cr*cr) continue;
+          var mx=0,mz=0;
+          if(d2>0.000001){
+            var dd=Math.sqrt(d2), pu=(cr-dd)/dd;
+            mx=ddx*pu; mz=ddz*pu;
+          } else {
+            var pl=cxp-(c.minX-cr), pr=(c.maxX+cr)-cxp,
+                pb=czp-(c.minZ-cr), pf=(c.maxZ+cr)-czp;
+            var m=Math.min(pl,pr,pb,pf);
+            if(m===pl)mx=-pl; else if(m===pr)mx=pr; else if(m===pb)mz=-pb; else mz=pf;
+          }
+          b.x+=mx; b.z+=mz; cxp+=mx; czp+=mz;
+          pushX+=mx; pushZ+=mz; hit=true; b.moved+=Math.abs(mx)+Math.abs(mz);
+        }
+      }
+    }
+    if(hit){
+      var pm=Math.hypot(pushX,pushZ);
+      if(pm>0.0001){
+        var ux=pushX/pm, uz=pushZ/pm;
+        var vn=b.vx*ux+b.vz*uz;
+        if(vn<0){ b.vx-=vn*ux*1.05; b.vz-=vn*uz*1.05; }
+      }
+    }
+  }
+  function writeBack(b){
+    var obj=b.obj, gp=obj.group.position;
+    gp.x=b.x; gp.z=b.z;
+    if(b.kind==='player'){
+      if(DriveSystem.phys){
+        DriveSystem.phys.x=b.x; DriveSystem.phys.z=b.z;
+        DriveSystem.phys.vx=b.vx; DriveSystem.phys.vz=b.vz;
+        DriveSystem.phys.yawRate+=b.yawKick*1.6;
+        DriveSystem.phys.heading+=b.yawKick*0.35;
+        DriveSystem.heading=DriveSystem.phys.heading;
+      }
+      player.x=b.x; player.z=b.z;
+    } else {
+      if(typeof obj.heading==='number') obj.heading+=b.yawKick*0.5;
+      obj.group.rotation.y=(typeof obj.heading==='number')?obj.heading:obj.group.rotation.y+b.yawKick*0.5;
+      var h=(typeof obj.heading==='number')?obj.heading:obj.group.rotation.y;
+      var fx=Math.sin(h), fz=Math.cos(h);
+      if(b.kind==='traffic'||b.kind==='cop'||b.kind==='rival'){
+        var fwd=b.vx*fx+b.vz*fz;
+        obj.speed=Math.max(0,Math.min(32,fwd));
+        obj._pushVx=b.vx-fx*obj.speed;
+        obj._pushVz=b.vz-fz*obj.speed;
+      } else {
+        obj._pushVx=b.vx; obj._pushVz=b.vz;
+      }
+    }
+    /* the feet-collider AABB tracks wherever the car ended up */
+    var col=obj._parkCol||obj.col;
+    if(col){
+      var h2=(b.kind==='player')?DriveSystem.heading
+        :(typeof obj.heading==='number'?obj.heading:obj.group.rotation.y);
+      var spec=obj.spec||{W:1.8,L:4.6};
+      var ahx=Math.abs(Math.cos(h2))*(spec.W/2+0.08)+Math.abs(Math.sin(h2))*(spec.L/2+0.08);
+      var ahz=Math.abs(Math.sin(h2))*(spec.W/2+0.08)+Math.abs(Math.cos(h2))*(spec.L/2+0.08);
+      col.minX=b.x-ahx; col.maxX=b.x+ahx; col.minZ=b.z-ahz; col.maxZ=b.z+ahz;
+      col._veh=obj;
+    }
+  }
+  function resolve(dt){
+    if(dt<=0) dt=1/60;
+    gather();
+    var i,j,b;
+    /* shoved cars slide on their push velocity, then settle */
+    for(i=0;i<bodies.length;i++){
+      b=bodies[i];
+      if(b.kind==='player') continue;
+      var pvx=b.obj._pushVx||0, pvz=b.obj._pushVz||0;
+      if(Math.abs(pvx)>0.02||Math.abs(pvz)>0.02){
+        b.x+=pvx*dt; b.z+=pvz*dt; b.moved+=Math.hypot(pvx,pvz)*dt;
+        var decay=Math.exp(-dt*((b.kind==='parked'||b.kind==='garage')?3.4:2.0));
+        b.obj._pushVx=pvx*decay; b.obj._pushVz=pvz*decay;
+        if(Math.abs(b.obj._pushVx)<0.02) b.obj._pushVx=0;
+        if(Math.abs(b.obj._pushVz)<0.02) b.obj._pushVz=0;
+        /* body velocity follows the decayed push */
+        var sp=(b.kind==='traffic'||b.kind==='cop'||b.kind==='rival')?(b.obj.speed||0):0;
+        b.vx=b.fx*sp+b.obj._pushVx;
+        b.vz=b.fz*sp+b.obj._pushVz;
+      }
+    }
+    stats.pairs=0;
+    for(var pass=0;pass<3;pass++){
+      for(i=0;i<bodies.length;i++) for(j=i+1;j<bodies.length;j++){
+        if(pass===0) stats.pairs++;
+        resolvePair(bodies[i],bodies[j],pass===0);
+      }
+      if(pass===0){
+        for(i=0;i<bodies.length;i++){
+          b=bodies[i];
+          if(b.kind==='traffic'||b.kind==='cop'||b.kind==='rival'||b.moved>0.001) worldPush(b);
+        }
+      }
+    }
+    for(i=0;i<bodies.length;i++) writeBack(bodies[i]);
+    /* residual overlap, for the headless check: after a
+       resolve, no two cars should still be inside each other */
+    var maxOv=0;
+    for(i=0;i<bodies.length;i++) for(j=i+1;j<bodies.length;j++){
+      var ov=overlap(bodies[i],bodies[j]);
+      if(ov&&ov.depth>maxOv) maxOv=ov.depth;
+    }
+    stats.maxOverlap=Math.round(maxOv*1000)/1000;
+    if(Object.keys(pairHitT).length>120) pairHitT={};
+  }
+  /* garage cars start life with an anonymous collider from
+     their builders — claim it so feet keep colliding and
+     vehicle-vs-vehicle skips it like every other car box */
+  cars.forEach(function(car){
+    if(car._parkCol) return;
+    for(var i=0;i<colliders.length;i++){
+      var c=colliders[i];
+      var cx=(c.minX+c.maxX)/2, cz=(c.minZ+c.maxZ)/2;
+      if(Math.abs(cx-car.spec.x)<0.05&&Math.abs(cz-(-2))<0.05&&Math.abs((c.maxX-c.minX)-(car.spec.W+0.16))<0.05){
+        car._parkCol=c; c._veh=car; break;
+      }
+    }
+  });
+  return {
+    resolve:resolve,
+    state:function(){ return {bodies:stats.bodies,pairs:stats.pairs,impacts:stats.impacts,
+      maxOverlap:stats.maxOverlap,lastClosing:stats.lastClosing}; },
+    testOverlap:function(A,B){
+      function mk(o){ var b={x:o.x,z:o.z,heading:o.heading||0,hw:(o.W||1.8)/2+0.03,hl:(o.L||4.6)/2+0.03}; axes(b); return b; }
+      var ov=overlap(mk(A),mk(B));
+      return ov?{depth:Math.round(ov.depth*1000)/1000,nx:Math.round(ov.nx*1000)/1000,nz:Math.round(ov.nz*1000)/1000}:null;
+    }
+  };
+})();
+window.__COLLISION__=VehicleCollisionSystem; // headless verification hook
+
+/* ================= GAS STATIONS (GasStationSystem) =================
+   Two stations, one system: the Main Street pumps that were
+   always there (47,30) and a new Northside station on the
+   north-east corner lot (64.5,182.5) by the lighthouse, so
+   the doubled city has fuel at both ends. Stop beside a pump
+   and E fills the tank: the nozzle lifts off its holster,
+   arcs to the filler cap, the hose sags between pump and
+   car, the pump display and the HUD count gallons and
+   dollars while the GAS gauge climbs, then the nozzle
+   clicks off and goes home. E again stops early; you pay
+   for what went in. A full tank with a hurt engine offers
+   the repair instead: the service cart rolls out, ratchets
+   sing, sparks spit, ENGINE climbs back. Broke players fill
+   what they can afford; a truly empty wallet gets a splash
+   on the house — the night never soft-locks. */
+var GasStationSystem=(function(){
+  var root=new THREE.Group(); root.name='gas-stations'; scene.add(root);
+  var gs=new THREE.Group(); root.add(gs);   // static, frozen below
+  var dyn=new THREE.Group(); root.add(dyn); // nozzles, hose, carts
+  function box(w,h,d,mat,x,y,z,parent,ry){
+    var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+    m.position.set(x,y,z); if(ry) m.rotation.y=ry; (parent||gs).add(m); return m;
+  }
+  function flat(w,d,mat,x,y,z,parent){
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);
+    m.rotation.x=-Math.PI/2; m.position.set(x,y,z); (parent||gs).add(m); return m;
+  }
+  function cyl(rt,rb,h,mat,x,y,z,parent,seg){
+    var m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg||10),mat);
+    m.position.set(x,y,z); (parent||gs).add(m); return m;
+  }
+  var steel=new THREE.MeshStandardMaterial({color:0x9aa0a6,roughness:0.45,metalness:0.55});
+  var darkSteel=new THREE.MeshStandardMaterial({color:0x24262a,roughness:0.6,metalness:0.5});
+  var pumpRed=new THREE.MeshStandardMaterial({color:0xa3242c,roughness:0.42});
+  var pumpWhite=new THREE.MeshStandardMaterial({color:0xe8e6df,roughness:0.5});
+  var yellowMat=new THREE.MeshStandardMaterial({color:0xf2b21b,roughness:0.55});
+  var concrete=new THREE.MeshStandardMaterial({color:0x565a60,roughness:0.95});
+  var cyanGlow=new THREE.MeshStandardMaterial({color:0x0a2433,emissive:0x5ac8ff,emissiveIntensity:1.7,roughness:0.4});
+  var amberGlow=new THREE.MeshStandardMaterial({color:0x33240a,emissive:0xffb03a,emissiveIntensity:1.8,roughness:0.4});
+  var windowGlow=new THREE.MeshStandardMaterial({color:0x2a2f36,emissive:0xffca7a,emissiveIntensity:0.85,roughness:0.4});
+  var hoseMat=new THREE.MeshStandardMaterial({color:0x141518,roughness:0.9});
+
+  function priceSignTex(){
+    return makeTex(256,320,function(g2,w,h){
+      g2.fillStyle='#0b1420'; g2.fillRect(0,0,w,h);
+      g2.strokeStyle='#5ac8ff'; g2.lineWidth=6; g2.strokeRect(8,8,w-16,h-16);
+      g2.textAlign='center';
+      g2.fillStyle='#bfe9ff';
+      g2.font='800 74px "Barlow Condensed","Arial Narrow",sans-serif';
+      g2.fillText('GAS',w/2,92);
+      g2.fillStyle='#ffb03a';
+      g2.font='800 84px "Barlow Condensed","Arial Narrow",sans-serif';
+      g2.fillText(FuelSystem.PRICE.toFixed(2),w/2,190);
+      g2.fillStyle='#e8e6df';
+      g2.font='700 40px "Barlow Condensed","Arial Narrow",sans-serif';
+      g2.fillText('SERVICE',w/2,258);
+      g2.font='600 30px "Barlow Condensed","Arial Narrow",sans-serif';
+      g2.fillStyle='#8fb8dd';
+      g2.fillText('OPEN ALL NIGHT',w/2,296);
+    });
+  }
+  function priceSign(x,z,ry){
+    cyl(0.09,0.11,5.4,darkSteel,x,2.7,z,gs,9);
+    addCollider(x,z,0.15,0.15);
+    var tex=priceSignTex();
+    [0,Math.PI].forEach(function(off){
+      var m=new THREE.Mesh(new THREE.PlaneGeometry(1.7,2.12),
+        new THREE.MeshBasicMaterial({map:tex}));
+      m.position.set(x,4.55,z); m.rotation.y=ry+off;
+      m.translateZ(0.05); gs.add(m);
+    });
+    box(1.78,2.2,0.09,darkSteel,x,4.55,z,gs,ry);
+    var gl=glowSprite(0x5ac8ff,4.6,0.30); gl.position.set(x,4.55,z); gs.add(gl);
+  }
+
+  var pumps=[];
+  function pumpDisplay(pump){
+    var c=document.createElement('canvas'); c.width=256; c.height=176;
+    pump.dispCanvas=c;
+    pump.dispTex=new THREE.CanvasTexture(c);
+    pump.dispTex.colorSpace=THREE.SRGBColorSpace;
+    drawPump(pump,0,0,false);
+    return pump.dispTex;
+  }
+  function drawPump(pump,gal,cost,flowing){
+    var g2=pump.dispCanvas.getContext('2d'), w=256,h=176;
+    g2.fillStyle='#0a141c'; g2.fillRect(0,0,w,h);
+    g2.strokeStyle='rgba(94,200,255,0.65)'; g2.lineWidth=4; g2.strokeRect(5,5,w-10,h-10);
+    g2.textAlign='center';
+    g2.fillStyle='#5ac8ff';
+    g2.font='800 30px "Barlow Condensed","Arial Narrow",sans-serif';
+    g2.fillText('AUTO DREAM GAS',w/2,38);
+    g2.fillStyle='#e8f6ff';
+    g2.font='800 52px "Barlow Condensed","Arial Narrow",sans-serif';
+    g2.fillText('$'+cost.toFixed(2),w/2,96);
+    g2.font='700 36px "Barlow Condensed","Arial Narrow",sans-serif';
+    g2.fillStyle='#ffb03a';
+    g2.fillText(gal.toFixed(2)+' GAL',w/2,140);
+    g2.font='600 24px "Barlow Condensed","Arial Narrow",sans-serif';
+    g2.fillStyle=flowing?'#7dd87d':'#8fb8dd';
+    g2.fillText(flowing?'FILLING…':(FuelSystem.PRICE.toFixed(2)+' / GAL · READY'),w/2,166);
+    pump.dispTex.needsUpdate=true;
+  }
+  function buildNozzle(){
+    var g=new THREE.Group();
+    var handle=box(0.08,0.24,0.1,darkSteel,0,0,0,g);
+    handle.rotation.z=0.35;
+    var spout=cyl(0.024,0.03,0.3,steel,0.17,0.1,0,g,8);
+    spout.rotation.z=-Math.PI/2+0.18;
+    box(0.1,0.07,0.07,pumpRed,-0.03,0.1,0,g);
+    var boot=cyl(0.04,0.05,0.14,hoseMat,-0.09,-0.05,0,g,8);
+    boot.rotation.z=0.7;
+    dyn.add(g);
+    return g;
+  }
+  function buildPump(x,z,station,existing){
+    var pump={x:x,z:z,station:station,home:{x:x+0.42,y:0.9,z:z}};
+    if(!existing){
+      box(0.62,1.18,0.44,pumpRed,x,0.68,z);
+      box(0.66,0.14,0.48,darkSteel,x,1.33,z);
+      box(0.66,0.12,0.48,darkSteel,x,0.06,z);
+      addCollider(x,z,0.35,0.26);
+    }
+    /* face panels + live display both sides, so the pump
+       reads from whichever lane he pulled into */
+    var tex=pumpDisplay(pump);
+    [-1,1].forEach(function(side){
+      box(0.5,0.86,0.03,pumpWhite,x,0.78,z+side*0.225);
+      var scr=new THREE.Mesh(new THREE.PlaneGeometry(0.44,0.3),
+        new THREE.MeshBasicMaterial({map:tex}));
+      scr.position.set(x,0.98,z+side*0.245);
+      if(side<0) scr.rotation.y=Math.PI;
+      gs.add(scr);
+      box(0.34,0.2,0.02,darkSteel,x,0.55,z+side*0.24);
+      for(var r=0;r<3;r++) for(var c2=0;c2<3;c2++)
+        box(0.055,0.04,0.015,cyanGlow,x-0.09+c2*0.09,0.60-r*0.07,z+side*0.255);
+      box(0.5,0.09,0.03,cyanGlow,x,1.26,z+side*0.225);
+    });
+    /* holster boot on the east flank; the nozzle lives there */
+    box(0.1,0.3,0.16,darkSteel,x+0.37,0.82,z);
+    pump.nozzle=buildNozzle();
+    pump.nozzle.position.set(pump.home.x,pump.home.y,pump.home.z);
+    pump.nozzle.rotation.y=-Math.PI/2;
+    pumps.push(pump);
+    return pump;
+  }
+  function pumpIsland(cx,cz){
+    box(8.4,0.13,1.5,concrete,cx,0.065,cz);
+    box(8.4,0.05,0.12,yellowMat,cx,0.13,cz-0.72);
+    box(8.4,0.05,0.12,yellowMat,cx,0.13,cz+0.72);
+    addCollider(cx,cz,4.2,0.78);
+    [[cx-4.45,cz-0.72],[cx+4.45,cz-0.72],[cx-4.45,cz+0.72],[cx+4.45,cz+0.72]].forEach(function(p){
+      cyl(0.09,0.09,0.85,yellowMat,p[0],0.42,p[1],gs,9);
+      addCollider(p[0],p[1],0.13,0.13);
+    });
+  }
+  function serviceCart(homeX,homeZ){
+    var g=new THREE.Group();
+    box(0.95,0.55,0.55,pumpRed,0,0.48,0,g);
+    box(0.99,0.08,0.59,darkSteel,0,0.79,0,g);
+    box(0.7,0.2,0.4,darkSteel,0,0.93,0,g);
+    box(0.5,0.07,0.3,amberGlow,0,1.06,0,g);
+    [[-0.38,-0.24],[0.38,-0.24],[-0.38,0.24],[0.38,0.24]].forEach(function(p){
+      var wh=cyl(0.11,0.11,0.07,darkSteel,p[0],0.11,p[1],g,10);
+      wh.rotation.x=Math.PI/2;
+    });
+    var handle=cyl(0.025,0.025,0.7,steel,-0.62,0.72,0,g,7);
+    handle.rotation.z=0.8;
+    g.position.set(homeX,0,homeZ);
+    dyn.add(g);
+    return {grp:g,home:{x:homeX,z:homeZ}};
+  }
+
+  /* ---- south station dressing (pumps/kiosk/canopy exist) ---- */
+  pumpIsland(47,30.2);
+  buildPump(44.8,30.2,'Main Street Gas',true);
+  buildPump(49.2,30.2,'Main Street Gas',true);
+  priceSign(52.7,27.0,Math.PI);
+  box(11.5,0.14,0.1,cyanGlow,47,3.52,26.42); // canopy fascia stripe, street side
+  var southGlow=glowSprite(0x9fd8ff,8,0.20); southGlow.position.set(47,3.3,30.2); gs.add(southGlow);
+  var southCart=serviceCart(51.6,33.4);
+
+  /* ---- north station: the new corner lot by the lighthouse.
+     Forecourt off the z=172 street, canopy + island in the
+     middle, kiosk against the north fence, price sign where
+     the street can see it. ---- */
+  (function buildNorth(){
+    var cx=64.5, cz=182.5;
+    flat(13.6,14.6,atlasAsphaltMat,cx,0.014,183.4);
+    flat(10.5,5.5,atlasAsphaltMat,cx,0.013,175.8); // driveway cut to the street
+    /* painted lane lines either side of the island */
+    [179.6,185.4].forEach(function(z){
+      flat(11.5,0.14,new THREE.MeshStandardMaterial({color:0xd8d4c4,roughness:0.9}),cx,0.02,z);
+    });
+    /* kiosk */
+    box(8.4,3.3,3.4,new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.85}),cx,1.65,188.7);
+    box(8.8,0.28,3.8,darkSteel,cx,3.44,188.7);
+    addCollider(cx,188.7,4.26,1.76);
+    var signTex=makeTex(1024,160,function(g2,w,h){
+      g2.fillStyle='#0b1420'; g2.fillRect(0,0,w,h);
+      g2.strokeStyle='rgba(94,200,255,0.7)'; g2.lineWidth=4; g2.strokeRect(8,8,w-16,h-16);
+      g2.textAlign='center'; g2.textBaseline='middle';
+      g2.fillStyle='#bfe9ff';
+      g2.font='800 92px "Barlow Condensed","Arial Narrow",sans-serif';
+      g2.fillText('GAS + SERVICE',w/2,h/2+4);
+    });
+    var ksign=new THREE.Mesh(new THREE.PlaneGeometry(7.6,1.18),
+      new THREE.MeshBasicMaterial({map:signTex}));
+    ksign.position.set(cx,2.78,186.96); ksign.rotation.y=Math.PI; gs.add(ksign);
+    box(7.4,1.35,0.06,windowGlow,cx,1.25,186.97);
+    box(0.95,2.05,0.08,darkSteel,cx-3.1,1.03,186.96);
+    box(1.1,1.5,0.55,steel,cx+3.55,0.75,186.75); // ice box by the door
+    addCollider(cx+3.55,186.75,0.6,0.32);
+    var kGlow=glowSprite(0xffca7a,5.5,0.24); kGlow.position.set(cx,1.8,186.2); gs.add(kGlow);
+    /* canopy */
+    [[59.9,179.9],[69.1,179.9],[59.9,185.1],[69.1,185.1]].forEach(function(p){
+      cyl(0.1,0.12,3.6,steel,p[0],1.8,p[1],gs,9);
+      addCollider(p[0],p[1],0.15,0.15);
+    });
+    box(11.6,0.34,7.6,steel,cx,3.78,cz);
+    box(11.6,0.16,0.12,cyanGlow,cx,3.6,cz-3.82);
+    box(11.6,0.16,0.12,cyanGlow,cx,3.6,cz+3.82);
+    [-3.4,0,3.4].forEach(function(off){
+      box(2.2,0.05,0.7,windowGlow,cx+off,3.59,cz);
+    });
+    var canGlow=glowSprite(0x9fd8ff,9,0.22); canGlow.position.set(cx,3.3,cz); gs.add(canGlow);
+    var canLight=new THREE.PointLight(0xbfe0ff,34,19,1.8);
+    canLight.position.set(cx,3.4,cz); gs.add(canLight);
+    pumpIsland(cx,cz);
+    buildPump(62,cz,'Northside Gas',false);
+    buildPump(67,cz,'Northside Gas',false);
+    priceSign(58.7,177.6,Math.PI);
+    /* air + vacuum machine and a trash can by the kiosk */
+    box(0.62,1.25,0.5,pumpRed,59.6,0.63,186.8);
+    box(0.5,0.34,0.04,cyanGlow,59.6,1.0,186.53);
+    addCollider(59.6,186.8,0.36,0.3);
+    cyl(0.3,0.26,0.85,darkSteel,69.3,0.43,186.8,gs,11);
+    addCollider(69.3,186.8,0.34,0.34);
+  })();
+  var northCart=serviceCart(68.9,186.6);
+  var carts={'Main Street Gas':southCart,'Northside Gas':northCart};
+  freezeStatic(gs);
+
+  /* hose: a chain of short cylinders on a sagging curve,
+     only visible while a fill is running */
+  var hoseSegs=[];
+  for(var hi=0;hi<10;hi++){
+    var seg=new THREE.Mesh(new THREE.CylinderGeometry(0.034,0.034,1,7),hoseMat);
+    seg.visible=false; dyn.add(seg); hoseSegs.push(seg);
+  }
+  var _up=new THREE.Vector3(0,1,0), _dir=new THREE.Vector3(), _mid=new THREE.Vector3();
+  function hoseUpdate(ax,ay,az,bx,by,bz){
+    var mx=(ax+bx)/2, mz=(az+bz)/2, my=Math.min(ay,by)-0.55;
+    if(my<0.22) my=0.22;
+    var prev=null;
+    for(var i=0;i<=hoseSegs.length;i++){
+      var u=i/hoseSegs.length, v=1-u;
+      var px=v*v*ax+2*v*u*mx+u*u*bx;
+      var py=v*v*ay+2*v*u*my+u*u*by;
+      var pz=v*v*az+2*v*u*mz+u*u*bz;
+      if(prev){
+        var s=hoseSegs[i-1];
+        _dir.set(px-prev.x,py-prev.y,pz-prev.z);
+        var len=_dir.length()||0.001;
+        _mid.set((px+prev.x)/2,(py+prev.y)/2,(pz+prev.z)/2);
+        s.position.copy(_mid);
+        s.scale.set(1,len,1);
+        s.quaternion.setFromUnitVectors(_up,_dir.normalize());
+        s.visible=true;
+      }
+      prev={x:px,y:py,z:pz};
+    }
+  }
+  function hoseHide(){ hoseSegs.forEach(function(s){ s.visible=false; }); }
+  /* repair sparks */
+  var sparks=[];
+  for(var si=0;si<12;si++){
+    var sp=new THREE.Sprite(new THREE.SpriteMaterial({color:0xffc65c,transparent:true,opacity:0,
+      blending:THREE.AdditiveBlending,depthWrite:false}));
+    sp.scale.set(0.16,0.16,1); sp.visible=false; dyn.add(sp);
+    sparks.push({s:sp,life:0,vx:0,vy:0,vz:0});
+  }
+  var sparkIdx=0;
+  function spark(x,y,z){
+    var p=sparks[sparkIdx]; sparkIdx=(sparkIdx+1)%sparks.length;
+    p.s.position.set(x,y,z); p.life=0;
+    p.vx=(Math.random()-0.5)*1.6; p.vy=0.8+Math.random()*1.2; p.vz=(Math.random()-0.5)*1.6;
+    p.s.visible=true; p.s.material.opacity=0.95;
+  }
+
+  var fillHud=document.getElementById('fillHud'),
+      fillTitle=document.getElementById('fillTitle'),
+      fillNums=document.getElementById('fillNums'),
+      fillSub=document.getElementById('fillSub'),
+      fillBar=document.getElementById('fillBar');
+  var active=null;
+  var suppress=null; // {pump,t} — after stopping a fill/repair, E means get out, not restart
+
+  function nearestPump(veh,maxD){
+    if(!veh) return null;
+    var gp=veh.group.position, best=null,bd=maxD||3.8;
+    pumps.forEach(function(p){
+      var d=Math.hypot(gp.x-p.x,gp.z-p.z);
+      if(d<bd){ bd=d; best=p; }
+    });
+    return best;
+  }
+  function capPoint(veh,pump){
+    var gp=veh.group.position, h=DriveSystem.heading;
+    var lx=Math.cos(h), lz=-Math.sin(h);
+    var side=((pump.x-gp.x)*lx+(pump.z-gp.z)*lz)>=0?1:-1;
+    /* rear quarter on the pump side: local (side*W/2, -L/2+0.62) */
+    var localX=side*(veh.spec.W/2+0.04), localZ=-(veh.spec.L/2-0.62);
+    return {
+      x:gp.x+localX*Math.cos(h)+localZ*Math.sin(h),
+      y:0.8,
+      z:gp.z-localX*Math.sin(h)+localZ*Math.cos(h),
+      side:side
+    };
+  }
+  function repairCost(veh){ return Math.ceil(veh.__dmg*FuelSystem.REPAIR_RATE); }
+  function hint(){
+    if(typeof DriveSystem==='undefined'||!DriveSystem.driving||!DriveSystem.veh) return null;
+    var veh=DriveSystem.veh;
+    if(active){
+      return active.mode==='fill'
+        ? {txt:'Filling up — E to stop the pump',btn:'Stop fill',small:active.pump.station.toUpperCase(),action:'stop'}
+        : {txt:'Repairing the engine — E to stop',btn:'Stop repair',small:active.pump.station.toUpperCase(),action:'stop'};
+    }
+    var pump=nearestPump(veh,3.8);
+    if(!pump) return null;
+    if(suppress&&suppress.pump===pump&&suppress.t>0) return null;
+    FuelSystem.ensure(veh);
+    if(DriveSystem.velMag>0.6)
+      return {txt:'Stop beside the pump to fill up',btn:'Fill up',small:pump.station.toUpperCase(),action:'wait'};
+    if(veh.__fuel<0.985){
+      var gal=(1-veh.__fuel)*FuelSystem.tankGal(veh);
+      var cost=Math.ceil(gal*FuelSystem.PRICE);
+      var afford=GTASystem.money();
+      return {txt:'Fill up — '+FuelSystem.PRICE.toFixed(2)+'/gal · full tank $'+cost+(afford<cost?' (you have $'+afford+')':''),
+        btn:'Fill up',small:pump.station.toUpperCase(),action:'fill',pump:pump};
+    }
+    if(veh.__dmg>0.06){
+      return {txt:'Tank full. Repair engine ('+Math.round((1-veh.__dmg)*100)+'% health) — $'+repairCost(veh),
+        btn:'Repair',small:pump.station.toUpperCase(),action:'repair',pump:pump};
+    }
+    return {txt:'Tank full, engine healthy. E to get out',btn:'Get out',small:pump.station.toUpperCase(),action:'exit'};
+  }
+  function showHud(mode,title,nums,sub,frac){
+    if(!fillHud) return;
+    fillHud.className='show'+(mode==='repair'?' repair':'');
+    fillTitle.textContent=title;
+    fillNums.textContent=nums;
+    fillSub.textContent=sub;
+    fillBar.style.transform='scaleX('+Math.max(0,Math.min(1,frac))+')';
+  }
+  function hideHud(){ if(fillHud) fillHud.className=''; }
+  function startFill(pump){
+    var veh=DriveSystem.veh;
+    FuelSystem.ensure(veh);
+    var tank=FuelSystem.tankGal(veh), money=GTASystem.money();
+    var target=Math.min(1,veh.__fuel+(money/FuelSystem.PRICE)/tank);
+    var emergency=false;
+    if(target-veh.__fuel<0.01){
+      if(money<=0){ target=Math.min(1,veh.__fuel+0.16); emergency=true; }
+      else { SfxSystem.play('denied'); toast('Not enough cash for gas — a gallon is $'+FuelSystem.PRICE.toFixed(2)+'.',2600); return false; }
+    }
+    active={mode:'fill',pump:pump,veh:veh,phase:'reach',t:0,
+      startFuel:veh.__fuel,targetFuel:target,emergency:emergency,
+      cap:capPoint(veh,pump),glugT:0,dispT:0,charged:false};
+    SfxSystem.play('fuelNozzle');
+    showHud('fill','FILLING UP','0.0 gal','$0.00 · '+pump.station.toUpperCase(),0);
+    return true;
+  }
+  function startRepair(pump){
+    var veh=DriveSystem.veh;
+    FuelSystem.ensure(veh);
+    var money=GTASystem.money();
+    var targetDmg=Math.max(0,veh.__dmg-money/FuelSystem.REPAIR_RATE);
+    var emergency=false;
+    if(veh.__dmg-targetDmg<0.02){
+      if(money<=0&&veh.__dmg>0.62){ targetDmg=0.55; emergency=true; }
+      else { SfxSystem.play('denied'); toast('Not enough cash for the repair — full job is $'+repairCost(veh)+'.',2600); return false; }
+    }
+    var gp=veh.group.position, h=DriveSystem.heading;
+    var lx=Math.cos(h), lz=-Math.sin(h);
+    var side=((pump.x-gp.x)*lx+(pump.z-gp.z)*lz)>=0?1:-1;
+    var localX=side*(veh.spec.W/2+0.75), localZ=veh.spec.L/2-0.55;
+    active={mode:'repair',pump:pump,veh:veh,phase:'roll',t:0,
+      startDmg:veh.__dmg,targetDmg:targetDmg,emergency:emergency,charged:false,
+      cart:carts[pump.station],
+      cartTarget:{x:gp.x+localX*Math.cos(h)+localZ*Math.sin(h),
+                  z:gp.z-localX*Math.sin(h)+localZ*Math.cos(h)},
+      hood:{x:gp.x+Math.sin(h)*(veh.spec.L/2-0.5),z:gp.z+Math.cos(h)*(veh.spec.L/2-0.5)},
+      ratchetT:0,sparkT:0,
+      dur:1.6+Math.max(0.4,(veh.__dmg-targetDmg))*4.5};
+    SfxSystem.play('ratchet');
+    showHud('repair','REPAIRING ENGINE',Math.round((1-veh.__dmg)*100)+'% health','$0 · '+pump.station.toUpperCase(),0);
+    return true;
+  }
+  function settle(stopEarly){
+    if(!active||active.charged) return;
+    active.charged=true;
+    var veh=active.veh;
+    if(active.mode==='fill'){
+      var gal=Math.max(0,(veh.__fuel-active.startFuel))*FuelSystem.tankGal(veh);
+      var cost=active.emergency?0:GTASystem.charge(Math.ceil(gal*FuelSystem.PRICE));
+      drawPump(active.pump,gal,gal*FuelSystem.PRICE,false);
+      SfxSystem.play('fuelDone');
+      toast(active.emergency
+        ? 'The attendant spots you '+gal.toFixed(1)+' gal — pay it forward sometime.'
+        : 'Filled '+gal.toFixed(1)+' gal — $'+cost+(veh.__fuel>=0.985?'. Tank full.':'.'),3400);
+      if(veh.__fuel>=0.985&&veh.__dmg>0.06)
+        setTimeout(function(){
+          if(!active&&DriveSystem.driving&&DriveSystem.veh===veh)
+            toast('Engine health '+Math.round((1-veh.__dmg)*100)+'% — E again to repair it here ($'+repairCost(veh)+').',3600);
+        },3600);
+    } else {
+      var restored=Math.max(0,active.startDmg-veh.__dmg);
+      var rcost=active.emergency?0:GTASystem.charge(Math.ceil(restored*FuelSystem.REPAIR_RATE));
+      SfxSystem.play('repairDone');
+      toast(active.emergency
+        ? 'The mechanic gets her limping again — no charge this time.'
+        : 'Engine repaired to '+Math.round((1-veh.__dmg)*100)+'% — $'+rcost+'.',3400);
+    }
+    if(typeof FuelSystem!=='undefined') FuelSystem.persist();
+  }
+  function finishNow(){
+    if(!active) return;
+    settle(true);
+    var pump=active.pump;
+    pump.nozzle.position.set(pump.home.x,pump.home.y,pump.home.z);
+    pump.nozzle.rotation.y=-Math.PI/2;
+    hoseHide();
+    var cart=carts[pump.station];
+    if(cart) cart.grp.position.set(cart.home.x,0,cart.home.z);
+    if(active.veh) active.veh.group.position.y=0;
+    active=null; hideHud();
+  }
+  function stopActive(){
+    if(!active) return;
+    suppress={pump:active.pump,t:25};
+    settle(true);
+    active.phase=(active.mode==='fill')?'retract':'return';
+    active.t=0;
+    if(active.mode==='fill') SfxSystem.play('fuelClick');
+  }
+  function tryInteract(){
+    if(typeof DriveSystem==='undefined'||!DriveSystem.driving) return false;
+    if(active){ stopActive(); return true; }
+    var hnt=hint();
+    if(!hnt) return false;
+    if(hnt.action==='fill') return startFill(hnt.pump);
+    if(hnt.action==='repair') return startRepair(hnt.pump);
+    if(hnt.action==='wait'){ SfxSystem.play('denied'); toast('Stop beside the pump first.',1800); return true; }
+    return false; // 'exit' falls through to getting out
+  }
+  function ease(u){ return u*u*(3-2*u); }
+  function update(dt,t){
+    if(suppress){ suppress.t-=dt; if(suppress.t<=0) suppress=null; }
+    /* sparks settle whether or not a repair is running */
+    for(var i=0;i<sparks.length;i++){
+      var p=sparks[i]; if(!p.s.visible) continue;
+      p.life+=dt;
+      if(p.life>0.55){ p.s.visible=false; p.s.material.opacity=0; continue; }
+      p.vy-=4.5*dt;
+      p.s.position.x+=p.vx*dt; p.s.position.y+=p.vy*dt; p.s.position.z+=p.vz*dt;
+      p.s.material.opacity=0.95*(1-p.life/0.55);
+    }
+    if(!active) return;
+    var veh=active.veh, pump=active.pump;
+    if(!DriveSystem.driving||DriveSystem.veh!==veh){ finishNow(); return; }
+    active.t+=dt;
+    if(active.mode==='fill'){
+      active.cap=capPoint(veh,pump); // a cop nudge mid-fill shouldn't tear the nozzle off
+      var nozzle=pump.nozzle, cap=active.cap;
+      if(active.phase==='reach'){
+        var u=ease(Math.min(1,active.t/0.85));
+        nozzle.position.set(
+          pump.home.x+(cap.x-pump.home.x)*u,
+          pump.home.y+(cap.y-pump.home.y)*u+Math.sin(u*Math.PI)*0.34,
+          pump.home.z+(cap.z-pump.home.z)*u);
+        nozzle.rotation.y=-Math.PI/2+(DriveSystem.heading+(cap.side>0?-Math.PI/2:Math.PI/2)+Math.PI/2)*u;
+        hoseUpdate(pump.x+0.34,1.22,pump.z,nozzle.position.x-0.08,nozzle.position.y-0.04,nozzle.position.z);
+        if(active.t>=0.85){ active.phase='flow'; active.t=0; SfxSystem.play('fuelClick'); }
+      } else if(active.phase==='flow'){
+        var rate=0.085; // fraction of tank per second — empty to full in ~12 s
+        FuelSystem.addFuel(veh,rate*dt);
+        nozzle.position.set(cap.x,cap.y+Math.sin(t*31)*0.006,cap.z);
+        hoseUpdate(pump.x+0.34,1.22,pump.z,nozzle.position.x-0.08,nozzle.position.y-0.04,nozzle.position.z);
+        var gal=(veh.__fuel-active.startFuel)*FuelSystem.tankGal(veh);
+        var cost=gal*FuelSystem.PRICE;
+        var frac=(veh.__fuel-active.startFuel)/Math.max(0.001,active.targetFuel-active.startFuel);
+        showHud('fill','FILLING UP',gal.toFixed(1)+' gal',
+          '$'+cost.toFixed(2)+' · '+Math.round(veh.__fuel*100)+'% full',frac);
+        active.glugT-=dt;
+        if(active.glugT<=0){ active.glugT=0.24; SfxSystem.play('fuelGlug',{v:0.8,p:0.9+Math.random()*0.25}); }
+        active.dispT-=dt;
+        if(active.dispT<=0){ active.dispT=0.12; drawPump(pump,gal,cost,true); }
+        if(veh.__fuel>=active.targetFuel-0.0005){
+          veh.__fuel=active.targetFuel;
+          SfxSystem.play('fuelClick');
+          settle(false);
+          active.phase='click'; active.t=0;
+        }
+      } else if(active.phase==='click'){
+        nozzle.position.set(cap.x,cap.y,cap.z);
+        hoseUpdate(pump.x+0.34,1.22,pump.z,nozzle.position.x-0.08,nozzle.position.y-0.04,nozzle.position.z);
+        if(active.t>=0.45){ active.phase='retract'; active.t=0; SfxSystem.play('fuelNozzle',{v:0.7}); }
+      } else if(active.phase==='retract'){
+        var u2=ease(Math.min(1,active.t/0.7));
+        nozzle.position.set(
+          cap.x+(pump.home.x-cap.x)*u2,
+          cap.y+(pump.home.y-cap.y)*u2+Math.sin(u2*Math.PI)*0.3,
+          cap.z+(pump.home.z-cap.z)*u2);
+        nozzle.rotation.y=(DriveSystem.heading+(cap.side>0?-Math.PI/2:Math.PI/2))*(1-u2)+(-Math.PI/2)*u2;
+        hoseUpdate(pump.x+0.34,1.22,pump.z,nozzle.position.x-0.08,nozzle.position.y-0.04,nozzle.position.z);
+        if(active.t>=0.7){
+          nozzle.position.set(pump.home.x,pump.home.y,pump.home.z);
+          nozzle.rotation.y=-Math.PI/2;
+          hoseHide(); active=null; hideHud();
+        }
+      }
+    } else { /* repair */
+      var cart=active.cart;
+      if(active.phase==='roll'){
+        var ru=ease(Math.min(1,active.t/0.85));
+        cart.grp.position.set(
+          cart.home.x+(active.cartTarget.x-cart.home.x)*ru,0,
+          cart.home.z+(active.cartTarget.z-cart.home.z)*ru);
+        cart.grp.rotation.y=Math.atan2(active.cartTarget.x-cart.home.x,active.cartTarget.z-cart.home.z);
+        if(active.t>=0.85){ active.phase='work'; active.t=0; }
+      } else if(active.phase==='work'){
+        var total=Math.max(0.001,active.startDmg-active.targetDmg);
+        var stepAmt=total*dt/active.dur;
+        FuelSystem.repair(veh,stepAmt);
+        if(veh.__dmg<active.targetDmg) veh.__dmg=active.targetDmg;
+        cart.grp.position.y=Math.abs(Math.sin(t*13))*0.02;
+        veh.group.position.y=Math.sin(t*39)*0.006;
+        var restored=active.startDmg-veh.__dmg;
+        showHud('repair','REPAIRING ENGINE',Math.round((1-veh.__dmg)*100)+'% health',
+          '$'+Math.ceil(restored*FuelSystem.REPAIR_RATE)+' · '+pump.station.toUpperCase(),
+          restored/total);
+        active.ratchetT-=dt;
+        if(active.ratchetT<=0){ active.ratchetT=0.42; SfxSystem.play('ratchet',{v:0.9}); }
+        active.sparkT-=dt;
+        if(active.sparkT<=0){
+          active.sparkT=0.3+Math.random()*0.35;
+          spark(active.hood.x,0.85,active.hood.z);
+          spark(active.hood.x,0.85,active.hood.z);
+        }
+        if(veh.__dmg<=active.targetDmg+0.0005||active.t>=active.dur){
+          veh.__dmg=active.targetDmg;
+          settle(false);
+          active.phase='return'; active.t=0;
+          veh.group.position.y=0; cart.grp.position.y=0;
+        }
+      } else if(active.phase==='return'){
+        var u3=ease(Math.min(1,active.t/0.85));
+        cart.grp.position.set(
+          active.cartTarget.x+(cart.home.x-active.cartTarget.x)*u3,0,
+          active.cartTarget.z+(cart.home.z-active.cartTarget.z)*u3);
+        if(active.t>=0.85){ active=null; hideHud(); }
+      }
+    }
+  }
+  return {
+    update:update,hint:hint,tryInteract:tryInteract,
+    busy:function(){ return !!active; },
+    cancel:function(force){ if(active) finishNow(); },
+    nearestPump:nearestPump,
+    state:function(){
+      return {stations:['Main Street Gas','Northside Gas'],
+        pumps:pumps.map(function(p){ return {x:p.x,z:p.z,station:p.station}; }),
+        active:active?{mode:active.mode,phase:active.phase,station:active.pump.station}:null};
+    }
+  };
+})();
+window.__GAS__=GasStationSystem; // headless verification hook
+
 
 /* ================= THE PURPOSE LOOP (LoopSystem) =================
    Earn cash + rep, spend it in the shop, unlock cars in
@@ -13220,6 +14446,7 @@ var AddictSystem=(function(){
   var rivalBuilt=buildTrafficCar('coupe',0x8a1f1f);
   var rival={group:rivalBuilt.group,spinWheels:rivalBuilt.spinWheels,
     wheelFL:rivalBuilt.wheelFL,wheelFR:rivalBuilt.wheelFR,
+    spec:{id:'coupe',name:'Street Coupe',short:'GHOST',W:1.82,L:4.6,idleHz:49,crankHz:27},
     heading:RIVAL_PARK.h,speed:0,cp:0,state:'parked',col:null};
   rivalBuilt.onSwap=function(){ rival.wheelFL=rivalBuilt.wheelFL; rival.wheelFR=rivalBuilt.wheelFR; };
   rival.group.position.set(RIVAL_PARK.x,0,RIVAL_PARK.z);
@@ -13228,6 +14455,7 @@ var AddictSystem=(function(){
   function rivalParkCollider(on){
     if(on&&!rival.col){
       rival.col={minX:RIVAL_PARK.x-2.5,maxX:RIVAL_PARK.x+2.5,minZ:RIVAL_PARK.z-1.15,maxZ:RIVAL_PARK.z+1.15};
+      rival.col._veh=rival;
       colliders.push(rival.col);
     }else if(!on&&rival.col){
       var i=colliders.indexOf(rival.col); if(i>=0) colliders.splice(i,1); rival.col=null;
@@ -13606,29 +14834,14 @@ var AddictSystem=(function(){
     rival.speed+=(target-rival.speed)*Math.min(1,dt*1.6);
     gp.x+=Math.sin(rival.heading)*rival.speed*dt;
     gp.z+=Math.cos(rival.heading)*rival.speed*dt;
-    /* lite collider push-out, same as the cops */
-    var cr=1.05;
-    for(var i=0;i<colliders.length;i++){
-      var b=colliders[i];
-      if(b===rival.col) continue;
-      if(gp.x<b.minX-cr||gp.x>b.maxX+cr||gp.z<b.minZ-cr||gp.z>b.maxZ+cr) continue;
-      var nx=clamp(gp.x,b.minX,b.maxX), nz=clamp(gp.z,b.minZ,b.maxZ);
-      var ddx=gp.x-nx, ddz=gp.z-nz, d2=ddx*ddx+ddz*ddz;
-      if(d2>=cr*cr) continue;
-      if(d2>0.000001){ var dd=Math.sqrt(d2); gp.x+=ddx/dd*(cr-dd); gp.z+=ddz/dd*(cr-dd); }
-      else gp.x=b.maxX+cr;
-    }
+    /* walls + other cars: VehicleCollisionSystem (OBB),
+       after every actor has moved — the old centre circle
+       let GHOST overlap the player and clip corners */
     gp.x=clamp(gp.x,-70.4,486.4); gp.z=clamp(gp.z,-9.2,98.4);
     rival.group.rotation.y=rival.heading;
     if(rival.wheelFL) rival.wheelFL.rotation.y=clamp(turn,-0.5,0.5);
     if(rival.wheelFR) rival.wheelFR.rotation.y=clamp(turn,-0.5,0.5);
     spinRivalWheels(dt);
-    /* shove off the player's car instead of overlapping it */
-    if(DriveSystem.driving&&DriveSystem.veh){
-      var vp=DriveSystem.veh.group.position;
-      var vx=gp.x-vp.x, vz=gp.z-vp.z, vd=Math.hypot(vx,vz);
-      if(vd<2.7&&vd>0.001){ gp.x=vp.x+vx/vd*2.7; gp.z=vp.z+vz/vd*2.7; }
-    }
   }
   function spinRivalWheels(dt){
     for(var i=0;i<rival.spinWheels.length;i++)
@@ -13644,6 +14857,7 @@ var AddictSystem=(function(){
   return {
     update:update,
     boosting:function(){ return burning; },
+    rivalBody:function(){ return rival; },
     startRivalRace:startRivalRace,
     state:function(){ return {
       nitro:Math.round(nitro),burning:burning,
@@ -14361,6 +15575,12 @@ function carStatesHTML(car){
     if(!it) return;
     out+='<span class="'+(it.on?'on':'')+'">'+pair[1]+'</span>';
   });
+  if(typeof FuelSystem!=='undefined'){
+    FuelSystem.ensure(car);
+    var g=Math.round(car.__fuel*100), e=Math.round((1-car.__dmg)*100);
+    out+='<span class="'+(g>=25?'on':'')+'">GAS '+g+'%</span>';
+    out+='<span class="'+(e>=55?'on':'')+'">ENGINE '+e+'%</span>';
+  }
   return out;
 }
 function refreshPlate(){
@@ -14449,7 +15669,9 @@ function refreshHintUI(){
   if(typeof DriveSystem!=='undefined'&&DriveSystem.driving&&started){
     currentInter=null;
     var veh=DriveSystem.veh;
-    setHintUI('Get out of the car','Get out',veh?veh.spec.short.toUpperCase():'CAR',true);
+    var gasHint=(typeof GasStationSystem!=='undefined')?GasStationSystem.hint():null;
+    if(gasHint) setHintUI(gasHint.txt,gasHint.btn,gasHint.small,true);
+    else setHintUI('Get out of the car','Get out',veh?veh.spec.short.toUpperCase():'CAR',true);
     if(currentCar){ currentCar=null; plateDismissedFor=null; refreshPlate(); }
     return;
   }
@@ -14481,7 +15703,12 @@ function doInteract(){ if(BongSystem.active) return;
     refreshHintUI(); return;
   }
   if(typeof DriveSystem!=='undefined'&&DriveSystem._anim) return; // mid get-in/out scene
-  if(typeof DriveSystem!=='undefined'&&DriveSystem.driving){ DriveSystem.exit(); return; } // v38: E is the way out of any car
+  if(typeof DriveSystem!=='undefined'&&DriveSystem.driving){
+    /* at a pump, E works the pump first (fill / repair /
+       stop); anywhere else it is the way out of the car */
+    if(typeof GasStationSystem!=='undefined'&&GasStationSystem.tryInteract()){ refreshHintUI(); return; }
+    DriveSystem.exit(); return;
+  }
   /* Fire what is nearest NOW, not whatever a stale hint last
      showed — the button and E always do the shown action. */
   var n=nearest();
@@ -14713,6 +15940,7 @@ try{ ConsoleUI=(function(){
     +'<div class="ctlRow"><b>GAS + BRAKE</b><span>Touch pedals while driving; steer buttons bottom-left</span></div>'
     +'<div class="ctlRow"><b>MOUSE / DRAG</b><span>Look around</span></div>'
     +'<div class="ctlRow"><b>E / INTERACT</b><span>Use · get in &amp; out of cars</span></div>'
+    +'<div class="ctlRow"><b>GAS STATIONS</b><span>Stop beside a pump and press E to fill up or repair the engine — Main Street and the Northside corner. Watch the GAS and ENGINE gauges</span></div>'
     +'<div class="ctlRow"><b>SHIFT / RUN</b><span>Run (handbrake while driving)</span></div>'
     +'<div class="ctlRow"><b>ARROWS / &#9664; &#9654;</b><span>Turn (touch)</span></div>'
     +'<div class="ctlRow"><b>H</b><span>Horn (while driving)</span></div>'
@@ -15213,6 +16441,11 @@ function step(dt,t){
   SimulationSystem.guard('apt-lux',function(){ ApartmentLux.update(dt,t); }); // v69: fans, fish, fireplace, vacuum — apartment only
   SimulationSystem.guard('cool',function(){ CoolSystem.update(dt,t); }); // fireflies, meteors, emotes, birds, near-miss, backfire
   SimulationSystem.guard('addict',function(){ AddictSystem.update(dt,t); }); // nitro, crates, combo, rival, ramps, contracts
+  /* every car has moved: separate the oriented boxes, then
+     let fuel/health and any pump sequence advance */
+  SimulationSystem.guard('vehicle-collision',function(){ VehicleCollisionSystem.resolve(dt); });
+  SimulationSystem.guard('fuel',function(){ FuelSystem.update(dt); });
+  SimulationSystem.guard('gas-station',function(){ GasStationSystem.update(dt,t); });
   /* ambient SFX: place loops, footsteps, street life — fed
      plain numbers so SfxSystem stays content-free */
   SimulationSystem.guard('sfx',function(){
