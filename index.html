@@ -1259,6 +1259,7 @@ var SfxSystem=(function(){
     carDoorOpen:function(ac,v){ N(ac,0.05,0.12*v,2400,1.5,'bandpass'); N(ac,0.18,0.06*v,700,1.2,'bandpass',0.04,1100); },
     carDoorClose:function(ac,v){ N(ac,0.16,0.2*v,300,0.9,'bandpass'); T(ac,95,48,'sine',0.16,0.16*v);
       N(ac,0.05,0.06*v,2800,1.5,'bandpass',0.02); },
+    thunder:function(ac,v){ N(ac,2.6,0.5*v,140,0.6,'lowpass',0,55); N(ac,0.5,0.22*v,900,0.7,'bandpass',0,240); T(ac,52,34,'sine',1.8,0.20*v); },
     seatbelt:function(ac,v){ N(ac,0.16,0.04*v,3000,0.7,'highpass'); N(ac,0.04,0.12*v,2000,2,'bandpass',0.17); },
     keyFob:function(ac,v){ T(ac,2093,2093,'square',0.07,0.045*v); T(ac,2093,2093,'square',0.07,0.045*v,0.16); },
     headlight:function(ac,v,p){ N(ac,0.035,0.1*v,3000,1.5,'bandpass'); T(ac,740*p,740*p,'square',0.04,0.03*v,0.01); },
@@ -12100,11 +12101,13 @@ var DriveSystem={
     this._dropCollider(veh);
     if(veh._audio){ stopEngineAudio(veh); } // a toggled-on engine hands its voice over
     if(veh.spec.id!=='prius') veh.engineOn=true;
-    /* headlights come on with the engine at night */
-    veh._lightsOn=true;
-    if(veh.headMat) veh.headMat.emissiveIntensity=2.46;
-    if(veh.tailMat&&!Array.isArray(veh.tailMat)) veh.tailMat.emissiveIntensity=1.85;
-    if(veh.beams) veh.beams.forEach(function(b){ b.material.opacity=0.10; b.visible=true; });
+    /* headlights come on with the engine when it's dark out
+       (night, storm, fog); in daylight they stay off */
+    var darkOut=(typeof WeatherSystem==='undefined')||WeatherSystem.isDark();
+    veh._lightsOn=darkOut;
+    if(veh.headMat) veh.headMat.emissiveIntensity=darkOut?2.46:0.06;
+    if(veh.tailMat&&!Array.isArray(veh.tailMat)) veh.tailMat.emissiveIntensity=darkOut?1.85:0.35;
+    if(veh.beams) veh.beams.forEach(function(b){ b.material.opacity=darkOut?0.10:0; b.visible=darkOut; });
     try{ this._audio=startEngineAudio({id:veh.spec.id,idleHz:veh.spec.idleHz||55,crankHz:veh.spec.crankHz||30}); }
     catch(e){ this._audio=null; }
     player.x=veh.group.position.x; player.z=veh.group.position.z;
@@ -12114,8 +12117,7 @@ var DriveSystem={
     this._cam.copy(camera.position); this._camOk=true;
     if(typeof PlayerCharSystem!=='undefined') PlayerCharSystem.onSeated(veh);
     document.body.classList.add('driving'); // touch pedals + speedo swap in
-    if(typeof joy!=='undefined'&&joy.active){ joy.active=false; joy.id=null; joy.x=0; joy.y=0;
-      if(typeof knob!=='undefined'&&knob) knob.style.transform=''; }
+    if(window.__resetInputs) window.__resetInputs(); // layout swaps under the thumbs
     var touch=(typeof isTouch!=='undefined'&&isTouch);
     var warn='';
     if(typeof FuelSystem!=='undefined'){
@@ -12173,12 +12175,8 @@ var DriveSystem={
        held: reverse and strafe stay dead until neutral,
        forward works straight away. */
     footInputLatch=true;
-    if(typeof joy!=='undefined'&&joy.active){ joy.active=false; joy.id=null; joy.x=0; joy.y=0;
-      if(typeof knob!=='undefined'&&knob) knob.style.transform=''; }
+    if(window.__resetInputs) window.__resetInputs(); // every channel + held closures
     lookQueueX=0; lookQueueY=0;
-    turnL=false; turnR=false; runBtn=false;
-    touchDrive.gas=false; touchDrive.brake=false; touchDrive.drift=false;
-    touchDrive.steerL=false; touchDrive.steerR=false;
     collide();
     if(this._audio){ try{ this._audio.stop(); }catch(e){} this._audio=null; }
     if(veh.state!==undefined){ if(veh.state==='stolen') veh.state='parked'; } // v45: any traffic vehicle (taxi, SUV, sedan…) parks like a Prius; garage cars carry no state field
@@ -13872,15 +13870,30 @@ var GasStationSystem=(function(){
     FuelSystem.ensure(veh);
     if(DriveSystem.velMag>0.6)
       return {txt:'Stop beside the pump to fill up',btn:'Fill up',small:pump.station.toUpperCase(),action:'wait'};
+    /* Repair is offered FIRST on a hurt car — it used to hide
+       behind a full tank, so a damaged car with fuel to burn
+       never saw it. Fill still wins when the tank is nearly
+       dry and the damage is light, and a broke driver who
+       can't pay for any repair gets the pump instead. */
+    var moneyNow=GTASystem.money();
+    if(veh.__dmg>0.06&&(veh.__fuel>=0.25||veh.__dmg>0.45||veh.__fuel>=0.985)
+       &&!(moneyNow<=0&&veh.__dmg<=0.62&&veh.__fuel<0.985)){
+      var rc=repairCost(veh);
+      return {txt:'Repair car ('+Math.round((1-veh.__dmg)*100)+'% engine health) — $'+rc
+          +(moneyNow<rc?' (you have $'+moneyNow+' — partial repair)':'')
+          +(veh.__fuel<0.985?' · fill up after':''),
+        btn:'Repair',small:pump.station.toUpperCase(),action:'repair',pump:pump};
+    }
     if(veh.__fuel<0.985){
       var gal=(1-veh.__fuel)*FuelSystem.tankGal(veh);
       var cost=Math.ceil(gal*FuelSystem.PRICE);
       var afford=GTASystem.money();
-      return {txt:'Fill up — '+FuelSystem.PRICE.toFixed(2)+'/gal · full tank $'+cost+(afford<cost?' (you have $'+afford+')':''),
+      return {txt:'Fill up — '+FuelSystem.PRICE.toFixed(2)+'/gal · full tank $'+cost+(afford<cost?' (you have $'+afford+')':'')
+          +(veh.__dmg>0.06?' · repair $'+repairCost(veh)+' here too':''),
         btn:'Fill up',small:pump.station.toUpperCase(),action:'fill',pump:pump};
     }
     if(veh.__dmg>0.06){
-      return {txt:'Tank full. Repair engine ('+Math.round((1-veh.__dmg)*100)+'% health) — $'+repairCost(veh),
+      return {txt:'Tank full. Repair car ('+Math.round((1-veh.__dmg)*100)+'% engine health) — $'+repairCost(veh),
         btn:'Repair',small:pump.station.toUpperCase(),action:'repair',pump:pump};
     }
     return {txt:'Tank full, engine healthy. E to get out',btn:'Get out',small:pump.station.toUpperCase(),action:'exit'};
@@ -13960,7 +13973,8 @@ var GasStationSystem=(function(){
       SfxSystem.play('repairDone');
       toast(active.emergency
         ? 'The mechanic gets her limping again — no charge this time.'
-        : 'Engine repaired to '+Math.round((1-veh.__dmg)*100)+'% — $'+rcost+'.',3400);
+        : 'Car repaired to '+Math.round((1-veh.__dmg)*100)+'% — $'+rcost+'.'
+          +(veh.__fuel<0.985?' E again to fill up.':''),3400);
     }
     if(typeof FuelSystem!=='undefined') FuelSystem.persist();
   }
@@ -16513,21 +16527,9 @@ var RadioSystem=(function(){
     return (hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm;
   }
   function applyGrade(){
-    /* 0 at dusk (18:42), 1 in the deep night (00:42+) */
-    var span=((minutes-(18*60+42))%1440+1440)%1440;
-    var deep=Math.min(1,span/360);
-    if(typeof skyGroup!=='undefined'&&skyGroup){
-      skyGroup.traverse(function(o){
-        if(o.isMesh&&o.material&&o.material.isMeshBasicMaterial&&o.geometry&&o.geometry.type==='SphereGeometry'){
-          var c=1-deep*0.38;
-          o.material.color.setRGB(c,c*(1-deep*0.04),c*(1+deep*0.10));
-        }
-      });
-    }
-    if(typeof hemiLight!=='undefined'&&hemiLight) hemiLight.intensity=0.55-deep*0.17;
-    if(typeof starMat!=='undefined'&&starMat&&starMat.uniforms.uDim)
-      starMat.uniforms.uDim.value=0.55+deep*0.45;
-    return deep;
+    /* sky/sun/stars are WeatherSystem's now (full day cycle);
+       kept as a no-op so the clock tick stays simple */
+    return 0;
   }
   /* ---- phone panel ---- */
   var phone=document.getElementById('phonePanel');
@@ -16568,8 +16570,8 @@ var RadioSystem=(function(){
   function update(dt){
     /* clock: one game minute every 2.5 real seconds, evening loop */
     if(started){
-      minutes+=dt/2.5;
-      if(minutes>=26*60+42) minutes=18*60+42;
+      minutes+=dt/2.5;                    // one game minute / 2.5s, full 24h day
+      if(minutes>=1440) minutes-=1440;
       clockT-=dt;
       if(clockT<=0){
         clockT=1;
@@ -16596,10 +16598,248 @@ var RadioSystem=(function(){
     if(s%8===4) note(180,0.12,'sine',0.10,0);
   }
   return { update:update, cycle:cycle, togglePhone:togglePhone,
+    minutes:function(){ return minutes; },
+    setMinutes:function(m){ minutes=((m%1440)+1440)%1440;
+      if(clockEl) clockEl.textContent=clockText(); return minutes; },
     state:function(){ return {station:STATIONS[station].name,clock:clockText(),
+      minutes:Math.floor(minutes),
       phoneOpen:!!(phone&&phone.classList.contains('open'))}; } };
 })();
 window.__RADIO__=RadioSystem; // headless verification hook
+
+/* ================= DAY/NIGHT + WEATHER (WeatherSystem) =================
+   Collin's spec: the clock runs a full day — sunrise ~6:00 AM,
+   sundown ~7:45 PM, smooth dawn/dusk, night stays night-dark.
+   Weather is weighted and re-rolled every few in-game hours with
+   smooth transitions: cloudy + sprinkling 60%, lightning + heavy
+   rain 15%, foggy 12.5%, sunny 12.5% (he doesn't like clear sunny
+   skies often). Sunny periods carry a rainbow glare ~33% of the
+   time. Performance first: one pooled rain Points cloud (draw
+   range by intensity), one sun light, sprite rainbow/clouds, no
+   per-frame allocations. Fog exists ONLY as foggy weather — the
+   standing no-fog rule was about permanent haze washing the shop. */
+var WeatherSystem=(function(){
+  var STATES={
+    drizzle:{w:0.60,rain:0.25,cloud:0.85,fog:0,   dark:0.22,label:'CLOUDY · SPRINKLING'},
+    storm:  {w:0.15,rain:1.0, cloud:1.0, fog:0.15,dark:0.45,label:'STORM'},
+    fog:    {w:0.125,rain:0,  cloud:0.7, fog:1.0, dark:0.18,label:'FOGGY'},
+    sunny:  {w:0.125,rain:0,  cloud:0.05,fog:0,   dark:0,   label:'SUNNY'}
+  };
+  var ORDER=['drizzle','storm','fog','sunny'];
+  function roll(r){
+    r=(r===undefined?Math.random():r);
+    var acc=0;
+    for(var i=0;i<ORDER.length;i++){ acc+=STATES[ORDER[i]].w; if(r<acc) return ORDER[i]; }
+    return 'drizzle';
+  }
+  var cur=roll(), nxt=null, blend=1;      // blend 0..1 toward nxt
+  var periodMin=180;                       // re-roll every 3 in-game hours
+  var sinceRoll=0, rainbowOn=false, rainbowT=0;
+  var flash=0, flashT=2+Math.random()*4, thunderT=-1;
+  /* current eased weather values */
+  var W={rain:STATES[cur].rain,cloud:STATES[cur].cloud,fog:STATES[cur].fog,dark:STATES[cur].dark};
+  function setWeather(name,instant){
+    if(!STATES[name]) return cur;
+    if(instant){ cur=name; nxt=null; blend=1;
+      W.rain=STATES[cur].rain; W.cloud=STATES[cur].cloud; W.fog=STATES[cur].fog; W.dark=STATES[cur].dark; }
+    else if(name!==cur){ nxt=name; blend=0; }
+    if(name==='sunny'){ rainbowOn=Math.random()<0.33; rainbowT=25+Math.random()*35; }
+    sinceRoll=0;
+    return name;
+  }
+  /* ---- sun + sky caches ---- */
+  var sun=new THREE.DirectionalLight(0xffe3b3,0);
+  sun.castShadow=false; scene.add(sun); scene.add(sun.target);
+  var domeMat=null, moonSprites=[];
+  function cacheSky(){
+    if(domeMat||typeof skyGroup==='undefined'||!skyGroup) return;
+    skyGroup.traverse(function(o){
+      if(o.isMesh&&o.material&&o.material.isMeshBasicMaterial&&o.geometry&&o.geometry.type==='SphereGeometry') domeMat=o.material;
+      if(o.isSprite) moonSprites.push(o);
+    });
+  }
+  /* ---- pooled rain: one Points cloud, draw range by intensity ---- */
+  var RN=1000, rpos=new Float32Array(RN*3), rspd=new Float32Array(RN);
+  for(var i=0;i<RN;i++){
+    rpos[i*3]=(Math.random()-0.5)*46; rpos[i*3+1]=Math.random()*22; rpos[i*3+2]=(Math.random()-0.5)*46;
+    rspd[i]=9+Math.random()*7;
+  }
+  var rgeo=new THREE.BufferGeometry();
+  rgeo.setAttribute('position',new THREE.BufferAttribute(rpos,3));
+  var rmat=new THREE.PointsMaterial({color:0xaec6dd,size:0.055,transparent:true,opacity:0,
+    depthWrite:false,sizeAttenuation:true});
+  var rain=new THREE.Points(rgeo,rmat);
+  rain.frustumCulled=false; rain.renderOrder=8; rain.visible=false; scene.add(rain);
+  /* ---- rainbow glare sprite + cloud sprites (in the sky group) ---- */
+  function rainbowTex(){
+    var c=document.createElement('canvas'); c.width=256; c.height=256;
+    var g=c.getContext('2d');
+    var cols=['255,80,80','255,160,60','255,230,90','110,220,120','80,170,255','160,110,255'];
+    for(var i=0;i<cols.length;i++){
+      g.beginPath();
+      g.strokeStyle='rgba('+cols[i]+','+(0.16-i*0.012)+')';
+      g.lineWidth=7;
+      g.arc(128,210,104-i*8,Math.PI*1.08,Math.PI*1.92);
+      g.stroke();
+    }
+    var t=new THREE.CanvasTexture(c); return t;
+  }
+  var rainbow=new THREE.Sprite(new THREE.SpriteMaterial({map:rainbowTex(),transparent:true,
+    opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+  rainbow.scale.set(90,90,1); rainbow.position.set(38,26,-58); rainbow.renderOrder=-8;
+  var clouds=[];
+  function buildSkyExtras(){
+    if(typeof skyGroup==='undefined'||!skyGroup||clouds.length) return;
+    skyGroup.add(rainbow);
+    for(var i=0;i<7;i++){
+      var s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0x8b95a5,transparent:true,
+        opacity:0,depthWrite:false,fog:false}));
+      var a=i/7*Math.PI*2;
+      s.position.set(Math.cos(a)*52,34+((i*13)%17),Math.sin(a)*52);
+      s.scale.set(46+(i%3)*14,13+(i%2)*5,1); s.renderOrder=-8;
+      skyGroup.add(s); clouds.push(s);
+    }
+  }
+  /* ---- day curve: sunrise 6:00, sunset 19:45 ---- */
+  function dayCurve(mins){
+    var h=mins/60;
+    /* sun elevation proxy: sine across the daylight span */
+    var span=19.75-6.0, u=(h-6.0)/span;
+    var elev=(u>0&&u<1)?Math.sin(u*Math.PI):0;
+    /* dawn/dusk glow peaks near the horizon crossings */
+    var glow=Math.max(0,1-Math.abs(h-6.0)/1.1)+Math.max(0,1-Math.abs(h-19.75)/1.1);
+    glow=Math.min(1,glow);
+    var day=Math.min(1,elev*2.0);           // full day well before noon
+    return {elev:elev,day:day,glow:glow,u:u};
+  }
+  var _c1=new THREE.Color(), _c2=new THREE.Color();
+  function lerpCol(target,hexA,hexB,t){
+    _c1.setHex(hexA); _c2.setHex(hexB); target.copy(_c1).lerp(_c2,t);
+  }
+  var lastApply=0, curDay=0, curDark=1;
+  function apply(mins,dt){
+    cacheSky(); buildSkyExtras();
+    var dc=dayCurve(mins);
+    var overcast=W.cloud*(0.35+0.65*dc.day);       // clouds bite hardest by day
+    var dayLight=dc.day*(1-W.dark)*(1-overcast*0.45);
+    curDay=dc.day; curDark=1-dayLight;
+    /* sun: arcs east->west, warm at the ends */
+    var az=Math.PI*(0.08+0.84*Math.max(0,Math.min(1,dc.u)));
+    var px=(typeof player!=='undefined'?player.x:0), pz=(typeof player!=='undefined'?player.z:0);
+    sun.position.set(px+Math.cos(az)*60,Math.max(2,dc.elev*55),pz-34);
+    sun.target.position.set(px,0,pz);
+    sun.intensity=dayLight*2.6+flash*2.2;
+    lerpCol(sun.color,0xff9a4d,0xfff2dd,Math.min(1,dc.elev*1.8));
+    if(flash>0.02) sun.color.lerp(_c2.setHex(0xcfe0ff),Math.min(1,flash));
+    /* hemisphere + ambient: night values are the game's originals */
+    if(typeof hemiLight!=='undefined'&&hemiLight){
+      hemiLight.intensity=0.48+dayLight*0.75+flash*0.9;
+      lerpCol(hemiLight.color,0x9db4d6,0xcfe4ff,dayLight);
+      if(W.cloud>0.5&&dc.day>0.1) hemiLight.color.lerp(_c2.setHex(0xaab4c0),W.cloud*0.5);
+    }
+    if(typeof amb!=='undefined'&&amb) amb.intensity=0.15+dayLight*0.35;
+    /* sky dome tint + scene background */
+    if(domeMat){
+      /* night (1,1,1)=authored dusk dome; day lifts + cools it;
+         overcast greys it; storm darkens */
+      var r=1+dayLight*3.4, g=1+dayLight*3.9, b=1+dayLight*4.6;
+      var grey=1-overcast*0.35-W.dark*0.25;
+      domeMat.color.setRGB(r*grey,g*grey,b*grey);
+      /* the authored dome is a dusk texture; by day it fades so
+         the lit background sky carries the daylight instead */
+      domeMat.transparent=true;
+      domeMat.opacity=1-dayLight*0.88;
+    }
+    lerpCol(scene.background,0x1c2431,0x9db8cc,dayLight);
+    if(W.cloud>0.4) scene.background.lerp(_c2.setHex(dc.day>0.1?0x8d99a6:0x232a33),W.cloud*0.55);
+    if(flash>0.02) scene.background.lerp(_c2.setHex(0xb9c9dd),flash*0.7);
+    /* stars + moon fade by day */
+    if(typeof starMat!=='undefined'&&starMat&&starMat.uniforms.uDim)
+      starMat.uniforms.uDim.value=(1-dc.day)*(1-W.cloud*0.8);
+    for(var i=0;i<moonSprites.length;i++)
+      moonSprites[i].material.opacity=0.95*(1-dc.day)*(1-W.cloud*0.7);
+    /* fog: foggy weather only (plus a touch in storm) */
+    if(W.fog>0.03){
+      if(!scene.fog) scene.fog=new THREE.Fog(0x9aa5ae,18,120);
+      scene.fog.near=18-(W.fog*10);
+      scene.fog.far=120-(W.fog*78);
+      scene.fog.color.copy(scene.background).lerp(_c2.setHex(0xaeb8bf),0.55);
+    } else scene.fog=null;
+    /* wet sheen: environment reflections climb with rain */
+    if(scene.environmentIntensity!==undefined)
+      scene.environmentIntensity=0.35+W.rain*0.3;
+    /* clouds + rainbow */
+    for(var j=0;j<clouds.length;j++)
+      clouds[j].material.opacity=W.cloud*(0.10+dc.day*0.30);
+    var rbTarget=(cur==='sunny'&&rainbowOn&&dc.day>0.25)?0.85:0;
+    rainbow.material.opacity+=(rbTarget-rainbow.material.opacity)*Math.min(1,dt*2.5);
+    /* rain particles follow the camera */
+    var show=W.rain>0.03;
+    rain.visible=show;
+    if(show){
+      rain.position.set(camera.position.x,0,camera.position.z);
+      rmat.opacity=0.25+W.rain*0.45;
+      var drawN=Math.floor(RN*Math.min(1,W.rain*1.15));
+      rgeo.setDrawRange(0,drawN);
+      var fall=(7+W.rain*9)*dt;
+      for(var k=0;k<drawN;k++){
+        rpos[k*3+1]-=rspd[k]*fall*0.14;
+        rpos[k*3]+=dt*1.6;                       // slight slant
+        if(rpos[k*3+1]<0){ rpos[k*3+1]=20+Math.random()*3;
+          rpos[k*3]=(Math.random()-0.5)*46; rpos[k*3+2]=(Math.random()-0.5)*46; }
+        if(rpos[k*3]>24) rpos[k*3]-=48;
+      }
+      rgeo.attributes.position.needsUpdate=true;
+    }
+    return dc;
+  }
+  function update(dt){
+    var mins=(typeof RadioSystem!=='undefined'&&RadioSystem.minutes)?RadioSystem.minutes():18*60+42;
+    /* weather clock: re-roll every few in-game hours, blend slowly */
+    if(started){
+      sinceRoll+=dt/2.5;                          // in-game minutes
+      if(sinceRoll>=periodMin){ sinceRoll=0; setWeather(roll()); }
+    }
+    if(nxt){
+      blend=Math.min(1,blend+dt/18);              // ~18s crossfade
+      var a=STATES[cur], b=STATES[nxt];
+      W.rain=a.rain+(b.rain-a.rain)*blend;
+      W.cloud=a.cloud+(b.cloud-a.cloud)*blend;
+      W.fog=a.fog+(b.fog-a.fog)*blend;
+      W.dark=a.dark+(b.dark-a.dark)*blend;
+      if(blend>=1){ cur=nxt; nxt=null; }
+    }
+    /* rainbow: on for ~33% of a sunny period, in stretches */
+    if(cur==='sunny'){
+      rainbowT-=dt;
+      if(rainbowT<=0){ rainbowOn=Math.random()<0.33; rainbowT=25+Math.random()*35; }
+    } else rainbowOn=false;
+    /* lightning in storm */
+    if(cur==='storm'||(nxt==='storm'&&blend>0.5)){
+      flashT-=dt;
+      if(flashT<=0){
+        flash=1; flashT=2.5+Math.random()*6;
+        thunderT=0.4+Math.random()*1.4;
+        if(Math.random()<0.45) setTimeout(function(){ flash=Math.max(flash,0.8); },130);
+      }
+    }
+    if(flash>0) flash=Math.max(0,flash-dt*5.5);
+    if(thunderT>0){ thunderT-=dt;
+      if(thunderT<=0) SfxSystem.play('thunder',{v:0.9}); }
+    apply(mins,dt);
+  }
+  return { update:update, setWeather:setWeather, roll:roll, dayCurve:dayCurve,
+    isDark:function(){ return curDark>0.55; },
+    state:function(){ return {weather:cur,next:nxt,blend:+blend.toFixed(2),
+      rain:+W.rain.toFixed(2),cloud:+W.cloud.toFixed(2),fog:+W.fog.toFixed(2),
+      day:+curDay.toFixed(2),dark:+curDark.toFixed(2),rainbow:rainbowOn,
+      rainbowOpacity:+rainbow.material.opacity.toFixed(2),
+      sunIntensity:+sun.intensity.toFixed(2),
+      fogOn:!!scene.fog,rainVisible:rain.visible,
+      weights:{drizzle:STATES.drizzle.w,storm:STATES.storm.w,fog:STATES.fog.w,sunny:STATES.sunny.w}}; } };
+})();
+window.__WEATHER__=WeatherSystem; // headless verification hook
+
 
 
 /* ================= PLAYER CHARACTER (PlayerCharSystem) =================
@@ -17269,7 +17509,12 @@ var PlayerCharSystem=(function(){
       var sin=Math.sin(camYaw), cos=Math.cos(camYaw);
       var mx=-sin*f+cos*s, mz=-cos*f-sin*s;
       var want=Math.atan2(mx,mz);
-      heading+=wrap(want-heading)*Math.min(1,dt*13);
+      var dh=wrap(want-heading);
+      /* a big turn (first step after exiting, stick pushed back
+         toward the road) snaps instead of easing through ~180
+         degrees of visible backwards walking; small turns ease */
+      if(Math.abs(dh)>1.9) heading=want;
+      else heading+=dh*Math.min(1,dt*16);
       phase+=dt*(move.run>1?12.5:9);
       poseWalk(c,move.run>1?1:0.82);
     }else{
@@ -17315,8 +17560,9 @@ var PlayerCharSystem=(function(){
     else camDist+=(allowed-camDist)*(1-Math.exp(-dt*4.5));
     var horiz=camDist*Math.cos(camPitch*0.65);
     var rightX=cos, rightZ=-sin;
-    var cx=player.x+backX*horiz+rightX*0.55;
-    var cz=player.z+backZ*horiz+rightZ*0.55;
+    var shoulder=0.55*Math.min(1,camDist/wantDist);
+    var cx=player.x+backX*horiz+rightX*shoulder;
+    var cz=player.z+backZ*horiz+rightZ*shoulder;
     var cy=Math.max(0.45,Math.min(3.8,1.88-camPitch*2.3));
     if(indoors){
       /* the apartment's shell walls are a zone clamp, not
@@ -17668,18 +17914,7 @@ function lookEnd(e){
 }
 window.addEventListener('pointerup',lookEnd);
 window.addEventListener('pointercancel',lookEnd);
-window.addEventListener('blur',function(){
-  SfxSystem.horn(false);
-  lookId=null; lookQueueX=0; lookQueueY=0;
-  joy.active=false; joy.id=null; joy.x=0; joy.y=0; knob.style.transform='';
-  turnL=false; turnR=false; runBtn=false;
-  touchDrive.gas=false; touchDrive.brake=false; touchDrive.drift=false;
-  touchDrive.steerL=false; touchDrive.steerR=false;
-  ['btnTurnL','btnTurnR','btnRun','btnGas','btnBrake','btnDrift','btnSteerL','btnSteerR'].forEach(function(id){
-    var el=document.getElementById(id);
-    if(el){ el.classList.remove('held'); if(id==='btnRun') el.setAttribute('aria-pressed','false'); }
-  });
-});
+window.addEventListener('blur',function(){ resetAllInputs(); });
 document.addEventListener('pointerlockchange',function(){
   locked=document.pointerLockElement===canvas;
   if(locked){ camYaw=player.yaw; camPitch=player.pitch; }
@@ -17695,7 +17930,9 @@ var joy={x:0,y:0,active:false,id:null};
 var stick=document.getElementById('stick'), knob=document.getElementById('stickKnob');
 var stickCX=0,stickCY=0;
 function stickCentre(){ var r=stick.getBoundingClientRect(); stickCX=r.left+r.width/2; stickCY=r.top+r.height/2; }
+var stickLastT=0;
 function stickMove(e){
+  stickLastT=performance.now();
   var dx=e.clientX-stickCX, dy=e.clientY-stickCY, len=Math.sqrt(dx*dx+dy*dy), max=40;
   if(len>max){ dx*=max/len; dy*=max/len; }
   // small deadzone so a resting thumb doesn't creep the player
@@ -17718,8 +17955,16 @@ function stickEnd(e){
   joy.active=false; joy.id=null; joy.x=0; joy.y=0; knob.style.transform='';
 }
 stick.addEventListener('pointerup',stickEnd); stick.addEventListener('pointercancel',stickEnd);
+/* iOS standalone can swallow the pointerup entirely (home-indicator
+   gesture, notification, element hidden mid-touch on car enter/exit):
+   the end handlers also live on window, and lostpointercapture counts
+   as an end. A stuck stick was Collin's #1 home-screen bug. */
+window.addEventListener('pointerup',stickEnd);
+window.addEventListener('pointercancel',stickEnd);
+stick.addEventListener('lostpointercapture',stickEnd);
 
 var turnL=false,turnR=false,runBtn=false;
+var holdResets=[];
 function hold(id,set){
   var el=document.getElementById(id), hid=null;
   el.addEventListener('pointerdown',function(e){
@@ -17736,7 +17981,47 @@ function hold(id,set){
     if(id==='btnRun') el.setAttribute('aria-pressed','false');
   } }
   el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end);
+  /* window-level too: these buttons swap display:none on car
+     enter/exit, and a thumb still down through that swap may never
+     deliver pointerup to the element — the held state (and this
+     closure's hid) used to stick forever, leaving steer/gas/turn
+     dead or stuck on. resetAllInputs clears hid as well. */
+  window.addEventListener('pointerup',end);
+  window.addEventListener('pointercancel',end);
+  el.addEventListener('lostpointercapture',end);
+  holdResets.push(function(){
+    hid=null; set(false); el.classList.remove('held');
+    if(id==='btnRun') el.setAttribute('aria-pressed','false');
+  });
 }
+/* One reset for every touch channel, closures included. Called on
+   blur / tab hidden / pagehide, when the last finger lifts
+   (touchend with zero touches — the signal iOS always sends), and
+   on car enter/exit where the touch layout swaps under the thumbs. */
+function resetAllInputs(){
+  try{ SfxSystem.horn(false); }catch(e){}
+  lookId=null; lookQueueX=0; lookQueueY=0;
+  joy.active=false; joy.id=null; joy.x=0; joy.y=0;
+  if(knob) knob.style.transform='';
+  turnL=false; turnR=false; runBtn=false;
+  touchDrive.gas=false; touchDrive.brake=false; touchDrive.drift=false;
+  touchDrive.steerL=false; touchDrive.steerR=false;
+  for(var i=0;i<holdResets.length;i++) holdResets[i]();
+  for(var k in keys) keys[k]=false;
+}
+window.__resetInputs=resetAllInputs;
+document.addEventListener('visibilitychange',function(){ if(document.hidden) resetAllInputs(); });
+window.addEventListener('pagehide',resetAllInputs);
+window.__liveTouches=0;
+window.addEventListener('touchstart',function(e){ window.__liveTouches=e.touches?e.touches.length:0; },{passive:true});
+window.addEventListener('touchend',function(e){ window.__liveTouches=e.touches?e.touches.length:0;
+  if(e.touches&&e.touches.length===0) resetAllInputs(); },{passive:true});
+window.addEventListener('touchcancel',function(e){ if(!e.touches||e.touches.length===0) resetAllInputs(); },{passive:true});
+window.__INPUT__={joy:joy,touchDrive:touchDrive,reset:resetAllInputs,
+  state:function(){ return {joy:{x:joy.x,y:joy.y,active:joy.active,id:joy.id},
+    touchDrive:{gas:touchDrive.gas,brake:touchDrive.brake,drift:touchDrive.drift,steerL:touchDrive.steerL,steerR:touchDrive.steerR},
+    turnL:turnL,turnR:turnR,runBtn:runBtn,lookId:lookId,
+    knob:knob?knob.style.transform:''}; }}; // headless verification hook
 hold('btnTurnL',function(v){turnL=v;}); hold('btnTurnR',function(v){turnR=v;}); hold('btnRun',function(v){runBtn=v;});
 /* pass 1b: driving pedals — each owns its pointer like every
    other touch button, so GAS + steer + DRIFT can all be held
@@ -18159,6 +18444,11 @@ function step(dt,t){
   // v38: driving replaces walking wholesale — DriveSystem owns
   // the player position while it is active, and the walk input
   // below is skipped so the two can never fight over him
+  /* stuck-stick watchdog: if the stick claims a finger but the
+     browser reports no touches at all, that pointerup was swallowed
+     — recenter instead of steering forever (home-screen bug) */
+  if(joy.active&&isTouch&&navigator.maxTouchPoints>0&&window.__liveTouches===0
+     &&performance.now()-stickLastT>250) resetAllInputs();
   var drivingNow=(typeof DriveSystem!=='undefined'&&DriveSystem.driving&&started);
   var charAnim=(typeof DriveSystem!=='undefined'&&DriveSystem._anim);
   if(drivingNow&&!charAnim) DriveSystem.driveStep(dt,t);
@@ -18318,6 +18608,7 @@ function step(dt,t){
   SimulationSystem.guard('cool',function(){ CoolSystem.update(dt,t); }); // fireflies, meteors, emotes, birds, near-miss, backfire
   SimulationSystem.guard('addict',function(){ AddictSystem.update(dt,t); }); // nitro, crates, combo, rival, ramps, contracts
   SimulationSystem.guard('radio',function(){ RadioSystem.update(dt); }); // original stations, night clock, phone
+  SimulationSystem.guard('weather',function(){ WeatherSystem.update(dt); }); // day/night + weather
   /* every car has moved: separate the oriented boxes, then
      let fuel/health and any pump sequence advance */
   SimulationSystem.guard('vehicle-collision',function(){ VehicleCollisionSystem.resolve(dt); });
