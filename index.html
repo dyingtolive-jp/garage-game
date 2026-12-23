@@ -2071,7 +2071,8 @@ function buildComposer(){
       // threshold raised 0.85 -> 0.92: skin highlights under the old
       // threshold bloomed into white glow; the neon signs and tubes
       // sit far above 0.92 and still bloom
-      new PP.BloomEffect({mipmapBlur:true,intensity:0.45,luminanceThreshold:0.92,luminanceSmoothing:0.25,radius:0.72}),
+      new PP.BloomEffect({mipmapBlur:true,intensity:0.55,luminanceThreshold:0.88,luminanceSmoothing:0.28,radius:0.78}),
+      new PP.HueSaturationEffect({saturation:0.06}),
       new PP.ToneMappingEffect({mode:PP.ToneMappingMode.ACES_FILMIC}),
       new PP.VignetteEffect({offset:0.3,darkness:0.5})
     ));
@@ -2085,7 +2086,7 @@ function buildComposer(){
 function makeTex(w,h,draw){
   var c=document.createElement('canvas'); c.width=w; c.height=h;
   draw(c.getContext('2d'),w,h);
-  var t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4; return t;
+  var t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()||4); return t;
 }
 var floorTex=makeTex(2048,1600,function(g,w,h){
   g.fillStyle='#33363c'; g.fillRect(0,0,w,h);
@@ -6580,8 +6581,10 @@ var TownSystem=(function(){
       t.wrapS=t.wrapT=THREE.RepeatWrapping; return t;
     }
     var roadMatH=new THREE.MeshStandardMaterial({map:roadTex(false),roughness:0.58,envMapIntensity:0.65}); /* wet-night sheen: lamps and signs streak on the asphalt */
+    (window.__WET_MATS__=window.__WET_MATS__||[]).push(roadMatH);
     roadMatH.map.repeat.set(16,1);
     var roadMatV=new THREE.MeshStandardMaterial({map:roadTex(true),roughness:0.58,envMapIntensity:0.65});
+    (window.__WET_MATS__=window.__WET_MATS__||[]).push(roadMatV);
     roadMatV.map.repeat.set(1,24);
     // ground, streets, sidewalks. Streets: verticals at x -30/0/30,
     // horizontals at z 22/52/82/112/142/172, all 8 m wide; the x=0
@@ -16650,6 +16653,14 @@ var WeatherSystem=(function(){
   /* ---- sun + sky caches ---- */
   var sun=new THREE.DirectionalLight(0xffe3b3,0);
   sun.castShadow=false; scene.add(sun); scene.add(sun.target);
+  /* outdoor sun shadows: tight ortho box that follows the player,
+     snapped to shadow-texel steps so edges don't shimmer */
+  sun.shadow.mapSize.set(2048,2048);
+  sun.shadow.camera.left=-34; sun.shadow.camera.right=34;
+  sun.shadow.camera.top=34; sun.shadow.camera.bottom=-34;
+  sun.shadow.camera.near=5; sun.shadow.camera.far=160;
+  sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.06;
+  var sunShadowOn=false, sunSnapX=1e9, sunSnapZ=1e9;
   var domeMat=null, moonSprites=[];
   function cacheSky(){
     if(domeMat||typeof skyGroup==='undefined'||!skyGroup) return;
@@ -16767,7 +16778,35 @@ var WeatherSystem=(function(){
     } else scene.fog=null;
     /* wet sheen: environment reflections climb with rain */
     if(scene.environmentIntensity!==undefined)
-      scene.environmentIntensity=0.35+W.rain*0.3;
+      scene.environmentIntensity=0.35+W.rain*0.45;
+    /* wet roads: rain drops roughness so lamps/signs streak */
+    var wm=window.__WET_MATS__;
+    if(wm) for(var wi=0;wi<wm.length;wi++){
+      wm[wi].roughness=0.58-W.rain*0.40;
+      wm[wi].envMapIntensity=0.65+W.rain*1.15;
+    }
+    /* exposure rides the day so noon doesn't blow out and
+       storm noon stays moody instead of grey-flat */
+    renderer.toneMappingExposure=1.17-dayLight*0.17+W.dark*0.08;
+    /* sun shadows only when the sun is actually out and the
+       player is outdoors; shadow map refreshes on texel steps */
+    var outdoors=(Math.abs(px)>14||pz>11);
+    var wantShadow=dayLight>0.22&&outdoors&&!softwareGL&&
+      typeof QualitySystem!=='undefined'&&QualitySystem.tier!=='minimal'&&QualitySystem.tier!=='lean';
+    if(wantShadow!==sunShadowOn){
+      sunShadowOn=wantShadow; sun.castShadow=wantShadow;
+      renderer.shadowMap.needsUpdate=true; sunSnapX=1e9;
+    }
+    if(sunShadowOn){
+      var step=68/(sun.shadow.mapSize.x||2048)*2;
+      var sx=Math.round(px/step)*step, sz=Math.round(pz/step)*step;
+      if(sx!==sunSnapX||sz!==sunSnapZ){
+        sunSnapX=sx; sunSnapZ=sz;
+        sun.position.x+=sx-px; sun.position.z+=sz-pz;
+        sun.target.position.set(sx,0,sz);
+        renderer.shadowMap.needsUpdate=true;
+      }
+    }
     /* clouds + rainbow */
     for(var j=0;j<clouds.length;j++)
       clouds[j].material.opacity=W.cloud*(0.10+dc.day*0.30);
@@ -18715,14 +18754,44 @@ function restoreTransmission(){
    minimal:  0.65 pixel ratio, shadows off, shorter camera far —
              the tier that exists so a weak phone keeps playing
              instead of getting its tab killed */
+/* Dynamic resolution (the DLSS feel): render scale floats with
+   measured frame rate inside the tier's ceiling. Headroom raises
+   it toward retina sharpness (touch used to cap at 1.0 — blurry
+   on a 3x phone); load drops it before frames do. DOM HUD is
+   unaffected and stays crisp at every scale. */
+var DynRes={
+  scale:0, ceiling:1, floor:0.6, changes:0,
+  set:function(pr){
+    pr=Math.min(this.ceiling,Math.max(Math.min(this.floor,this.ceiling),pr));
+    if(Math.abs(pr-this.scale)<0.01) return;
+    this.scale=pr; this.changes++;
+    renderer.setPixelRatio(pr); resize();
+  },
+  evaluate:function(win){
+    if(softwareGL||!win) return;
+    if(win.fps<20) this.set(this.scale-0.25);
+    else if(win.fps<28||win.longRatio>0.18) this.set(this.scale-0.14);
+    else if(win.fps>55&&win.longRatio<0.03) this.set(this.scale+0.10);
+  },
+  state:function(){ return {scale:+this.scale.toFixed(2),ceiling:this.ceiling,
+    floor:this.floor,changes:this.changes,tier:quality}; }
+};
+window.__DYNRES__=DynRes;
 QualitySystem.setApply(function(tier){
   quality=tier;
-  var pr=softwareGL?0.5
-    :tier==='full'?(touchDev?1:Math.min(window.devicePixelRatio||1,1.25))
-    :tier==='balanced'?(touchDev?0.92:1)
-    :tier==='lean'?(touchDev?0.8:0.9)
+  var dpr=window.devicePixelRatio||1;
+  DynRes.ceiling=softwareGL?0.5
+    :tier==='full'?(touchDev?Math.min(dpr,1.75):Math.min(dpr,1.5))
+    :tier==='balanced'?(touchDev?Math.min(dpr,1.4):Math.min(dpr,1.25))
+    :tier==='lean'?(touchDev?1.0:1.0)
+    :(touchDev?0.75:0.85);
+  DynRes.floor=tier==='minimal'?0.55:0.65;
+  var start=softwareGL?0.5
+    :tier==='full'?(touchDev?1.25:Math.min(dpr,1.25))
+    :tier==='balanced'?(touchDev?1.05:1)
+    :tier==='lean'?(touchDev?0.85:0.9)
     :(touchDev?0.65:0.78);
-  renderer.setPixelRatio(pr);
+  DynRes.scale=0; DynRes.set(start);
   if(tier==='minimal'){ renderer.shadowMap.enabled=false; }
   else{
     renderer.shadowMap.enabled=true;
@@ -18796,7 +18865,7 @@ function frame(now){
   // adaptive quality reads clean windows only — never judge the
   // device by frames it spent parsing a streamed model
   var win=PerfSystem.window(now);
-  if(win&&!softwareGL&&AssetSystem.stats().active===0) QualitySystem.evaluate(win,now);
+  if(win&&!softwareGL&&AssetSystem.stats().active===0){ DynRes.evaluate(win); QualitySystem.evaluate(win,now); }
   MemorySystem.evaluate(renderer,now);
   try{
     /* WaveSystem owns the final draw: a pass-through to the
