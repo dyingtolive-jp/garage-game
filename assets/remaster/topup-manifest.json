@@ -1,0 +1,210 @@
+{
+  "pack": "topup",
+  "generated": "2026-12-23",
+  "note": "additional remaster assets; no existing files overwritten",
+  "count": 20,
+  "texture_bytes": 3972964,
+  "audio_bytes": 11875140,
+  "total_bytes": 15848104,
+  "total_mb": 15.85,
+  "total_mib": 15.11,
+  "files": [
+    {
+      "file": "facade-diner.webp",
+      "type": "texture",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 890406,
+      "tileable": false,
+      "seam_edge_diff": null,
+      "description": "retro diner storefront, neon trim, big windows"
+    },
+    {
+      "file": "facade-diner-emis.webp",
+      "type": "texture",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 60020,
+      "tileable": false,
+      "seam_edge_diff": null,
+      "description": "emissive aligned to facade-diner"
+    },
+    {
+      "file": "facade-gasstation.webp",
+      "type": "texture",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 987824,
+      "tileable": false,
+      "seam_edge_diff": null,
+      "description": "service station, canopy band, 2 bay doors"
+    },
+    {
+      "file": "facade-gasstation-emis.webp",
+      "type": "texture",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 38508,
+      "tileable": false,
+      "seam_edge_diff": null,
+      "description": "emissive aligned to facade-gasstation"
+    },
+    {
+      "file": "asphalt-c.webp",
+      "type": "texture",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 131968,
+      "tileable": true,
+      "seam_edge_diff": 3.25,
+      "description": "tileable patched/sealed asphalt"
+    },
+    {
+      "file": "sidewalk-brick.webp",
+      "type": "texture",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 56988,
+      "tileable": true,
+      "seam_edge_diff": 1.61,
+      "description": "tileable brick pavers"
+    },
+    {
+      "file": "plaza-stone.webp",
+      "type": "texture",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 60498,
+      "tileable": true,
+      "seam_edge_diff": 0.98,
+      "description": "tileable plaza stone with diamond inlay"
+    },
+    {
+      "file": "sand.webp",
+      "type": "texture",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 145260,
+      "tileable": true,
+      "seam_edge_diff": 6.03,
+      "description": "tileable rippled sand"
+    },
+    {
+      "file": "wall-graffiti.webp",
+      "type": "texture",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 372308,
+      "tileable": false,
+      "seam_edge_diff": null,
+      "description": "original abstract graffiti, no words"
+    },
+    {
+      "file": "shop-floor-checker.webp",
+      "type": "texture",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 73704,
+      "tileable": true,
+      "seam_edge_diff": 1.64,
+      "description": "tileable worn checker tile"
+    },
+    {
+      "file": "sky-dusk.webp",
+      "type": "texture",
+      "width": 2048,
+      "height": 1024,
+      "bytes": 241590,
+      "tileable": false,
+      "seam_edge_diff": null,
+      "description": "dusk gradient, cloud bands, faint stars"
+    },
+    {
+      "file": "sky-day.webp",
+      "type": "texture",
+      "width": 2048,
+      "height": 1024,
+      "bytes": 99540,
+      "tileable": false,
+      "seam_edge_diff": null,
+      "description": "blue sky cumulus"
+    },
+    {
+      "file": "sky-storm.webp",
+      "type": "texture",
+      "width": 2048,
+      "height": 1024,
+      "bytes": 315438,
+      "tileable": false,
+      "seam_edge_diff": null,
+      "description": "dark storm clouds, rain streaks"
+    },
+    {
+      "file": "billboard-ramen.webp",
+      "type": "texture",
+      "width": 1024,
+      "height": 512,
+      "bytes": 131264,
+      "tileable": false,
+      "seam_edge_diff": null,
+      "description": "RAMEN 24H"
+    },
+    {
+      "file": "billboard-wheels.webp",
+      "type": "texture",
+      "width": 1024,
+      "height": 512,
+      "bytes": 125582,
+      "tileable": false,
+      "seam_edge_diff": null,
+      "description": "WHEEL HOUSE"
+    },
+    {
+      "file": "poster-sunset.webp",
+      "type": "texture",
+      "width": 1024,
+      "height": 512,
+      "bytes": 120378,
+      "tileable": false,
+      "seam_edge_diff": null,
+      "description": "SUNSET BLVD"
+    },
+    {
+      "file": "poster-garage.webp",
+      "type": "texture",
+      "width": 1024,
+      "height": 512,
+      "bytes": 121688,
+      "tileable": false,
+      "seam_edge_diff": null,
+      "description": "OPEN LATE"
+    },
+    {
+      "file": "radio-midnight-3.mp3",
+      "type": "audio",
+      "duration_sec": 165.82,
+      "bit_rate": 192073,
+      "bytes": 3981161,
+      "loop": true,
+      "description": "synthwave driving 110 BPM, Dm-Bb-F-C, seamless loop"
+    },
+    {
+      "file": "radio-lofi-3.mp3",
+      "type": "audio",
+      "duration_sec": 164.21,
+      "bit_rate": 192090,
+      "bytes": 3942914,
+      "loop": true,
+      "description": "lofi rainy 76 BPM, swung, vinyl crackle + rain, seamless loop"
+    },
+    {
+      "file": "radio-phonk-3.mp3",
+      "type": "audio",
+      "duration_sec": 164.57,
+      "bit_rate": 192065,
+      "bytes": 3951065,
+      "loop": true,
+      "description": "phonk aggressive 140 BPM, cowbell riff + 808 glides, seamless loop"
+    }
+  ]
+}

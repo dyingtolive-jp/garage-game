@@ -1,0 +1,462 @@
+{
+  "files": [
+    {
+      "file": "asphalt-a.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 581614,
+      "category": "ground"
+    },
+    {
+      "file": "asphalt-b.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 524726,
+      "category": "ground"
+    },
+    {
+      "file": "billboard-apex-tires.webp",
+      "w": 1024,
+      "h": 512,
+      "bytes": 188568,
+      "category": "billboard"
+    },
+    {
+      "file": "billboard-city-auto.webp",
+      "w": 1024,
+      "h": 512,
+      "bytes": 188632,
+      "category": "billboard"
+    },
+    {
+      "file": "billboard-drift.webp",
+      "w": 1024,
+      "h": 512,
+      "bytes": 241994,
+      "category": "billboard"
+    },
+    {
+      "file": "billboard-neon-motel.webp",
+      "w": 1024,
+      "h": 512,
+      "bytes": 180330,
+      "category": "billboard"
+    },
+    {
+      "file": "billboard-night-diner.webp",
+      "w": 1024,
+      "h": 512,
+      "bytes": 177310,
+      "category": "billboard"
+    },
+    {
+      "file": "billboard-turbo.webp",
+      "w": 1024,
+      "h": 512,
+      "bytes": 190028,
+      "category": "billboard"
+    },
+    {
+      "file": "brake-disc.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 455046,
+      "category": "car-detail"
+    },
+    {
+      "file": "brick-dark.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 448848,
+      "category": "wall"
+    },
+    {
+      "file": "brick-red.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 460758,
+      "category": "wall"
+    },
+    {
+      "file": "carbon-fiber.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 314132,
+      "category": "interior"
+    },
+    {
+      "file": "cinderblock.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 425592,
+      "category": "wall"
+    },
+    {
+      "file": "cloud-a.webp",
+      "w": 1024,
+      "h": 512,
+      "bytes": 68234,
+      "category": "sprite"
+    },
+    {
+      "file": "cloud-b.webp",
+      "w": 1024,
+      "h": 512,
+      "bytes": 61680,
+      "category": "sprite"
+    },
+    {
+      "file": "cloud-c.webp",
+      "w": 1024,
+      "h": 512,
+      "bytes": 69244,
+      "category": "sprite"
+    },
+    {
+      "file": "concrete-sidewalk.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 431446,
+      "category": "ground"
+    },
+    {
+      "file": "concrete-worn.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 425156,
+      "category": "ground"
+    },
+    {
+      "file": "dirt.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 429572,
+      "category": "ground"
+    },
+    {
+      "file": "fabric-sofa.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 482506,
+      "category": "interior"
+    },
+    {
+      "file": "facade-brick-emis.webp",
+      "w": 2048,
+      "h": 2048,
+      "bytes": 36474,
+      "category": "facade-emissive"
+    },
+    {
+      "file": "facade-brick.webp",
+      "w": 2048,
+      "h": 2048,
+      "bytes": 1864564,
+      "category": "facade"
+    },
+    {
+      "file": "facade-brownstone-emis.webp",
+      "w": 2048,
+      "h": 2048,
+      "bytes": 35822,
+      "category": "facade-emissive"
+    },
+    {
+      "file": "facade-brownstone.webp",
+      "w": 2048,
+      "h": 2048,
+      "bytes": 1800462,
+      "category": "facade"
+    },
+    {
+      "file": "facade-concrete-emis.webp",
+      "w": 2048,
+      "h": 2048,
+      "bytes": 24294,
+      "category": "facade-emissive"
+    },
+    {
+      "file": "facade-concrete.webp",
+      "w": 2048,
+      "h": 2048,
+      "bytes": 1830554,
+      "category": "facade"
+    },
+    {
+      "file": "facade-glass-emis.webp",
+      "w": 2048,
+      "h": 2048,
+      "bytes": 39006,
+      "category": "facade-emissive"
+    },
+    {
+      "file": "facade-glass.webp",
+      "w": 2048,
+      "h": 2048,
+      "bytes": 1641862,
+      "category": "facade"
+    },
+    {
+      "file": "facade-hotel-emis.webp",
+      "w": 2048,
+      "h": 2048,
+      "bytes": 37174,
+      "category": "facade-emissive"
+    },
+    {
+      "file": "facade-hotel.webp",
+      "w": 2048,
+      "h": 2048,
+      "bytes": 1922100,
+      "category": "facade"
+    },
+    {
+      "file": "facade-office-emis.webp",
+      "w": 2048,
+      "h": 2048,
+      "bytes": 38886,
+      "category": "facade-emissive"
+    },
+    {
+      "file": "facade-office.webp",
+      "w": 2048,
+      "h": 2048,
+      "bytes": 1715800,
+      "category": "facade"
+    },
+    {
+      "file": "facade-stone-emis.webp",
+      "w": 2048,
+      "h": 2048,
+      "bytes": 25746,
+      "category": "facade-emissive"
+    },
+    {
+      "file": "facade-stone.webp",
+      "w": 2048,
+      "h": 2048,
+      "bytes": 1868552,
+      "category": "facade"
+    },
+    {
+      "file": "facade-warehouse-emis.webp",
+      "w": 2048,
+      "h": 2048,
+      "bytes": 33028,
+      "category": "facade-emissive"
+    },
+    {
+      "file": "facade-warehouse.webp",
+      "w": 2048,
+      "h": 2048,
+      "bytes": 1794824,
+      "category": "facade"
+    },
+    {
+      "file": "foliage-bush.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 205834,
+      "category": "sprite"
+    },
+    {
+      "file": "foliage-tree.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 261454,
+      "category": "sprite"
+    },
+    {
+      "file": "garage-floor.webp",
+      "w": 2048,
+      "h": 2048,
+      "bytes": 1767854,
+      "category": "interior"
+    },
+    {
+      "file": "garage-wall.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 469794,
+      "category": "wall"
+    },
+    {
+      "file": "glow-soft.webp",
+      "w": 512,
+      "h": 512,
+      "bytes": 23022,
+      "category": "sprite"
+    },
+    {
+      "file": "grass-a.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 571784,
+      "category": "ground"
+    },
+    {
+      "file": "grass-b.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 597388,
+      "category": "ground"
+    },
+    {
+      "file": "grass-tuft.webp",
+      "w": 512,
+      "h": 512,
+      "bytes": 115670,
+      "category": "sprite"
+    },
+    {
+      "file": "gravel.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 560060,
+      "category": "ground"
+    },
+    {
+      "file": "grille-mesh.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 511510,
+      "category": "car-detail"
+    },
+    {
+      "file": "headlight-lens.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 339218,
+      "category": "car-detail"
+    },
+    {
+      "file": "leather.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 464244,
+      "category": "interior"
+    },
+    {
+      "file": "marble.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 357824,
+      "category": "interior"
+    },
+    {
+      "file": "metal-panel.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 381522,
+      "category": "wall"
+    },
+    {
+      "file": "paint-flake.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 798708,
+      "category": "car-detail"
+    },
+    {
+      "file": "poster-midnight.webp",
+      "w": 1024,
+      "h": 512,
+      "bytes": 186942,
+      "category": "billboard"
+    },
+    {
+      "file": "poster-route.webp",
+      "w": 1024,
+      "h": 512,
+      "bytes": 190214,
+      "category": "billboard"
+    },
+    {
+      "file": "rain-splash.webp",
+      "w": 512,
+      "h": 512,
+      "bytes": 80096,
+      "category": "sprite"
+    },
+    {
+      "file": "roof-gravel.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 590126,
+      "category": "ground"
+    },
+    {
+      "file": "roof-metal.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 390052,
+      "category": "ground"
+    },
+    {
+      "file": "rug-pattern.webp",
+      "w": 1024,
+      "h": 768,
+      "bytes": 367428,
+      "category": "interior"
+    },
+    {
+      "file": "seat-fabric.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 463882,
+      "category": "car-detail"
+    },
+    {
+      "file": "smoke-puff.webp",
+      "w": 512,
+      "h": 512,
+      "bytes": 29854,
+      "category": "sprite"
+    },
+    {
+      "file": "stucco.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 436860,
+      "category": "wall"
+    },
+    {
+      "file": "taillight-lens.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 339954,
+      "category": "car-detail"
+    },
+    {
+      "file": "tile-bath.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 289482,
+      "category": "interior"
+    },
+    {
+      "file": "tire-sidewall.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 393226,
+      "category": "car-detail"
+    },
+    {
+      "file": "tire-tread.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 483256,
+      "category": "car-detail"
+    },
+    {
+      "file": "wood-floor.webp",
+      "w": 1024,
+      "h": 1024,
+      "bytes": 434062,
+      "category": "interior"
+    }
+  ],
+  "count": 65,
+  "total_bytes": 33155884,
+  "total_mb": 33.16
+}

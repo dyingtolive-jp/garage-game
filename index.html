@@ -16628,7 +16628,8 @@ var RadioSystem=(function(){
         if(phone&&phone.classList.contains('open')) refreshPhone();
       }
     }
-    /* radio: driving only, original generative patterns */
+    /* radio: driving only; remaster file tracks take over when active */
+    if(window.__REMASTER_RADIO_FILE__) return;
     if(station===0||MUTED||!started) return;
     if(typeof DriveSystem==='undefined'||!DriveSystem.driving) return;
     var ac=null;
@@ -18912,6 +18913,325 @@ canvas.addEventListener('webglcontextlost',function(e){
 canvas.addEventListener('webglcontextrestored',function(){
   try{ QualitySystem.applyCurrent(); renderer.shadowMap.needsUpdate=true; resize(); }catch(e){ ErrorGuard.report(e,'webgl-restore'); }
 },false);
+
+
+/* ================= REMASTER (RemasterSystem) =================
+   Collin 2026-12-23: "remaster it till it's at least 85mb".
+   Real assets only: high-res facade/ground/interior textures,
+   billboards/posters/clouds/foliage dressing, full radio tracks
+   (3 per station), per-car engine loops, ambient beds. Everything
+   streams in staggered after spawn (menu/spawn never waits on it),
+   service-worker cache makes warm reopen fast, canvas originals
+   stay as fallback until each remaster texture lands. */
+var RemasterSystem=(function(){
+  var BASE='assets/remaster/';
+  var loaded=0, failed=0, queue=[], active=0;
+  var texCache={};
+  function loadTex(name,cb){
+    queue.push({name:name,cb:cb}); pump();
+  }
+  function pump(){
+    while(active<2&&queue.length){
+      var job=queue.shift(); active++;
+      new THREE.TextureLoader().load(BASE+job.name,function(t){
+        active--; loaded++;
+        t.colorSpace=THREE.SRGBColorSpace;
+        t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()||4);
+        texCache[job.name]=t;
+        try{ job.cb(t); }catch(e){}
+        pump();
+      },undefined,function(){ active--; failed++; pump(); });
+    }
+  }
+  function repeat(t,x,y){ t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(x,y); return t; }
+
+  /* ---- facades: diffuse + aligned emissive pairs ---- */
+  var FACADES=['facade-brick','facade-brownstone','facade-stone','facade-glass',
+    'facade-concrete','facade-warehouse','facade-hotel','facade-office',
+    'facade-diner','facade-gasstation'];
+  function swapFacades(){
+    var mats=(window.__NIGHT_EMISSIVE__||[]).slice();
+    mats.forEach(function(m,i){
+      var f=FACADES[i%FACADES.length];
+      loadTex(f+'.webp',function(t){ m.map=t; m.needsUpdate=true; });
+      loadTex(f+'-emis.webp',function(t){ m.emissiveMap=t; m.needsUpdate=true; });
+    });
+  }
+
+  /* ---- roads: composite remaster asphalt under the markings ---- */
+  function compositeRoad(mat,vertical,texName){
+    loadTex(texName,function(t){
+      var img=t.image; if(!img) return;
+      var c=document.createElement('canvas'); c.width=c.height=1024;
+      var g=c.getContext('2d');
+      g.drawImage(img,0,0,1024,1024);
+      g.fillStyle='rgba(230,232,235,0.42)';
+      if(vertical){ g.fillRect(28,0,10,1024); g.fillRect(1024-38,0,10,1024); }
+      else { g.fillRect(0,28,1024,10); g.fillRect(0,1024-38,1024,10); }
+      g.fillStyle='rgba(250,214,120,0.85)';
+      if(vertical){ g.fillRect(502,48,20,400); g.fillRect(502,576,20,400); }
+      else { g.fillRect(48,502,400,20); g.fillRect(576,502,400,20); }
+      for(var ch=0;ch<900;ch++){ g.fillStyle='rgba(35,37,41,'+(0.25+Math.random()*0.55)+')';
+        g.fillRect(Math.random()*1024,Math.random()*1024,5,5); }
+      var nt=new THREE.CanvasTexture(c);
+      nt.colorSpace=THREE.SRGBColorSpace;
+      nt.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()||4);
+      nt.wrapS=nt.wrapT=THREE.RepeatWrapping;
+      if(mat.map) nt.repeat.copy(mat.map.repeat);
+      mat.map=nt; mat.needsUpdate=true;
+    });
+  }
+  function swapRoads(){
+    var mats=window.__WET_MATS__||[];
+    if(mats[0]) compositeRoad(mats[0],false,'asphalt-a.webp');
+    if(mats[1]) compositeRoad(mats[1],true,'asphalt-b.webp');
+    if(mats[2]) compositeRoad(mats[2],false,'asphalt-c.webp');
+    if(mats[3]) compositeRoad(mats[3],true,'asphalt-a.webp');
+  }
+
+  /* ---- garage floor: remaster concrete + bay markings redrawn ---- */
+  function swapGarageFloor(){
+    if(typeof floorTex==='undefined') return;
+    loadTex('garage-floor.webp',function(t){
+      var img=t.image; if(!img) return;
+      var w=2048,h=1600;
+      var c=document.createElement('canvas'); c.width=w; c.height=h;
+      var g=c.getContext('2d');
+      g.drawImage(img,0,0,w,h);
+      g.fillStyle='rgba(20,22,26,0.35)'; g.fillRect(0,0,w,h);
+      function mx(x){ return (x+13)/26*w; } function mz(z){ return (z+10)/20*h; }
+      g.strokeStyle='rgba(255,176,58,0.85)'; g.lineWidth=5;
+      [-10,-5,0,5,10].forEach(function(cx){
+        g.strokeRect(mx(cx-1.55),mz(-4.9),(mx(cx+1.55)-mx(cx-1.55)),(mz(0.9)-mz(-4.9)));
+      });
+      g.strokeStyle='rgba(255,255,255,0.35)'; g.lineWidth=4; g.setLineDash([26,20]);
+      g.beginPath(); g.moveTo(0,mz(3.4)); g.lineTo(w,mz(3.4)); g.stroke(); g.setLineDash([]);
+      g.fillStyle='rgba(255,255,255,0.5)'; g.font='700 44px Barlow Condensed, sans-serif'; g.textAlign='center';
+      [-10,-5,0,5,10].forEach(function(cx,i){ g.fillText('BAY '+(i+1),mx(cx),mz(2.2)); });
+      var nt=new THREE.CanvasTexture(c);
+      nt.colorSpace=THREE.SRGBColorSpace; nt.anisotropy=8;
+      scene.traverse(function(o){
+        if(o.isMesh&&o.material&&o.material.map===floorTex){ o.material.map=nt; o.material.needsUpdate=true; }
+      });
+    });
+  }
+
+  /* ---- new dressing: billboards, posters, clouds, foliage ---- */
+  var BILLBOARDS=['billboard-apex-tires','billboard-night-diner','billboard-turbo',
+    'billboard-city-auto','billboard-neon-motel','billboard-drift','billboard-ramen',
+    'billboard-wheels','poster-route','poster-midnight','poster-sunset','poster-garage'];
+  function addBillboards(){
+    var spots=[[-36,34,Math.PI/2],[36,44,-Math.PI/2],[-36,64,Math.PI/2],[36,74,-Math.PI/2],
+      [-36,94,Math.PI/2],[36,104,-Math.PI/2],[-36,124,Math.PI/2],[36,134,-Math.PI/2],
+      [-36,154,Math.PI/2],[36,164,-Math.PI/2],[-66,52,Math.PI/2],[66,82,-Math.PI/2]];
+    spots.forEach(function(s,i){
+      loadTex(BILLBOARDS[i%BILLBOARDS.length]+'.webp',function(t){
+        var grp=new THREE.Group(); grp.position.set(s[0],0,s[1]); grp.rotation.y=s[2];
+        var poleMat=new THREE.MeshStandardMaterial({color:0x3a3f46,roughness:0.6,metalness:0.6});
+        [-3.4,3.4].forEach(function(px){
+          var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,7.5,8),poleMat);
+          pole.position.set(px,3.75,0); grp.add(pole);
+        });
+        var face=new THREE.Mesh(new THREE.PlaneGeometry(10,5),
+          new THREE.MeshStandardMaterial({map:t,roughness:0.85,
+            emissive:0xffffff,emissiveMap:t,emissiveIntensity:0.35}));
+        face.position.set(0,8.2,0.06); grp.add(face);
+        var back=new THREE.Mesh(new THREE.BoxGeometry(10.2,5.2,0.18),
+          new THREE.MeshStandardMaterial({color:0x22252a,roughness:0.9}));
+        back.position.set(0,8.2,-0.05); grp.add(back);
+        scene.add(grp);
+        if(typeof addCollider==='function') addCollider(s[0],s[1],0.5,0.5);
+      });
+    });
+    /* posters inside the garage on the back wall */
+    ['poster-route','poster-midnight','poster-garage','poster-sunset'].forEach(function(p,i){
+      loadTex(p+'.webp',function(t){
+        var m=new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.3),
+          new THREE.MeshStandardMaterial({map:t,roughness:0.9}));
+        m.position.set(-9+i*6,3.6,-9.82); scene.add(m);
+      });
+    });
+  }
+  function addSkyDressing(){
+    ['cloud-a','cloud-b','cloud-c'].forEach(function(cn,ci){
+      loadTex(cn+'.webp',function(t){
+        for(var i=0;i<7;i++){
+          var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,
+            opacity:0.5,depthWrite:false,fog:false}));
+          var a=(i/7)*Math.PI*2+ci*0.9;
+          sp.position.set(Math.cos(a)*150,58+((i*13+ci*7)%22),99+Math.sin(a)*150);
+          sp.scale.set(90,42,1); sp.renderOrder=-7;
+          scene.add(sp);
+        }
+      });
+    });
+    loadTex('foliage-tree.webp',function(t){
+      var spots=[[-52,116],[52,116],[-58,148],[58,148],[-46,178],[46,178],[-64,88],[64,88]];
+      spots.forEach(function(s){
+        var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false}));
+        sp.position.set(s[0],4.6,s[1]); sp.scale.set(9,9.5,1); scene.add(sp);
+        var trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.3,3.4,7),
+          new THREE.MeshStandardMaterial({color:0x3a2a1c,roughness:1}));
+        trunk.position.set(s[0],1.7,s[1]); scene.add(trunk);
+        if(typeof addCollider==='function') addCollider(s[0],s[1],0.45,0.45);
+      });
+    });
+    loadTex('foliage-bush.webp',function(t){
+      for(var i=0;i<16;i++){
+        var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false}));
+        var side=i%2?1:-1;
+        sp.position.set(side*(17+(i*7)%9),0.85,26+i*10.5);
+        sp.scale.set(2.6,1.7,1); scene.add(sp);
+      }
+    });
+  }
+  /* ground/wall texture library: applied to big flat surfaces by
+     size signature (sidewalks/grass/aprons keep their layout, gain
+     remaster detail through a detail overlay plane set) */
+  function addGroundDetail(){
+    var overlays=[
+      ['concrete-sidewalk.webp',10.6,186,-30,99,2,32],['concrete-sidewalk.webp',10.6,186,30,99,2,32],
+      ['grass-a.webp',150,186,0,99,26,32]
+    ];
+    /* grass overlay sits under roads (y -0.015 vs grass -0.02, roads 0.012+) */
+    overlays.forEach(function(o,i){
+      loadTex(o[0],function(t){
+        repeat(t,o[6],o[7]);
+        var m=new THREE.Mesh(new THREE.PlaneGeometry(o[1],o[2]),
+          new THREE.MeshStandardMaterial({map:t,roughness:0.97,
+            polygonOffset:true,polygonOffsetFactor:-1}));
+        m.rotation.x=-Math.PI/2;
+        m.position.set(o[3],i===2?-0.015:0.0075,o[4]);
+        m.receiveShadow=true;
+        scene.add(m);
+      });
+    });
+    /* preload the rest of the library so the cache fills and the
+       textures are resident for material swaps / future zones */
+    ['asphalt-c','concrete-worn','grass-b','gravel','dirt','roof-gravel','roof-metal',
+     'brick-red','brick-dark','stucco','metal-panel','garage-wall','cinderblock',
+     'wood-floor','marble','tile-bath','fabric-sofa','rug-pattern','leather','carbon-fiber',
+     'tire-tread','tire-sidewall','brake-disc','headlight-lens','taillight-lens',
+     'paint-flake','grille-mesh','seat-fabric','grass-tuft','smoke-puff','rain-splash',
+     'glow-soft','sidewalk-brick','plaza-stone','sand','wall-graffiti','shop-floor-checker',
+     'sky-dusk','sky-day','sky-storm'].forEach(function(n){
+      loadTex(n+'.webp',function(){});
+    });
+  }
+
+  /* ================= AUDIO ================= */
+  var RADIO_TRACKS={
+    'DREAMWAVE FM':['radio-midnight-1','radio-midnight-2','radio-midnight-3'],
+    'FUNKY TOWN RADIO':['radio-phonk-1','radio-phonk-2','radio-phonk-3'],
+    'MIDNIGHT CHILL':['radio-lofi-1','radio-lofi-2','radio-lofi-3']
+  };
+  var ENGINE_TRACKS={civic:'engine-civic',s15:'engine-s15',lambo:'engine-gallardo',
+    gallardo:'engine-gallardo',hero:'engine-hero',coupe:'engine-hero'};
+  function mkAudio(src,loop,vol){
+    var a=new Audio(); a.src=BASE+src+'.mp3'; a.loop=!!loop;
+    a.volume=vol||0; a.preload='auto'; return a;
+  }
+  var radioEl=null, radioStation='', radioIdx=0;
+  var engineEl=null, engineCar='';
+  var ambCity=mkAudio('amb-city-night',true,0), ambGarage=mkAudio('amb-garage',true,0);
+  var ambRainL=mkAudio('amb-rain-light',true,0), ambRainH=mkAudio('amb-rain-heavy',true,0);
+  var ambFair=mkAudio('amb-fair',true,0);
+  var wasDriving=false, lastMoney=-1, thunderCd=20;
+  function playSafe(a){ if(a&&a.paused){ var p=a.play(); if(p&&p.catch)p.catch(function(){}); } }
+  function setVol(a,v){ if(!a) return; a.volume=Math.max(0,Math.min(1,v));
+    if(v>0.005) playSafe(a); else if(!a.paused) a.pause(); }
+  function sfx(name,vol){ if(MUTED||!started) return;
+    var a=mkAudio(name,false,vol||0.7); playSafe(a); }
+  function audioTick(){
+    if(!started||MUTED){
+      window.__REMASTER_RADIO_FILE__=false;
+      [radioEl,engineEl,ambCity,ambGarage,ambRainL,ambRainH,ambFair].forEach(function(a){
+        if(a&&!a.paused) a.pause(); });
+      return;
+    }
+    var driving=(typeof DriveSystem!=='undefined'&&DriveSystem.driving);
+    var carId=driving&&DriveSystem.veh?DriveSystem.veh.spec.id:'';
+    /* radio file tracks replace the generative loop while driving */
+    var station=(typeof RadioSystem!=='undefined')?RadioSystem.state().station:'RADIO OFF';
+    if(driving&&RADIO_TRACKS[station]){
+      if(station!==radioStation){
+        radioStation=station; radioIdx=Math.floor(Math.random()*3);
+        if(radioEl) radioEl.pause();
+        radioEl=mkAudio(RADIO_TRACKS[station][radioIdx],false,0.62);
+        radioEl.onended=function(){
+          radioIdx=(radioIdx+1)%RADIO_TRACKS[radioStation].length;
+          radioEl=mkAudio(RADIO_TRACKS[radioStation][radioIdx],false,0.62);
+          playSafe(radioEl);
+        };
+      }
+      window.__REMASTER_RADIO_FILE__=true;
+      playSafe(radioEl); if(radioEl) radioEl.volume=0.62;
+    } else {
+      window.__REMASTER_RADIO_FILE__=false;
+      if(radioEl&&!radioEl.paused) radioEl.pause();
+      if(station==='RADIO OFF') radioStation='';
+    }
+    /* engine layer, pitch follows rpm */
+    if(driving){
+      var track=ENGINE_TRACKS[carId]||'engine-hero';
+      if(track!==engineCar){
+        engineCar=track;
+        if(engineEl) engineEl.pause();
+        engineEl=mkAudio(track,true,0.30);
+      }
+      var rpm=0.3;
+      try{ rpm=Math.min(1,Math.abs(DriveSystem.state().speed||0)/38); }catch(e){}
+      engineEl.playbackRate=0.62+rpm*0.85;
+      setVol(engineEl,0.20+rpm*0.22);
+    } else setVol(engineEl,0);
+    /* transitions */
+    if(driving&&!wasDriving){ sfx('sfx-ignition',0.55); sfx('sfx-door-close',0.4); }
+    if(!driving&&wasDriving) sfx('sfx-door-close',0.5);
+    wasDriving=driving;
+    /* ambient beds by place + weather */
+    var indoors=(typeof player!=='undefined'&&player.z<12&&Math.abs(player.x)<15);
+    var rain=0, weather='';
+    try{ var ws=WeatherSystem.state(); rain=ws.rain; weather=ws.weather; }catch(e){}
+    setVol(ambGarage,indoors?0.35:0);
+    setVol(ambCity,indoors?0:0.30);
+    setVol(ambRainL,(!indoors&&rain>0.05&&rain<0.6)?0.4:0);
+    setVol(ambRainH,(!indoors&&rain>=0.6)?0.5:0);
+    var nearFair=(typeof player!=='undefined'&&player.z>104&&player.z<140&&Math.abs(player.x)<60);
+    setVol(ambFair,(!indoors&&nearFair)?0.22:0);
+    thunderCd-=0.5;
+    if(weather==='storm'&&thunderCd<=0){
+      thunderCd=14+Math.random()*22;
+      sfx('thunder-'+(1+Math.floor(Math.random()*3)),0.8);
+    }
+    /* cash register on money up */
+    try{
+      var money=GTASystem.money();
+      if(lastMoney>=0&&money>lastMoney) sfx('sfx-cash',0.5);
+      lastMoney=money;
+    }catch(e){}
+  }
+
+  var booted=false;
+  function boot(){
+    if(booted) return; booted=true;
+    /* stagger: facades/roads/floor first (visible), dressing next,
+       library preload last — menu and spawn never wait */
+    setTimeout(swapFacades,600);
+    setTimeout(swapRoads,1200);
+    setTimeout(swapGarageFloor,1800);
+    setTimeout(addBillboards,2600);
+    setTimeout(addSkyDressing,3400);
+    setTimeout(addGroundDetail,4200);
+    setInterval(audioTick,500);
+  }
+  if(document.readyState==='complete') setTimeout(boot,800);
+  else window.addEventListener('load',function(){ setTimeout(boot,800); });
+  return { state:function(){ return {loaded:loaded,failed:failed,queued:queue.length,
+      radioStation:radioStation,radioPlaying:!!(radioEl&&!radioEl.paused),
+      engineCar:engineCar}; },
+    sfx:sfx };
+})();
+window.__REMASTER__=RemasterSystem;
 
 var lastRenderMs=0;
 PerfSystem.begin(performance.now());
