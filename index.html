@@ -27,6 +27,16 @@ try{
      ||window.matchMedia('(display-mode: fullscreen)').matches)
     document.documentElement.className+=' standalone';
 }catch(e){}
+/* cache layer: after the first load the game lives on the phone,
+   so reopening skips the download and works offline. The page
+   itself stays network-first in the worker, so new builds land. */
+try{
+  if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+    window.addEventListener('load',function(){
+      navigator.serviceWorker.register('sw.js').catch(function(){});
+    });
+  }
+}catch(e){}
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
