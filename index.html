@@ -3244,7 +3244,7 @@ function buildCar(spec){
   [1,-1].forEach(function(sd){
     var cone=new THREE.Mesh(new THREE.ConeGeometry(0.85,3.0,20,1,true),
       new THREE.MeshBasicMaterial({color:0xffe9b0,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
-    cone.rotation.x=Math.PI/2+0.1; cone.position.set(sd*(W/2-0.36),0.52,L/2+1.55); cone.renderOrder=5; g.add(cone);
+    cone.rotation.x=-Math.PI/2+0.1; /* apex at lamp, opens forward; was apex-forward = glare backwards */ cone.position.set(sd*(W/2-0.36),0.52,L/2+1.55); cone.renderOrder=5; g.add(cone);
     cone.visible=false; beams.push(cone);
   });
   var pool=new THREE.Mesh(new THREE.CircleGeometry(1.5,22),
@@ -3423,7 +3423,7 @@ function buildRealCar(spec){
   [1,-1].forEach(function(sd){
     var cone=new THREE.Mesh(new THREE.ConeGeometry(0.85,3.0,20,1,true),
       new THREE.MeshBasicMaterial({color:0xffe9b0,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
-    cone.rotation.x=Math.PI/2+0.1; cone.position.set(sd*(spec.W/2-0.36),0.52,spec.L/2+1.55); cone.renderOrder=5; g.add(cone);
+    cone.rotation.x=-Math.PI/2+0.1; /* apex at lamp, opens forward; was apex-forward = glare backwards */ cone.position.set(sd*(spec.W/2-0.36),0.52,spec.L/2+1.55); cone.renderOrder=5; g.add(cone);
     cone.visible=false; beams.push(cone);
   });
   var pool=new THREE.Mesh(new THREE.CircleGeometry(1.5,22),
@@ -3677,7 +3677,7 @@ function buildGLBCar(spec){
   [1,-1].forEach(function(sd){
     var cone=new THREE.Mesh(new THREE.ConeGeometry(0.85,3.0,20,1,true),
       new THREE.MeshBasicMaterial({color:0xffe9b0,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
-    cone.rotation.x=Math.PI/2+0.1; cone.position.set(sd*(spec.W/2-0.36),0.52,spec.L/2+1.55); cone.renderOrder=5; g.add(cone);
+    cone.rotation.x=-Math.PI/2+0.1; /* apex at lamp, opens forward; was apex-forward = glare backwards */ cone.position.set(sd*(spec.W/2-0.36),0.52,spec.L/2+1.55); cone.renderOrder=5; g.add(cone);
     cone.visible=false; beams.push(cone);
   });
   var pool=new THREE.Mesh(new THREE.CircleGeometry(1.5,22),
@@ -3915,7 +3915,7 @@ function buildHeroCar(spec){
   [1,-1].forEach(function(sd){
     var cone=new THREE.Mesh(new THREE.ConeGeometry(0.85,3.0,20,1,true),
       new THREE.MeshBasicMaterial({color:0xffe9b0,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
-    cone.rotation.x=Math.PI/2+0.1; cone.position.set(sd*(spec.W/2-0.36),0.52,spec.L/2+1.55); cone.renderOrder=5; g.add(cone);
+    cone.rotation.x=-Math.PI/2+0.1; /* apex at lamp, opens forward; was apex-forward = glare backwards */ cone.position.set(sd*(spec.W/2-0.36),0.52,spec.L/2+1.55); cone.renderOrder=5; g.add(cone);
     cone.visible=false; beams.push(cone);
   });
   var pool=new THREE.Mesh(new THREE.CircleGeometry(1.5,22),
@@ -12182,6 +12182,8 @@ var DriveSystem={
     if(veh.headMat) veh.headMat.emissiveIntensity=darkOut?2.46:0.06;
     if(veh.tailMat&&!Array.isArray(veh.tailMat)) veh.tailMat.emissiveIntensity=darkOut?1.85:0.35;
     if(veh.beams) veh.beams.forEach(function(b){ b.material.opacity=darkOut?0.10:0; b.visible=darkOut; });
+    if(veh.glowMats) veh.glowMats.forEach(function(m){ m.opacity=darkOut?0.85:0; });
+    if(veh.pool){ veh.pool.material.opacity=darkOut?0.16:0; veh.pool.visible=darkOut; }
     try{ this._audio=startEngineAudio({id:veh.spec.id,idleHz:veh.spec.idleHz||55,crankHz:veh.spec.crankHz||30}); }
     catch(e){ this._audio=null; }
     player.x=veh.group.position.x; player.z=veh.group.position.z;
@@ -17931,8 +17933,9 @@ var PlayerCharSystem=(function(){
     /* the follow distance he had before getting in must not
        carry over: at full stretch the first foot frame put
        the camera inside the car he just left, looking out
-       through it while it pulled in */
-    camDist=2.7;
+       through it while it pulled in. 1.35 matches where the
+       get-out camera swing lands, so hand-off doesn't jump */
+    camDist=1.35;
     mode='foot';
     if(c.grp.parent!==scene) scene.add(c.grp);
     c.blob.visible=true; c.grp.visible=true;
@@ -18191,6 +18194,17 @@ var PlayerCharSystem=(function(){
         rigDoor(veh,anim.side,0);
         SfxSystem.play('carDoorClose');
         veh._exitPoint={x:anim.away.x,z:anim.away.z};
+        /* land the lens exactly where cameraFoot will put it
+           (behind him toward the car, looking out the door).
+           The eased swing only covered ~74% of the distance in
+           the 0.4 s step phase, so at hand-off the camera was
+           still side/front-on and the foot camera snapped
+           across him — look and walk read inverted/backwards
+           (Collin, 2026-12-24). */
+        var sX=anim.side*Math.cos(h), sZ=-anim.side*Math.sin(h);
+        var rX=-sZ, rZ=sX;
+        camera.position.set(anim.away.x-sX*1.35+rX*0.28,1.97,anim.away.z-sZ*1.35+rZ*0.28);
+        camera.lookAt(anim.away.x+sX*1.6+rX*0.12,0.85,anim.away.z+sZ*1.6+rZ*0.12);
         var done2=anim.done; anim=null; // mode stays 'exit' so onFoot keeps his door-facing heading
         done2();
         poseStand(c); syncFoot(0);
@@ -18326,19 +18340,26 @@ var PlayerCharSystem=(function(){
     var ty=2.05, c=active();
     var lx=(gp.x+c.grp.position.x)/2, lz=(gp.z+c.grp.position.z)/2;
     if(mode==='exit'&&anim.phase==='step'&&anim.away){
-      /* Swing round behind him while he steps clear, so the
-         hand-off to the foot camera is continuous. The old
-         cut — side view of the door one frame, over-the-
-         shoulder facing the opposite way the next — flipped
-         the world 180° at the exact moment control returned,
-         and the first step read as walking backwards. */
+      /* Swing round behind him while he steps clear, landing
+         exactly where cameraFoot will put the lens (behind him
+         toward the car, looking out the door), so the hand-off
+         is continuous — no flip, no snap. The previous target
+         sat INSIDE the car looking out; when the ease hadn't
+         finished by hand-off the foot camera teleported across
+         him and look/walk read inverted (Collin, 2026-12-24).
+         outDir is the door-facing he ends up with; rightDir
+         matches cameraFoot's shoulder offset sign. */
       var u=ease(Math.min(1,anim.t/0.38));
-      var bx=anim.away.x-sideX*3.1, bz=anim.away.z-sideZ*3.1;
-      tx+=(bx-tx)*u; tz+=(bz-tz)*u; ty+=(1.95-ty)*u;
-      lx+=((c.grp.position.x+sideX*1.4)-lx)*u;
-      lz+=((c.grp.position.z+sideZ*1.4)-lz)*u;
+      var outX=sideX, outZ=sideZ;
+      var rightX=-outZ, rightZ=outX;
+      var bx=anim.away.x-outX*1.35+rightX*0.28, bz=anim.away.z-outZ*1.35+rightZ*0.28;
+      tx+=(bx-tx)*u; tz+=(bz-tz)*u; ty+=(1.97-ty)*u;
+      lx+=((anim.away.x+outX*1.6+rightX*0.12)-lx)*u;
+      lz+=((anim.away.z+outZ*1.6+rightZ*0.12)-lz)*u;
     }
-    var k=1-Math.exp(-dt*3.4);
+    /* exit step phase is only 0.4 s: ease hard so the swing
+       actually arrives behind him before hand-off */
+    var k=1-Math.exp(-dt*((mode==='exit'&&anim.phase==='step')?11:3.4));
     camera.position.x+=(tx-camera.position.x)*k;
     camera.position.z+=(tz-camera.position.z)*k;
     camera.position.y+=(ty-camera.position.y)*k;
@@ -19162,6 +19183,11 @@ function step(dt,t){
   // drain the look queue: hard cap per frame, excess is dropped — this
   // is the guarantee that no single glitchy move can whip the view
   if(BongSystem.active||sittingNow){ lookQueueX=0; lookQueueY=0; } // the hit / couch camera owns the frame
+  /* get-in/out scene: the anim camera owns the frame, so a look
+     drag during it must not rotate player.yaw invisibly — the
+     yaw then snapped back to the door facing at hand-off and
+     the whole look/walk read inverted for the first steps */
+  if(typeof DriveSystem!=='undefined'&&DriveSystem._anim){ lookQueueX=0; lookQueueY=0; }
   if(lookQueueX||lookQueueY){
     var qx=Math.max(-52,Math.min(52,lookQueueX)), qy=Math.max(-52,Math.min(52,lookQueueY));
     lookQueueX=0; lookQueueY=0;
