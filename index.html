@@ -916,11 +916,16 @@ var AssetSystem=(function(){
   }
   function finish(){ active--; pump(); }
   function succeed(group,gltf){
-    cache[group.url]=gltf; delete pending[group.url]; done+=group.jobs.length;
-    // build every delivery BEFORE running any callback: a first
-    // caller may reparent or extract nodes from its scene, and a
-    // later caller of the same file must still get the full model
-    var outs=group.jobs.map(function(job,i){ return i===0?gltf:clone(gltf); });
+    /* cache a PRISTINE clone, never the delivered original:
+       the first caller extracts nodes from its scene (traffic
+       wheels come out into steer/spin groups), and caching that
+       mutated original meant every later clone of the same file
+       arrived wheel-less — Collin's cop cars with no wheels
+       (2026-12-24). First caller keeps the original; everyone
+       else clones the untouched copy. */
+    var pristine=clone(gltf);
+    cache[group.url]=pristine; delete pending[group.url]; done+=group.jobs.length;
+    var outs=group.jobs.map(function(job,i){ return i===0?gltf:clone(pristine); });
     group.jobs.forEach(function(job,i){
       if(job.onLoad){ try{ job.onLoad(outs[i]); }catch(e){ ErrorGuard.report(e,'asset-callback'); } }
     });
@@ -2667,6 +2672,73 @@ var ppCivic=photoPoster('assets/poster-civic.webp',2.2,1.54);
 ppCivic.position.set(0,1.98,-GAR.D/2+0.06);
 var ppGal=photoPoster('assets/poster-gallardo.webp',2.6,1.95);
 ppGal.position.set(4.6,2.85,-GAR.D/2+0.06);
+
+/* ---- tuning banners (Collin 2026-12-24): ~15 JDM/tuning-shop
+   banners in the 1320 / Falken / Moon Eyes spirit — every name
+   and mark invented here, no real logos copied. Canvas-drawn,
+   one small texture each, hung high on the back + side walls
+   clear of the neon, posters and bay doors. ---- */
+(function(){
+  var BRANDS=[
+    ['1325','STREET RACING','#101014','#ffb03a','num'],
+    ['MOONLIT','SPEED SHOP','#f4ead2','#20242c','moon'],
+    ['APEX GRIP','TIRES','#0d3b8c','#ffffff','stripe'],
+    ['SNAIL POWER','TURBO SYSTEMS','#16161c','#ff5a3c','snail'],
+    ['SLIDE SOCIETY','DRIFT DIVISION','#5c1031','#ffd7e6','stripe'],
+    ['BOOST CULT','EST. MIDNIGHT','#0c2b26','#7dffd4','num'],
+    ['KANSEI','FORGED WHEELS','#e8e9ea','#14161a','ring'],
+    ['NIGHT RUNNER','GARAGE','#111827','#8ab4ff','moon'],
+    ['TORQUE','MONSTER CO.','#3a0d0d','#ffb03a','stripe'],
+    ['LOWLIFE','SUSPENSION','#1c1c22','#c8ff3c','num'],
+    ['EXHAUST NOTE','TITANIUM WORKS','#23262b','#e8e9ea','ring'],
+    ['GRIP OR SLIP','RACE SUPPLY','#7a1f1f','#ffffff','stripe'],
+    ['MIDNIGHT','TUNING','#0a0a2e','#ff2e63','moon'],
+    ['REDLINE','SUPPLY CO.','#f2f2f2','#d8401f','num'],
+    ['CAMBER GANG','ALIGNMENT','#123524','#ffe28a','ring']
+  ];
+  function bannerTex(b){
+    var cv=document.createElement('canvas'); cv.width=512; cv.height=144;
+    var g=cv.getContext('2d');
+    g.fillStyle=b[2]; g.fillRect(0,0,512,144);
+    g.strokeStyle=b[3]; g.lineWidth=5; g.strokeRect(7,7,498,130);
+    if(b[4]==='stripe'){ g.fillStyle=b[3];
+      g.save(); g.translate(430,0); g.rotate(0.5); g.fillRect(0,-40,26,240); g.fillRect(40,-40,10,240); g.restore(); }
+    if(b[4]==='ring'){ g.strokeStyle=b[3]; g.lineWidth=9;
+      g.beginPath(); g.arc(452,72,42,0,Math.PI*2); g.stroke();
+      g.beginPath(); g.arc(452,72,14,0,Math.PI*2); g.stroke(); }
+    if(b[4]==='moon'){ g.fillStyle=b[3];
+      g.beginPath(); g.arc(452,72,40,0,Math.PI*2); g.fill();
+      g.fillStyle=b[2]; g.beginPath(); g.arc(470,60,34,0,Math.PI*2); g.fill(); }
+    if(b[4]==='snail'){ g.strokeStyle=b[3]; g.lineWidth=9;
+      g.beginPath(); g.arc(448,72,38,0,Math.PI*2); g.stroke();
+      g.beginPath(); g.arc(448,72,20,0,Math.PI*2); g.stroke();
+      g.beginPath(); g.arc(448,72,7,0,Math.PI*2); g.stroke(); }
+    if(b[4]==='num'){ g.fillStyle=b[3]; g.globalAlpha=0.25;
+      g.font='800 120px "Barlow Condensed","Arial Narrow",sans-serif';
+      g.textAlign='right'; g.fillText('///',505,118); g.globalAlpha=1; }
+    g.fillStyle=b[3]; g.textAlign='left';
+    g.font='italic 800 62px "Barlow Condensed","Arial Narrow",sans-serif';
+    g.fillText(b[0],26,72);
+    g.font='700 30px "Barlow Condensed","Arial Narrow",sans-serif';
+    g.fillText(b[1].split('').join(' '),28,116);
+    var t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4;
+    return t;
+  }
+  var spots=[];
+  [-10.5,-7,-3.5,0,3.5,7,10.5].forEach(function(x){ spots.push([x,4.55,-GAR.D/2+0.07,0]); });
+  [-7,-3.5,0,3.5,7].forEach(function(z){ spots.push([-GAR.W/2+0.07,4.3,z,Math.PI/2]); });
+  [-7.5,-4,-0.5].forEach(function(z){ spots.push([GAR.W/2-0.07,4.3,z,-Math.PI/2]); });
+  BRANDS.forEach(function(b,i){
+    var sp=spots[i]; if(!sp) return;
+    var tex=bannerTex(b);
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(3.1,0.87),
+      new THREE.MeshStandardMaterial({map:tex,roughness:0.85,
+        emissive:0xffffff,emissiveMap:tex,emissiveIntensity:0.22}));
+    m.position.set(sp[0],sp[1],sp[2]); m.rotation.y=sp[3];
+    m.name='tuning-banner'; scene.add(m);
+  });
+  window.__BANNERS__=BRANDS.length; // headless verification hook
+})();
 /* ---- a NEON SIGN on the right wall: a pink tube ring around
    AUTO / DREAM, drawn on a canvas with halo passes and a hot
    core, on an additive plane over a dark panel, with its own
@@ -13204,6 +13276,7 @@ var GTASystem=(function(){
     charge:function(n){ n=Math.max(0,Math.round(n)); if(n>money) n=money; money-=n; drawHUD(); return n; }, // pump/repair billing, no spend jingle
     copsList:function(){ return cops; },
     removeCop:function(c){ despawnCop(c); },
+    wreckCop:function(c){ var i=cops.indexOf(c); if(i>=0) cops.splice(i,1); }, // burnt wreck stays in the scene
     mapState:function(){ var a=mapAngles(); return {view:+a.view.toFixed(3),body:+a.body.toFixed(3),
       arrow:+angWrap(a.body-a.view).toFixed(3),scale:+mapScale.toFixed(2)}; }, // look-up dial, headless-checkable
     state:function(){ return {money:money,wanted:wanted,cops:cops.length,bust:Math.round(bustMeter*100)/100,
@@ -13286,15 +13359,28 @@ var GunSystem=(function(){
       setOut(true);
     },true);
   if(owned){ gunInter.point.set(999,0,999); }
-  /* viewmodel: rides the camera low-right while out */
-  camera.userData.zone='global'; // the viewmodel rides it across zone lines
+  /* the pistol is HELD by the character (Collin 2026-12-24:
+     "held by the character not on the side of the screen") —
+     no camera viewmodel. It parents to the active character's
+     body at his right hand, barrel forward; Sackboy's right
+     arm raises into an aim pose via PlayerCharSystem, and a
+     shot snaps his facing to the tap so the gun points where
+     the bullet goes. Parenting is re-checked per frame, so
+     character switches / model loads can't strand it. */
+  camera.userData.zone='global';
   scene.add(camera);
-  var viewGun=buildPistol();
-  viewGun.position.set(0.185,-0.155,-0.5);
-  viewGun.scale.setScalar(1.3);
-  viewGun.rotation.y=Math.PI+0.32; // barrel away, profile readable
-  viewGun.visible=false;
-  camera.add(viewGun);
+  var handGun=buildPistol();
+  handGun.scale.setScalar(1.25);
+  handGun.visible=false;
+  scene.add(handGun);
+  var handBase={x:0.34,y:0.66,z:0.30};
+  function syncHand(){
+    if(typeof PlayerCharSystem==='undefined') return;
+    var hi=PlayerCharSystem.handInfo(); if(!hi) return;
+    if(handGun.parent!==hi.body) hi.body.add(handGun);
+    handBase=hi.isSack?{x:0.38,y:0.74,z:0.34}:{x:0.34,y:0.62,z:0.34};
+    handGun.scale.setScalar(hi.isSack?1.6:1.35);
+  }
   var flash=new THREE.Sprite(new THREE.SpriteMaterial({
     map:makeTex(64,64,function(g2){
       var gr=g2.createRadialGradient(32,32,2,32,32,30);
@@ -13303,8 +13389,8 @@ var GunSystem=(function(){
       g2.fillStyle=gr; g2.fillRect(0,0,64,64);
     }),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
   flash.scale.set(0.22,0.22,1); flash.visible=false;
-  flash.position.copy(viewGun.userData.muzzle.position);
-  viewGun.add(flash);
+  flash.position.copy(handGun.userData.muzzle.position);
+  handGun.add(flash);
   var flashLight=new THREE.PointLight(0xffb35c,0,9,1.8);
   flashLight.userData.zone='global'; scene.add(flashLight);
   /* tracer + impact + explosion sprite pools (no per-shot alloc) */
@@ -13369,7 +13455,9 @@ var GunSystem=(function(){
     if(!owned) return;
     if(v&&DriveSystem.driving){ toast('Not while driving — get out first.',1800); return; }
     out=!!v;
-    viewGun.visible=out;
+    syncHand();
+    handGun.visible=out;
+    if(typeof PlayerCharSystem!=='undefined') PlayerCharSystem.setGunPose(out);
     SfxSystem.play('gunEquip',{v:0.9});
     if(out) toast('Pistol out — tap where you want to shoot.',2000);
     refreshUI();
@@ -13461,6 +13549,7 @@ var GunSystem=(function(){
     GTASystem.crime('kill');
   }
   var exploding=false;
+  var wrecks=[]; // burnt cars cooling, then cleared
   function explodeCar(veh,isCop){
     if(veh._exploded) return;
     veh._exploded=true; veh.__dmg=1; veh.engineOn=false;
@@ -13478,14 +13567,35 @@ var GunSystem=(function(){
         smokeTex2,1.8,5.5,1.8+Math.random(),0.55,(Math.random()-0.5),1.6,(Math.random()-0.5),false);
     flashLight.position.set(gp.x,1.6,gp.z); flashLight.intensity=260; flashT=Math.max(flashT,0.5);
     shake=Math.min(1,shake+Math.max(0,1-Math.hypot(gp.x-player.x,gp.z-player.z)/26));
-    /* charred wreck shell + slump */
-    var shell=new THREE.Mesh(new THREE.BoxGeometry((veh.spec.W||1.8)*0.94,0.85,(veh.spec.L||4.6)*0.94),
-      new THREE.MeshStandardMaterial({color:0x0c0c0e,roughness:1,transparent:true,opacity:0.62}));
-    shell.position.set(gp.x,0.5,gp.z); shell.rotation.y=veh.group.rotation.y; shell.rotation.z=0.045;
-    scene.add(shell);
+    /* the wreck IS the car, burnt (Collin 2026-12-24: the old
+       translucent shell read as a corny grey block, and for
+       cops it was all that remained). Every material chars in
+       place — paint to near-black with a whisper of its colour,
+       glass to smoked black, lights dead, tyres burnt — the
+       body slumps on its suspension, wheels stay on. */
+    veh.group.traverse(function(o){
+      if(!o.isMesh) return;
+      var mats=Array.isArray(o.material)?o.material:[o.material];
+      var out2=mats.map(function(m){
+        if(m.isMeshBasicMaterial) return m; // blob shadow / light pool, handled below
+        var cm=m.clone();
+        if(cm.color) cm.color.multiplyScalar(0.10);
+        if(cm.emissive) cm.emissive.setHex(0x000000);
+        cm.roughness=1; cm.metalness=0;
+        if(cm.transparent){ cm.opacity=0.88; if(cm.color) cm.color.setHex(0x05070a); }
+        return cm;
+      });
+      o.material=Array.isArray(o.material)?out2:out2[0];
+      if(o.material&&o.material.isMeshBasicMaterial&&o.material.blending===THREE.AdditiveBlending)
+        o.visible=false; // headlight pool dies with the car
+    });
+    if(veh.lightMats) veh.lightMats.forEach(function(m){ m.emissiveIntensity=0; });
+    if(veh.driver) veh.driver.visible=false;
+    veh.group.scale.y=0.88;
     veh.group.rotation.z=0.045; veh.group.position.y=-0.06;
+    wrecks.push({veh:veh,t:0});
     if(isCop){
-      GTASystem.removeCop(veh);
+      GTASystem.wreckCop(veh); // out of the pursuit, body stays as the wreck
     }else{
       veh.state='wreck'; veh.speed=0; veh.driverOut=true;
       if(veh.driver) veh.driver.visible=false;
@@ -13592,8 +13702,9 @@ var GunSystem=(function(){
       hit=hit||{kind:'air'};
     }
     var hitP=new THREE.Vector3(_o.x+_d.x*bestT,_o.y+_d.y*bestT,_o.z+_d.z*bestT);
+    if(typeof PlayerCharSystem!=='undefined') PlayerCharSystem.faceToward(hitP.x,hitP.z);
     var muzzleW=new THREE.Vector3();
-    viewGun.userData.muzzle.getWorldPosition(muzzleW);
+    handGun.userData.muzzle.getWorldPosition(muzzleW);
     tracer(muzzleW,hitP);
     flash.visible=true;
     flashLight.position.copy(muzzleW); flashLight.intensity=60;
@@ -13641,12 +13752,14 @@ var GunSystem=(function(){
       reloadT-=dt;
       if(reloadT<=0){ ammo=MAG; refreshUI(); }
     }
-    if(out&&DriveSystem.driving){ out=false; viewGun.visible=false; refreshUI(); }
+    if(out&&DriveSystem.driving){ out=false; handGun.visible=false;
+      if(typeof PlayerCharSystem!=='undefined') PlayerCharSystem.setGunPose(false); refreshUI(); }
     recoil=Math.max(0,recoil-dt*7);
-    if(viewGun.visible){
-      var bob=started&&!DriveSystem.driving?Math.sin(t*2.1)*0.004:0;
-      viewGun.position.set(0.185,-0.155+bob+recoil*0.035,-0.5+recoil*0.07);
-      viewGun.rotation.x=recoil*0.55;
+    if(handGun.visible){
+      syncHand();
+      var bob=started&&!DriveSystem.driving?Math.sin(t*2.1)*0.008:0;
+      handGun.position.set(handBase.x,handBase.y+bob+recoil*0.03,handBase.z-recoil*0.05);
+      handGun.rotation.set(-recoil*0.5,0,0); // muzzle kicks up in his hand
     }
     if(flashT>0){
       flashT-=dt;
@@ -13676,10 +13789,30 @@ var GunSystem=(function(){
         if(tracers[i].life<=0) tracers[i].l.visible=false;
       }
     }
+    /* burnt wrecks smoulder, then clear out after ~90 s so the
+       street doesn't fill with husks */
+    for(i=wrecks.length-1;i>=0;i--){
+      var wk=wrecks[i]; wk.t+=dt;
+      if(wk.t>90){
+        scene.remove(wk.veh.group);
+        if(wk.veh.col){ var ci=colliders.indexOf(wk.veh.col); if(ci>=0) colliders.splice(ci,1); wk.veh.col=null; }
+        wrecks.splice(i,1);
+      }
+    }
     /* burning cars throw flame until they blow or get repaired */
     burnT-=dt;
     if(burnT<=0){
       burnT=0.14;
+      for(i=0;i<wrecks.length;i++){
+        var wv=wrecks[i];
+        if(wv.t>26) continue; // cooled off
+        var wp2=wv.veh.group.position;
+        puffFx(wp2.x+(Math.random()-0.5)*1.4,0.9,wp2.z+(Math.random()-0.5)*2.2,smokeTex2,
+          0.9,2.6,1.6,0.42,(Math.random()-0.5)*0.3,1.1,(Math.random()-0.5)*0.3,false);
+        if(Math.random()<0.4)
+          puffFx(wp2.x+(Math.random()-0.5),0.55,wp2.z+(Math.random()-0.5)*1.6,fireTex,
+            0.35,0.8,0.4,0.8,0,0.7,0,true); // embers in the engine bay
+      }
       var all=TrafficSystem.vehicles().concat(GTASystem.copsList());
       for(i=0;i<all.length;i++){
         var v=all[i];
@@ -13698,6 +13831,8 @@ var GunSystem=(function(){
     state:function(){ var cd=new THREE.Vector3(); camera.getWorldDirection(cd);
       return {owned:owned,out:out,ammo:ammo,reloading:reloadT>0,
       counterVisible:counterGun.visible,
+      handVisible:handGun.visible,
+      handInBody:!!(handGun.parent&&typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.handInfo()&&handGun.parent===PlayerCharSystem.handInfo().body),
       cam:[camera.position.x,camera.position.y,camera.position.z],
       camDir:[cd.x,cd.y,cd.z]}; }
   };
@@ -17601,6 +17736,7 @@ var PlayerCharSystem=(function(){
   var choice=null, highlight='sack';
   try{ var saved=localStorage.getItem('autodream-char'); if(saved==='pika'||saved==='sack') highlight=saved; }catch(e){}
   var heading=0, phase=0, idleT=0, camDist=4.4, justAnim=false;
+  var gunPose=false; // pistol out: right arm raised, aiming (GunSystem owns the gun mesh)
   var seatedScale=0.72, seatYFit=0.34; // set per car by fitSeat — low roofs squash him more
   var anim=null;
   var _q=new THREE.Quaternion(), _xAxis=new THREE.Vector3(1,0,0);
@@ -17740,7 +17876,9 @@ var PlayerCharSystem=(function(){
         c.bones.armL.quaternion.copy(_q).multiply(c.bones.armLBase);
       }
       if(c.bones.armR&&c.bones.armRBase){
-        _q.setFromAxisAngle(_xAxis,sw*0.5*amt);
+        /* gun out: the right arm stays raised and aiming
+           instead of swinging with the walk */
+        _q.setFromAxisAngle(_xAxis,gunPose?-1.35:sw*0.5*amt);
         c.bones.armR.quaternion.copy(_q).multiply(c.bones.armRBase);
       }
     }
@@ -18379,6 +18517,10 @@ var PlayerCharSystem=(function(){
     update:update, cameraFoot:cameraFoot, cameraAnim:cameraAnim, cameraSelect:cameraSelect,
     cameraSit:cameraSit,
     ready:function(){ return !!active(); },
+    setGunPose:function(v){ gunPose=!!v; },
+    handInfo:function(){ var c=active(); return c?{body:c.body,isSack:c.isSack,mode:mode}:null; },
+    faceToward:function(x,z){ var c=active(); if(!c) return;
+      heading=Math.atan2(x-c.grp.position.x,z-c.grp.position.z); c.grp.rotation.y=heading; },
     busy:function(){ return mode==='enter'||mode==='exit'; },
     state:function(){ var ac=active(); return {mode:mode,choice:choice,highlight:highlight,
       heading:+heading.toFixed(3),seatedScale:+seatedScale.toFixed(3),seatY:+seatYFit.toFixed(3),
@@ -19688,14 +19830,10 @@ var RemasterSystem=(function(){
         if(typeof addCollider==='function') addCollider(s[0],s[1],0.5,0.5);
       });
     });
-    /* posters inside the garage on the back wall */
-    ['poster-route','poster-midnight','poster-garage','poster-sunset'].forEach(function(p,i){
-      loadTex(p+'.webp',function(t){
-        var m=new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.3),
-          new THREE.MeshStandardMaterial({map:t,roughness:0.9}));
-        m.position.set(-9+i*6,3.6,-9.82); scene.add(m);
-      });
-    });
+    /* the remaster's garage back-wall posters were removed
+       2026-12-24 (Collin: looks bad) — replaced by the tuning
+       banners hung with the garage dressing. Billboards outside
+       keep using the same art. */
   }
   function addSkyDressing(){
     ['cloud-a','cloud-b','cloud-c'].forEach(function(cn,ci){
