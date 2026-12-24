@@ -19089,19 +19089,52 @@ var RemasterSystem=(function(){
      size signature (sidewalks/grass/aprons keep their layout, gain
      remaster detail through a detail overlay plane set) */
   function addGroundDetail(){
+    /* Ground layers stack by centimetres (grass -0.02, walks
+       0.004, roads 0.012-0.016) but the camera near plane is
+       0.05, so past ~20 m at a grazing angle the depth buffer
+       cannot tell the layers apart — and the old polygonOffset
+       on these overlays pulled them toward the camera hard
+       enough to WIN: bright grass (and sidewalk concrete)
+       painted over the asphalt beyond a hard-edged radius
+       (Collin's screenshot 2026-12-23). Root fix: layered
+       ground is painter's-order, not depth. Every big flat
+       ground plane gets a renderOrder by its stack height and
+       stops writing depth; 3D objects still draw after and
+       occlude normally, small ground paint (paths, pads,
+       crosswalks) keeps its own order and now always lands
+       on top of the layers beneath it. */
+    scene.updateMatrixWorld(true);
+    var _wp=new THREE.Vector3(), _wq=new THREE.Quaternion(), _wn=new THREE.Vector3();
+    scene.traverse(function(o){
+      if(!o.isMesh||o.isInstancedMesh||o.renderOrder!==0) return;
+      var gp=o.geometry&&o.geometry.parameters;
+      if(!gp||gp.width===undefined||gp.height===undefined) return;
+      if(gp.width<6||gp.height<6) return;
+      var mats=Array.isArray(o.material)?o.material:[o.material];
+      if(mats.some(function(m){ return !m||m.transparent; })) return;
+      o.getWorldPosition(_wp);
+      if(_wp.y<-0.06||_wp.y>0.06) return;
+      o.getWorldQuaternion(_wq);
+      _wn.set(0,0,1).applyQuaternion(_wq);
+      if(_wn.y<0.99) return; /* flat, facing up: ground, not walls/roofs */
+      o.renderOrder=_wp.y<=-0.01?-7:(_wp.y<0.01?-5:(_wp.y<0.017?-3:-2));
+      mats.forEach(function(m){ m.depthWrite=false; });
+    });
     var overlays=[
-      ['concrete-sidewalk.webp',10.6,186,-30,99,2,32],['concrete-sidewalk.webp',10.6,186,30,99,2,32],
-      ['grass-a.webp',150,186,0,99,26,32]
+      /* name, w, d, x, z, repeatX, repeatY, y, renderOrder, tint */
+      ['concrete-sidewalk.webp',10.6,186,-30,99,2,32,0.0075,-4,0xa8a8a8],
+      ['concrete-sidewalk.webp',10.6,186,30,99,2,32,0.0075,-4,0xa8a8a8],
+      ['grass-a.webp',150,186,0,99,34,42,-0.015,-6,0x7d8c6e]
     ];
-    /* grass overlay sits under roads (y -0.015 vs grass -0.02, roads 0.012+) */
-    overlays.forEach(function(o,i){
+    overlays.forEach(function(o){
       loadTex(o[0],function(t){
-        repeat(t,o[6],o[7]);
+        repeat(t,o[5],o[6]);
         var m=new THREE.Mesh(new THREE.PlaneGeometry(o[1],o[2]),
-          new THREE.MeshStandardMaterial({map:t,roughness:0.97,
-            polygonOffset:true,polygonOffsetFactor:-1}));
+          new THREE.MeshStandardMaterial({map:t,color:o[9],roughness:0.97,
+            depthWrite:false}));
         m.rotation.x=-Math.PI/2;
-        m.position.set(o[3],i===2?-0.015:0.0075,o[4]);
+        m.position.set(o[3],o[7],o[4]);
+        m.renderOrder=o[8];
         m.receiveShadow=true;
         scene.add(m);
       });
