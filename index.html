@@ -40,7 +40,9 @@ try{
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet" />
+<link rel="preload" as="script" href="assets/three.min.js" />
+<link rel="preload" as="script" href="assets/postprocessing.min.js" />
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
 <title>Auto Dream</title>
 <style>
   /* ============================================================
@@ -2041,7 +2043,7 @@ if(THREE.DefaultLoadingManager){
 var loadWatch=setInterval(function(){
   if(startReady){ clearInterval(loadWatch); return; }
   var now=performance.now();
-  if((now-bootT>2500&&now-lastLoadAct>1200)||now-bootT>15000) enableStart();
+  if((now-bootT>1200&&now-lastLoadAct>700)||now-bootT>10000) enableStart();
 },300);
 /* BootReady: warm-up + frame-rate probe. Runs after the asset
    loads settle (boot() has finished synchronously by then, so
@@ -2098,7 +2100,7 @@ var BootReady={
       var dt=(now-self._pT)/1000, df=f-self._pFrames;
       self._pFrames=f; self._pT=now;
       if(dt>0&&df>0){ self._fpsSamples.push(df/dt); self.probeSamples=self._fpsSamples.length; }
-      if(now-self._t0>2500&&self._fpsSamples.length>=4){ self.finishProbe(); return; }
+      if(now-self._t0>1400&&self._fpsSamples.length>=3){ self.finishProbe(); return; }
       if(now-self._t0>6000){ self.finishProbe(); return; }
     },250);
     /* Watchdog anchored to the PROBE, not to page load: on a slow
@@ -2255,14 +2257,14 @@ else{
   scene.environment=pmrem.fromScene(new THREE.RoomEnvironment(),0.04).texture;
   scene.environmentIntensity=0.27;
 }
-if(!softwareGL) fetch('assets/garage_1k.hdr').then(function(r){ if(!r.ok) throw new Error('hdr'); return r.arrayBuffer(); })
+if(!softwareGL) (window.requestIdleCallback?function(f){requestIdleCallback(f,{timeout:4000});}:function(f){setTimeout(f,2500);})(function(){ fetch('assets/garage_1k.hdr').then(function(r){ if(!r.ok) throw new Error('hdr'); return r.arrayBuffer(); })
   .then(function(buf){
     var tex=parseRGBE(buf); if(!tex) return;
     var rt=pmrem.fromEquirectangular(tex);
     scene.environment=rt.texture;
     scene.environmentIntensity=0.35;
     tex.dispose();
-  }).catch(function(){ /* RoomEnvironment stays */ });
+  }).catch(function(){ /* RoomEnvironment stays */ }); });
 
 var hemiLight=new THREE.HemisphereLight(0x9db4d6,0x2a2019,0.55); scene.add(hemiLight);
 var amb=new THREE.AmbientLight(0xfff1dd,0.15); scene.add(amb);
@@ -19917,6 +19919,10 @@ canvas.addEventListener('webglcontextrestored',function(){
 var RemasterSystem=(function(){
   var BASE='assets/remaster/';
   var loaded=0, failed=0, queue=[], active=0;
+  /* own manager: streamed remaster textures must NEVER feed the
+     boot gate (DefaultLoadingManager) - that kept lastLoadAct
+     fresh and held PRESS START to the hard cap on fast phones */
+  var remasterMgr=new THREE.LoadingManager();
   var texCache={};
   function loadTex(name,cb){
     queue.push({name:name,cb:cb}); pump();
@@ -19924,7 +19930,7 @@ var RemasterSystem=(function(){
   function pump(){
     while(active<2&&queue.length){
       var job=queue.shift(); active++;
-      new THREE.TextureLoader().load(BASE+job.name,function(t){
+      new THREE.TextureLoader(remasterMgr).load(BASE+job.name,function(t){
         active--; loaded++;
         t.colorSpace=THREE.SRGBColorSpace;
         t.anisotropy=Math.min(LowEndSystem.detected()?4:8,renderer.capabilities.getMaxAnisotropy()||4);
@@ -20126,17 +20132,8 @@ var RemasterSystem=(function(){
         scene.add(m);
       });
     });
-    /* preload the rest of the library so the cache fills and the
-       textures are resident for material swaps / future zones */
-    ['asphalt-c','concrete-worn','grass-b','gravel','dirt','roof-gravel','roof-metal',
-     'brick-red','brick-dark','stucco','metal-panel','garage-wall','cinderblock',
-     'wood-floor','marble','tile-bath','fabric-sofa','rug-pattern','leather','carbon-fiber',
-     'tire-tread','tire-sidewall','brake-disc','headlight-lens','taillight-lens',
-     'paint-flake','grille-mesh','seat-fabric','grass-tuft','smoke-puff','rain-splash',
-     'glow-soft','sidewalk-brick','plaza-stone','sand','wall-graffiti','shop-floor-checker',
-     'sky-dusk','sky-day','sky-storm'].forEach(function(n){
-      loadTex(n+'.webp',function(){});
-    });
+    /* unused texture library is NOT preloaded: 13.9MB that was
+       never applied to any material, competing with spawn */
   }
 
   /* ================= AUDIO ================= */
@@ -20149,15 +20146,19 @@ var RemasterSystem=(function(){
     gallardo:'engine-gallardo',hero:'engine-hero',coupe:'engine-hero'};
   function mkAudio(src,loop,vol){
     var a=new Audio(); a.src=BASE+src+'.mp3'; a.loop=!!loop;
-    a.volume=vol||0; a.preload='auto'; return a;
+    a.volume=vol||0; a.preload='none'; return a;
   }
   var radioEl=null, radioStation='', radioIdx=0;
   var engineEl=null, engineCar='';
-  var ambCity=mkAudio('amb-city-night',true,0), ambGarage=mkAudio('amb-garage',true,0);
-  var ambRainL=mkAudio('amb-rain-light',true,0), ambRainH=mkAudio('amb-rain-heavy',true,0);
-  var ambFair=mkAudio('amb-fair',true,0);
+  /* ambience elements created with NO src: 5 beds x 1.44MB were
+     preload='auto' downloading 7.2MB before spawn. Src attaches
+     lazily the first time a bed is actually audible. */
+  function mkAmb(name){ var a=new Audio(); a.loop=true; a.volume=0; a.preload='none'; a.dataset.src=BASE+name+'.mp3'; return a; }
+  var ambCity=mkAmb('amb-city-night'), ambGarage=mkAmb('amb-garage');
+  var ambRainL=mkAmb('amb-rain-light'), ambRainH=mkAmb('amb-rain-heavy');
+  var ambFair=mkAmb('amb-fair');
   var wasDriving=false, lastMoney=-1, thunderCd=20;
-  function playSafe(a){ if(a&&a.paused){ var p=a.play(); if(p&&p.catch)p.catch(function(){}); } }
+  function playSafe(a){ if(a&&!a.src&&a.dataset&&a.dataset.src) a.src=a.dataset.src; if(a&&a.paused){ var p=a.play(); if(p&&p.catch)p.catch(function(){}); } }
   function setVol(a,v){ if(!a) return; a.volume=Math.max(0,Math.min(1,v));
     if(v>0.005) playSafe(a); else if(!a.paused) a.pause(); }
   function sfx(name,vol){ if(MUTED||!started) return;
@@ -20244,8 +20245,15 @@ var RemasterSystem=(function(){
     setTimeout(addGroundDetail,4200);
     setInterval(audioTick,500);
   }
-  if(document.readyState==='complete') setTimeout(boot,800);
-  else window.addEventListener('load',function(){ setTimeout(boot,800); });
+  /* start streaming only once the menu gate has had its chance:
+     idle callback with a generous timeout, never on the critical
+     path to PRESS START / spawn */
+  function scheduleBoot(){
+    if(window.requestIdleCallback) requestIdleCallback(function(){ boot(); },{timeout:5000});
+    else setTimeout(boot,3000);
+  }
+  if(document.readyState==='complete') scheduleBoot();
+  else window.addEventListener('load',scheduleBoot);
   return { state:function(){ return {loaded:loaded,failed:failed,queued:queue.length,
       radioStation:radioStation,radioPlaying:!!(radioEl&&!radioEl.paused),
       engineCar:engineCar}; },
