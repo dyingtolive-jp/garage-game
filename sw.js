@@ -6,7 +6,7 @@
    file changing at all triggers a fresh worker that purges old
    caches. Bump CACHE when assets change in a way revalidation
    can't catch. */
-var CACHE = 'auto-dream-cache-2';
+var CACHE = 'auto-dream-cache-3';
 var CORE = [
   /* shell only — precaching every model would double-download on
      first load; the fetch handler runtime-caches each asset as
@@ -56,17 +56,24 @@ self.addEventListener('fetch', function (e) {
     );
     return;
   }
-  /* assets: cache-first, revalidate in the background */
+  /* assets: cache-first, NO background revalidation. The old
+     stale-while-revalidate fired a network request for every
+     cached asset on every reopen (~90 requests competing with
+     spawn on the phone). Asset filenames are stable; when an
+     asset's bytes change, bump CACHE above and the activate
+     handler purges the old cache. Range requests (audio) pass
+     through untouched - caching 206s corrupts playback. */
+  if (req.headers.get('range')) return;
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then(function (hit) {
-      var net = fetch(req).then(function (res) {
+      if (hit) return hit;
+      return fetch(req).then(function (res) {
         if (res && res.ok) {
           var copy = res.clone();
           caches.open(CACHE).then(function (c) { c.put(req, copy); });
         }
         return res;
-      }).catch(function () { return hit; });
-      return hit || net;
+      });
     })
   );
 });
