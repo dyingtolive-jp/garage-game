@@ -18,6 +18,11 @@
 <link rel="manifest" href="assets/manifest.webmanifest" />
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
 <link rel="icon" type="image/png" href="assets/icon-192.png" />
+<link rel="apple-touch-startup-image" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3)" href="assets/splash-1290x2796.jpg" />
+<link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3)" href="assets/splash-1179x2556.jpg" />
+<link rel="apple-touch-startup-image" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3)" href="assets/splash-1170x2532.jpg" />
+<link rel="apple-touch-startup-image" media="(device-width:428px) and (device-height:926px) and (-webkit-device-pixel-ratio:3)" href="assets/splash-1284x2778.jpg" />
+<link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2)" href="assets/splash-750x1334.jpg" />
 <script>
 /* mark standalone before first paint so the HUD never renders
    under the island/home indicator for even one frame */
@@ -33,9 +38,36 @@ try{
 try{
   if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
     window.addEventListener('load',function(){
-      navigator.serviceWorker.register('sw.js').catch(function(){});
+      navigator.serviceWorker.register('sw.js').then(function(reg){
+        reg.addEventListener('updatefound',function(){
+          var nw=reg.installing; if(!nw) return;
+          nw.addEventListener('statechange',function(){
+            if(nw.state==='installed'&&navigator.serviceWorker.controller){
+              /* subtle, dismissible, never breaks the session */
+              var t=document.createElement('div');
+              t.textContent='Update ready - reopen to apply';
+              t.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:9999;background:rgba(16,17,20,.92);color:#ffb03a;border:1px solid rgba(255,176,58,.5);border-radius:999px;padding:8px 14px;font:600 13px Barlow,sans-serif;pointer-events:auto';
+              t.onclick=function(){ t.remove(); };
+              document.body.appendChild(t);
+              setTimeout(function(){ if(t.parentNode) t.remove(); },8000);
+            }
+          });
+        });
+      }).catch(function(){});
     });
   }
+}catch(e){}
+/* native-feel: keep screen awake while playing (where supported),
+   re-acquire after tab switch; haptics helper no-ops on iOS Safari */
+window.__haptic=function(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms||12); }catch(e){} };
+try{
+  var __wakeLock=null;
+  var __acquireWake=function(){
+    if(!('wakeLock' in navigator)||document.hidden) return;
+    navigator.wakeLock.request('screen').then(function(l){ __wakeLock=l; }).catch(function(){});
+  };
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) __acquireWake(); });
+  window.addEventListener('pointerdown',function(){ __acquireWake(); },{once:true});
 }catch(e){}
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -118,7 +150,7 @@ try{
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   html,body{margin:0;height:100%;height:100dvh;overflow:hidden;background:#0b0c0e;font-family:"Barlow","Segoe UI",system-ui,sans-serif;color:var(--ink);
-    touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;}
+    touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;}
   #scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;}
   #touchUI,#touchUI *{touch-action:none;}
   button{font-family:inherit;cursor:pointer;}
