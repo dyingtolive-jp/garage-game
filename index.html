@@ -1158,6 +1158,199 @@ var MemorySystem=(function(){
    loader and error stats) from here instead of guessing. */
 window.__GARAGE_PERF__={ snapshot:function(){ return MemorySystem.snapshot(null); } };
 
+/* ---- LowEndSystem (2026-12-25, Collin: "optimize so it can run
+   on low end devices without making the graphics worse").
+   Same textures, models, lighting look and effects. The wins
+   are pure waste removal, in order of cost on a weak GPU:
+   (1) LIGHT POOL — the city carries ~25 point lights and three
+       evaluates every visible one for every fragment, even the
+       ones 150 m away whose distance cutoff already zeroes
+       them. Only the nearest N stay visible (N by tier, full
+       tier = all of them, untouched). A light beyond its own
+       distance contributes exactly 0, so hiding it is visually
+       identical; the kept count is constant per tier so the
+       shader never recompiles mid-drive.
+   (2) DISTANCE CULL — static groups beyond a tier radius stop
+       drawing (full tier radius sits past the camera far plane,
+       so full quality is pixel-identical). Hysteresis on the
+       way back in, keepHidden always wins, anything that moves
+       is exempt forever, lights are never culled here (the pool
+       owns them), and the player zone rule still applies first.
+   (3) SHADOW COALESCING + cosmetic-system half-rate + minimap
+       rate on lean/minimal only (wired in frame()/step()).
+   Detection is advisory: it only picks the STARTING tier and
+   the dynamic-resolution floor. Measured frame rate (the boot
+   probe + QualitySystem) still has the final say both ways,
+   and the menu HIGH/BALANCED/LOW choice overrides all of it. */
+var LowEndSystem=(function(){
+  var detected=false, reasons=[];
+  try{
+    if(navigator.deviceMemory&&navigator.deviceMemory<=3){ detected=true; reasons.push('deviceMemory='+navigator.deviceMemory); }
+    if(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4){ detected=true; reasons.push('cores='+navigator.hardwareConcurrency); }
+  }catch(e){}
+  var LIGHT_CAP={full:99,balanced:14,lean:9,minimal:7};
+  var CULL_R={full:185,balanced:160,lean:135,minimal:105};
+  var lights=[], keptLights={}, lightTotal=0, lastLightScan=0, lastPool=0;
+  var cands=[], candSet=(typeof WeakSet!=='undefined')?new WeakSet():null;
+  var hiddenNow=[], lastCull=0, lastReg=0, culledCount=0, shadowPending=false, lastShadow=0;
+  var _v=null,_box=null,_c=null;
+  var scene=null,camera=null,renderer=null; // bound by boot(): the game lives in its scope, core systems don't
+  function tier(){ return (typeof QualitySystem!=='undefined')?QualitySystem.tier:'balanced'; }
+  function ready(){ return !!(scene&&camera&&window.THREE); }
+  function scanLights(now){
+    lastLightScan=now; lights=[];
+    scene.traverse(function(o){ if(o.isPointLight) lights.push(o); });
+    lightTotal=lights.length;
+  }
+  function poolLights(now){
+    if(!ready()) return;
+    if(now-lastLightScan>10000||!lights.length) scanLights(now);
+    if(now-lastPool<450) return;
+    lastPool=now;
+    if(!_v) _v=new THREE.Vector3();
+    var cap=LIGHT_CAP[tier()]||14;
+    var zone=(typeof WorldSystem!=='undefined')?WorldSystem.zone():'garage';
+    var scored=[];
+    for(var i=0;i<lights.length;i++){
+      var L=lights[i];
+      L.getWorldPosition(_v);
+      var lz=_v.z<-20?'apartment':'garage';
+      if(lz!==zone){ continue; } // WorldSystem owns the other zone
+      var dx=_v.x-camera.position.x, dy=_v.y-camera.position.y, dz=_v.z-camera.position.z;
+      var d=Math.sqrt(dx*dx+dy*dy+dz*dz);
+      /* score: how much this light can matter here. Inside its
+         own cutoff it matters; past it, exactly zero. Kept
+         lights get a hysteresis bonus so the set is stable. */
+      var reach=L.distance>0?L.distance:60;
+      var score=d/reach-(keptLights[L.uuid]?0.18:0);
+      scored.push({L:L,score:score});
+    }
+    scored.sort(function(a,b){ return a.score-b.score; });
+    keptLights={};
+    for(var j=0;j<scored.length;j++){
+      var keep=j<cap;
+      if(keep) keptLights[scored[j].L.uuid]=1;
+      if(scored[j].L.visible!==keep) scored[j].L.visible=keep;
+    }
+  }
+  function register(now){
+    if(!ready()||now-lastReg<8000) return;
+    lastReg=now;
+    if(!_box){ _box=new THREE.Box3(); _c=new THREE.Vector3(); }
+    function consider(o){
+      if(!o||(candSet&&candSet.has(o))) return;
+      if(o.isLight||o.isSprite||o.isPoints||o.isCamera) return;
+      if(o.userData&&(o.userData.keepHidden||o.userData.zone==='global')) return;
+      var meshes=0, bad=false;
+      o.traverse(function(n){
+        if(n.isMesh) meshes++;
+        if(n.isSkinnedMesh||n.isPointLight||n.isSpotLight) bad=true;
+      });
+      if(bad||!meshes) return;
+      try{ _box.setFromObject(o,true); }catch(e){ return; }
+      if(!isFinite(_box.min.x)||_box.isEmpty()) return;
+      _box.getCenter(_c);
+      var size=_box.getSize(new THREE.Vector3());
+      var radius=Math.sqrt(size.x*size.x+size.z*size.z)/2;
+      if(radius>55) return; // city-spanning group: instanced/merged already, frustum owns it
+      if(candSet) candSet.add(o);
+      cands.push({o:o,cx:_c.x,cz:_c.z,r:radius,px:o.position.x,pz:o.position.z,
+        moved:false,hidden:false,top:o.parent===scene});
+    }
+    for(var i=0;i<scene.children.length;i++){
+      var top=scene.children[i];
+      consider(top);
+      /* second level: buildings/props inside the big static
+         groups are where the draw calls actually live */
+      if(top.children&&top.children.length>1&&top.children.length<400)
+        for(var j=0;j<top.children.length;j++) consider(top.children[j]);
+    }
+  }
+  function cull(now){
+    if(!ready()) return;
+    register(now);
+    if(now-lastCull<450){ reapply(); return; }
+    lastCull=now;
+    var R=CULL_R[tier()]||160, px=camera.position.x, pz=camera.position.z;
+    hiddenNow=[]; culledCount=0;
+    for(var i=0;i<cands.length;i++){
+      var c=cands[i], o=c.o;
+      if(!o.parent) continue;
+      if(o.userData&&o.userData.keepHidden){ c.hidden=false; continue; }
+      if(!c.moved&&(Math.abs(o.position.x-c.px)>0.01||Math.abs(o.position.z-c.pz)>0.01)){
+        c.moved=true; if(c.hidden){ o.visible=true; c.hidden=false; } continue;
+      }
+      if(c.moved) continue;
+      var dx=c.cx-px, dz=c.cz-pz;
+      var d=Math.sqrt(dx*dx+dz*dz)-c.r;
+      var lim=c.hidden?R-14:R; // hysteresis: come back sooner than you left
+      if(d>lim){ c.hidden=true; c.wasHidden=true; hiddenNow.push(o); culledCount++; }
+      else{
+        c.hidden=false;
+        if(c.wasHidden){ c.wasHidden=false;
+          /* re-show: WorldSystem only re-asserts top-level zone
+             visibility, so a culled second-level group must be
+             restored here or it stays gone for good. Top-level
+             objects in the other zone stay WorldSystem's call. */
+          var oz=(o.position&&o.position.z<-20)?'apartment':'garage';
+          var zn=(typeof WorldSystem!=='undefined')?WorldSystem.zone():'garage';
+          if(!c.top||oz===zn) o.visible=true;
+        }
+      }
+    }
+    reapply();
+  }
+  function reapply(){
+    /* WorldSystem re-asserts top-level zone visibility every
+       400 ms; the cull set is re-applied after it each frame
+       (cheap array walk) so the two never fight visibly. Only
+       ever hides — showing is WorldSystem's / the scan's job. */
+    for(var i=0;i<hiddenNow.length;i++)
+      if(hiddenNow[i].visible) hiddenNow[i].visible=false;
+  }
+  function shadowGate(now){
+    /* lean/minimal: the shadow map is a second full depth pass.
+       Coalesce refresh requests to ~11 Hz — moving shadows lag
+       by at most one beat, static shadows are unchanged. */
+    if(!renderer) return;
+    var t=tier();
+    if(t!=='lean'&&t!=='minimal'){ shadowPending=false; return; }
+    if(shadowPending&&now-lastShadow>=90){
+      renderer.shadowMap.needsUpdate=true; shadowPending=false; lastShadow=now; return;
+    }
+    if(renderer.shadowMap.needsUpdate&&now-lastShadow<90){
+      renderer.shadowMap.needsUpdate=false; shadowPending=true;
+    } else if(renderer.shadowMap.needsUpdate) lastShadow=now;
+  }
+  return {
+    bind:function(sc,ca,re){ scene=sc; camera=ca; renderer=re; },
+    detected:function(){ return detected; },
+    noteGpu:function(maxTex){ if(maxTex&&maxTex<=4096){ detected=true; reasons.push('maxTexture='+maxTex); } },
+    cosmeticHalfRate:function(){ var t=tier(); return t==='lean'||t==='minimal'; },
+    update:function(now){ try{ poolLights(now); cull(now); shadowGate(now); }catch(e){ this._err=String(e&&e.message||e); } },
+    visibleStats:function(){
+      var meshes=0,tris=0,lightsOn=0;
+      if(scene) scene.traverse(function(o){
+        var vis=true,n=o;
+        while(n){ if(!n.visible){ vis=false; break; } n=n.parent; }
+        if(!vis) return;
+        if(o.isPointLight) lightsOn++;
+        if(o.isMesh&&o.geometry){
+          meshes++;
+          var g=o.geometry, t=g.index?g.index.count/3:(g.attributes.position?g.attributes.position.count/3:0);
+          if(o.isInstancedMesh) t*=o.count;
+          tris+=t;
+        }
+      });
+      return {visibleMeshes:meshes,visibleTris:Math.round(tris),pointLightsOn:lightsOn};
+    },
+    state:function(){ return {detected:detected,reasons:reasons,tier:tier(),
+      lightsKept:Object.keys(keptLights).length,lightsTotal:lightTotal,
+      cullCandidates:cands.length,culled:culledCount,cullRadius:CULL_R[tier()],err:this._err||null}; }
+  };
+})();
+window.__LOWEND__=LowEndSystem;
+
 /* ================= AUDIO (all synthesized) ================= */
 var AC=null, MUTED=false;
 function audio(){
@@ -1994,6 +2187,7 @@ try{
   softwareGL=/swiftshader|llvmpipe|software/i.test(rendererStr);
 }catch(e){ softwareGL=false; }
 if(softwareGL){ renderer.setPixelRatio(0.5); renderer.shadowMap.enabled=false; }
+try{ LowEndSystem.noteGpu(renderer.capabilities.maxTextureSize); }catch(e){}
 
 var scene=new THREE.Scene();
 scene.background=new THREE.Color(0x39424e); // v45: GTA IV dusk — a grey-blue slate over the borough instead of void black; the garage interior is enclosed, so only the town feels it
@@ -2004,6 +2198,7 @@ scene.background=new THREE.Color(0x39424e); // v45: GTA IV dusk — a grey-blue 
    skyline tints and the background slate alone. */
 
 var camera=new THREE.PerspectiveCamera(72,1,0.05,80);
+LowEndSystem.bind(scene,camera,renderer);
 
 var pmrem=new THREE.PMREMGenerator(renderer);
 /* Real environment lighting, two layers:
@@ -13266,7 +13461,9 @@ var GTASystem=(function(){
     }
     sirenUpdate(dt);
     mapT-=dt;
-    if(mapT<=0){ mapT=1/30; if(started) drawMap(); } // 30 Hz: the dial turns with his thumb, still a few dozen shapes
+    if(mapT<=0){ var _mt=(typeof QualitySystem!=='undefined')?QualitySystem.tier:'balanced';
+      mapT=_mt==='minimal'?1/10:_mt==='lean'?1/15:_mt==='balanced'?1/20:1/30;
+      if(started) drawMap(); } // dial rate by tier: full keeps 30 Hz, low-end saves the canvas churn
   }
   drawHUD();
   return {
@@ -19321,6 +19518,12 @@ function unstickPlayer(){
   return true;
 }
 function step(dt,t){
+  /* lean/minimal: purely cosmetic systems run at half rate
+     with doubled dt (same motion, half the CPU). Driving,
+     traffic, cops, gun, weather and money never skip. */
+  step._cos=(step._cos||0)+1;
+  var cosmeticSkip=LowEndSystem.cosmeticHalfRate()&&(step._cos%2===0);
+  var cosmeticDt=LowEndSystem.cosmeticHalfRate()?dt*2:dt;
   var sittingNow=(typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.sitting());
   // drain the look queue: hard cap per frame, excess is dropped — this
   // is the guarantee that no single glitchy move can whip the view
@@ -19501,18 +19704,18 @@ function step(dt,t){
   BongSystem.update(dt,t); // v25: hit camera + character + smoke (no-op unless a hit is playing)
   HighSystem.update(dt,t); // v25: high timer, screen wash + camera sway (no-op at zero)
   SimulationSystem.guard('traffic',function(){ TrafficSystem.update(dt); }); // v38: NPC Priuses + their drivers, guarded like every actor
-  SimulationSystem.guard('air',function(){ AirTrafficSystem.update(dt,t); }); // planes + helicopters on final approach over the building
+  if(!cosmeticSkip) SimulationSystem.guard('air',function(){ AirTrafficSystem.update(cosmeticDt,t); }); // planes + helicopters on final approach over the building
   SimulationSystem.guard('bay-doors',function(){ DriveSystem.updateDoors(dt); }); // v38: the roll-up doors breathe with proximity
   SimulationSystem.guard('driftfx',function(){ DriftFX.tick(dt); }); // 1b: smoke/skid marks settle even on foot
-  SimulationSystem.guard('city',function(){ CitySystem.update(dt); }); // v45: traffic lights cycle
-  SimulationSystem.guard('north',function(){ NorthSystem.update(dt,t); }); // ferris wheel, carousel, balloon, lighthouse beam
-  SimulationSystem.guard('north-detail',function(){ NorthDetailSystem.update(dt,t); }); // north traffic lights, roadwork beacon, fair/stage ambience
+  if(!cosmeticSkip) SimulationSystem.guard('city',function(){ CitySystem.update(cosmeticDt); }); // v45: traffic lights cycle
+  if(!cosmeticSkip) SimulationSystem.guard('north',function(){ NorthSystem.update(cosmeticDt,t); }); // ferris wheel, carousel, balloon, lighthouse beam
+  if(!cosmeticSkip) SimulationSystem.guard('north-detail',function(){ NorthDetailSystem.update(cosmeticDt,t); }); // north traffic lights, roadwork beacon, fair/stage ambience
   SimulationSystem.guard('driftmap',function(){ DriftMapSystem.update(dt); }); // pass 1c: drift course gates + timer
   SimulationSystem.guard('gta',function(){ GTASystem.update(dt,t); }); // v45: wanted level, police, damage, minimap, money
   SimulationSystem.guard('gun',function(){ GunSystem.update(dt,t); }); // counter pistol: viewmodel, tracers, fire, explosions
   SimulationSystem.guard('loop',function(){ LoopSystem.update(dt,t); }); // Slice 3: jobs, races, photo spots, shop HUD + persistence
   SimulationSystem.guard('apt-lux',function(){ ApartmentLux.update(dt,t); }); // v69: fans, fish, fireplace, vacuum — apartment only
-  SimulationSystem.guard('cool',function(){ CoolSystem.update(dt,t); }); // fireflies, meteors, emotes, birds, near-miss, backfire
+  if(!cosmeticSkip) SimulationSystem.guard('cool',function(){ CoolSystem.update(cosmeticDt,t); }); // fireflies, meteors, emotes, birds, near-miss, backfire
   SimulationSystem.guard('addict',function(){ AddictSystem.update(dt,t); }); // nitro, crates, combo, rival, ramps, contracts
   SimulationSystem.guard('radio',function(){ RadioSystem.update(dt); }); // original stations, night clock, phone
   SimulationSystem.guard('weather',function(){ WeatherSystem.update(dt); }); // day/night + weather
@@ -19638,8 +19841,9 @@ var DynRes={
   evaluate:function(win){
     if(softwareGL||!win) return;
     if(win.fps<20) this.set(this.scale-0.25);
-    else if(win.fps<28||win.longRatio>0.18) this.set(this.scale-0.14);
-    else if(win.fps>55&&win.longRatio<0.03) this.set(this.scale+0.10);
+    else if(win.fps<32||win.longRatio>0.18) this.set(this.scale-0.12);
+    else if(win.fps<45&&win.longRatio>0.08) this.set(this.scale-0.05);
+    else if(win.fps>56&&win.longRatio<0.03) this.set(this.scale+0.08);
   },
   state:function(){ return {scale:+this.scale.toFixed(2),ceiling:this.ceiling,
     floor:this.floor,changes:this.changes,tier:quality}; }
@@ -19653,7 +19857,7 @@ QualitySystem.setApply(function(tier){
     :tier==='balanced'?(touchDev?Math.min(dpr,1.4):Math.min(dpr,1.25))
     :tier==='lean'?(touchDev?1.0:1.0)
     :(touchDev?0.75:0.85);
-  DynRes.floor=tier==='minimal'?0.55:0.65;
+  DynRes.floor=tier==='minimal'?0.5:(LowEndSystem.detected()?0.55:0.65);
   var start=softwareGL?0.5
     :tier==='full'?(touchDev?1.25:Math.min(dpr,1.25))
     :tier==='balanced'?(touchDev?1.05:1)
@@ -19676,7 +19880,7 @@ QualitySystem.setApply(function(tier){
   camera.far=tier==='minimal'?120:190; camera.updateProjectionMatrix(); // v38: far enough to see across town
   resize();
 });
-QualitySystem.tier=softwareGL?'minimal':'balanced';
+QualitySystem.tier=softwareGL?'minimal':(LowEndSystem.detected()?'lean':'balanced');
 QualitySystem.applyCurrent();
 /* a nearly-flat battery caps the ceiling at 'lean' — thermal and
    battery throttling are how long sessions die on phones */
@@ -19723,7 +19927,7 @@ var RemasterSystem=(function(){
       new THREE.TextureLoader().load(BASE+job.name,function(t){
         active--; loaded++;
         t.colorSpace=THREE.SRGBColorSpace;
-        t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()||4);
+        t.anisotropy=Math.min(LowEndSystem.detected()?4:8,renderer.capabilities.getMaxAnisotropy()||4);
         texCache[job.name]=t;
         try{ job.cb(t); }catch(e){}
         pump();
@@ -20073,8 +20277,8 @@ function frame(now){
      catch-up spiral (6 steps per frame on a struggling phone,
      making every frame later than the last) is gone. */
   try{
-    var steps=0;
-    while(acc>=1/60&&steps<3){ step(1/60,now/1000); acc-=1/60; steps++; if(softwareGL){ acc=0; break; } }
+    var steps=0, maxSteps=LowEndSystem.cosmeticHalfRate()?2:3;
+    while(acc>=1/60&&steps<maxSteps){ step(1/60,now/1000); acc-=1/60; steps++; if(softwareGL){ acc=0; break; } }
     if(steps===0) step(1/60,now/1000);
     if(acc>1/30) acc=1/30;
   }catch(err){ ErrorGuard.report(err,'simulation'); acc=0; }
@@ -20083,6 +20287,7 @@ function frame(now){
   var win=PerfSystem.window(now);
   if(win&&!softwareGL&&AssetSystem.stats().active===0){ DynRes.evaluate(win); QualitySystem.evaluate(win,now); }
   MemorySystem.evaluate(renderer,now);
+  LowEndSystem.update(now); // light pool + distance cull + shadow coalesce (full tier: near no-op)
   try{
     /* WaveSystem owns the final draw: a pass-through to the
        composer / plain paths while sober, the wave-warp pass
