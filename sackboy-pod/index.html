@@ -14,6 +14,7 @@
 #popitBtn{right:16px;bottom:calc(18px + env(safe-area-inset-bottom));width:92px;height:92px;border-radius:50%;font-size:15px;line-height:1.05;background:radial-gradient(circle at 35% 28%,#a4e05a,#57b52e 55%,#3c8a1e);border:4px solid #fff;outline:3px dashed #ffffff88;outline-offset:-11px}
 #popitBtn svg{display:block;margin:0 auto 1px}
 #photoBtn{right:20px;bottom:calc(122px + env(safe-area-inset-bottom));padding:9px 13px;font-size:13px;background:linear-gradient(180deg,#4aa3df,#2471a3);box-shadow:0 5px 0 #174a6b,0 8px 20px #0008}
+#muteBtn{right:20px;bottom:calc(172px + env(safe-area-inset-bottom));width:44px;height:44px;border-radius:50%;padding:0;font-size:19px;background:linear-gradient(180deg,#e84393,#b13fe0);box-shadow:0 5px 0 #7a1a9e,0 8px 20px #0008}
 #joy{left:20px;bottom:calc(24px + env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;background:radial-gradient(circle,#00000033,#00000055);border:3px dashed #ffffff99;box-shadow:inset 0 0 0 3px #00000022}
 #knob{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d8e6c8 55%,#8aa873);box-shadow:0 5px 14px #0009;border:2px solid #fff}
 #jumpBtn{right:122px;bottom:calc(28px + env(safe-area-inset-bottom));width:68px;height:68px;border-radius:50%;padding:0;font-size:26px;background:radial-gradient(circle at 35% 28%,#7fb7ff,#3a7bd5 60%,#2563a8);box-shadow:0 5px 0 #174a6b,0 8px 20px #0008}
@@ -42,6 +43,65 @@ input[type=range]{width:100%;accent-color:#2471a3;height:34px}
 .row{display:flex;gap:8px}.row>*{flex:1}
 .small{font-size:12px;opacity:.9;line-height:1.4}
 #toast{left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2471a3;border:3px solid #fff;padding:9px 15px;border-radius:18px;font-weight:800;display:none;z-index:20;box-shadow:0 5px 0 #174a6b}
+
+/* ===== LBP2 Popit replica UI (from Collin's screenshots) ===== */
+#cornerTL,#cornerTR{position:fixed;z-index:12;top:calc(12px + env(safe-area-inset-top));width:54px;height:54px;border-radius:16px;border:none;background:radial-gradient(circle at 35% 28%,#e8385a,#c2183f 70%);box-shadow:0 4px 0 #7d0f2a,0 8px 20px #0008;cursor:pointer;display:none;align-items:center;justify-content:center}
+#cornerTL{left:12px}#cornerTR{right:12px}
+body.popit #cornerTL,body.popit #cornerTR{display:flex}
+body.popit #title,body.popit #joy,body.popit #jumpBtn,body.popit #popitBtn,body.popit #photoBtn,body.popit #muteBtn{display:none}
+#thermo{position:fixed;z-index:11;left:16px;top:16%;height:52dvh;width:22px;display:none;pointer-events:none}
+body.popit #thermo{display:block}
+#thermo .tube{position:absolute;left:8px;top:0;width:7px;height:100%;border:2px solid #ffffffcc;border-radius:6px;background:linear-gradient(180deg,#ffffff22,#ffffff11)}
+#thermo .ticks{position:absolute;left:0;top:2%;height:96%;width:22px;background:repeating-linear-gradient(180deg,#fff 0 2px,transparent 2px 26px);opacity:.75;mask:linear-gradient(90deg,#000 0 8px,transparent 8px)}
+#thermo .bulb{position:absolute;left:1px;bottom:-14px;width:20px;height:20px;border-radius:50%;border:2px solid #fff;background:radial-gradient(circle at 35% 30%,#fff,#cfd8dc)}
+#thermo .fill{position:absolute;left:10px;bottom:2px;width:3px;height:34%;background:#ff5c7a;border-radius:3px}
+#speech{position:fixed;z-index:13;right:34px;top:calc(50dvh - min(156px,32vw) - 66px);display:none;background:linear-gradient(180deg,#4db2ff,#1e88e5);color:#fff;font-weight:900;font-size:17px;padding:8px 16px;border-radius:12px;box-shadow:0 4px 0 #1565c0,0 10px 24px #0007;pointer-events:none;white-space:nowrap;text-shadow:0 1px 2px #0005}
+#speech::after{content:'';position:absolute;right:18px;bottom:-11px;border:7px solid transparent;border-top:12px solid #1e88e5;border-right:none;transform:rotate(-18deg)}
+#popitMain{position:fixed;z-index:10;right:14px;top:50%;translate:0 -50%;width:min(300px,62vw);aspect-ratio:1/1.04;background:linear-gradient(160deg,#b13fe0 0%,#8e2bc9 38%,#d63384 78%,#e84393 100%);border-radius:26px;box-shadow:0 18px 50px #000a,inset 0 2px 0 #ffffff55;display:none;padding:16px}
+#popitMain.open{display:block;animation:popitIn .45s cubic-bezier(.2,1.6,.4,1)}
+#popitMain .grid9{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;height:100%}
+.cat{border:none;background:transparent;cursor:pointer;border-radius:20px;display:flex;align-items:center;justify-content:center;padding:4px;position:relative}
+.cat svg{width:82%;height:82%;filter:drop-shadow(0 3px 3px #0005)}
+.cat.sel{background:#29a7ff;border-radius:50%;box-shadow:0 6px 18px #0007;transform:scale(1.14);z-index:2}
+#closePopit{position:fixed;z-index:12;left:50%;translate:-50% 0;bottom:calc(16px + env(safe-area-inset-bottom));display:none;align-items:center;gap:9px;background:linear-gradient(180deg,#e8385a,#c2183f);color:#fff;border:none;font-weight:900;font-size:19px;padding:10px 22px 10px 12px;border-radius:999px;box-shadow:0 5px 0 #7d0f2a,0 10px 24px #0008;cursor:pointer;font-family:inherit}
+body.popit #closePopit{display:flex}
+#closePopit .sq{width:30px;height:30px;border-radius:50%;background:#5b2333;display:flex;align-items:center;justify-content:center}
+#useLabels{position:fixed;z-index:11;left:9%;top:26%;display:none;pointer-events:none}
+#useLabels div{background:#222c;color:#fff;font-weight:900;font-size:19px;padding:3px 12px;border-radius:8px;margin-bottom:6px;transform:rotate(-7deg);width:max-content;text-shadow:0 2px 3px #000}
+#useLabels .more{font-size:15px;margin-left:26px;transform:rotate(-4deg)}
+/* right-side sub panels */
+#panel{left:auto;translate:none;right:12px;bottom:auto;top:calc(76px + env(safe-area-inset-top));width:min(330px,64vw);max-height:calc(100dvh - 170px);border:none;border-radius:22px;box-shadow:0 18px 50px #000a;padding:16px}
+#panel::after{display:none}
+#panel[data-view="custom"],#panel[data-view="materials"]{background:linear-gradient(180deg,#3fa9e0 0%,#2bb3c0 55%,#17c3b2 100%)}
+#panel[data-view="costumes"]{background:linear-gradient(180deg,#2b2b30f2,#17171bf5)}
+#panel[data-view="stickers"]{background:linear-gradient(160deg,#b13fe0,#d63384)}
+#panel[data-view="pod"]{background:linear-gradient(180deg,#2e7fc2,#1b4f82)}
+#panel[data-view="emotes"]{background:linear-gradient(180deg,#e84393,#b13fe0)}
+#panel h2{font-size:26px;text-shadow:0 2px 4px #0007;margin:0 40px 4px 2px}
+#close{background:#00000033;box-shadow:none}
+.funcs{display:flex;gap:14px;align-items:center;margin:6px 2px 10px}
+.funcs svg{width:26px;height:26px;opacity:.95}
+.funcs .x{margin-left:auto;background:#fff;color:#222;border-radius:7px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-weight:900;cursor:pointer;border:none;font-size:16px}
+.fnLabel{color:#d8f34e;font-weight:900;letter-spacing:.08em;font-size:13px;margin-top:8px}
+.dash{border-top:2px dashed #ffffff88;margin:6px 0 10px}
+.barLabel{background:linear-gradient(90deg,#b8e62e,#7ed321 70%,transparent);color:#fff;font-weight:900;letter-spacing:.06em;padding:4px 10px;border-radius:6px;font-size:14px;margin:8px 0 10px;text-shadow:0 1px 2px #0006}
+.dots{display:flex;gap:7px;justify-content:center;margin:12px 0 2px}
+.dots i{width:9px;height:9px;border-radius:50%;background:#ffffff66;cursor:pointer}
+.dots i.on{background:#fff;box-shadow:0 0 0 2px #ffffff55}
+.matGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+.matTile{aspect-ratio:1;border-radius:26%;border:3px solid #ffffff44;cursor:pointer;background-size:cover;background-position:center;box-shadow:inset 0 -6px 10px #0004,0 3px 8px #0004;padding:0}
+.matTile.sel{border-color:#fff;transform:scale(1.28);box-shadow:0 0 0 3px #fff,0 8px 18px #0007;z-index:2;position:relative}
+.cosGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.cosTile{background:#ffffff14;border:3px solid transparent;border-radius:16px;padding:6px 2px 2px;cursor:pointer;position:relative;color:#fff;font-family:inherit}
+.cosTile.sel{border-color:#fff;background:#ffffff2b;transform:scale(1.07)}
+.cosTile svg{width:100%;height:74px}
+.cosTile .nm{font-size:10px;font-weight:800;opacity:.9}
+.cosTile .heart{position:absolute;right:4px;bottom:16px;font-size:14px;color:#ffffff88;cursor:pointer;background:none;border:none;padding:2px}
+.cosTile .heart.fav{color:#ff5c7a}
+#deletePill{position:fixed;z-index:12;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));display:none;background:#222d;color:#fff;border:none;font-weight:900;font-size:16px;padding:9px 18px;border-radius:10px;cursor:pointer;font-family:inherit}
+#deletePill .tri{color:#3ddc68}
+@media(max-width:560px){#popitMain{width:min(272px,64vw)}#panel{width:min(300px,66vw)}#speech{font-size:15px}}
+
 @media(max-width:560px){#title b{font-size:18px}#popitBtn{width:82px;height:82px}#jumpBtn{right:108px}}
 </style></head><body>
 <canvas id="c"></canvas>
@@ -50,27 +110,33 @@ input[type=range]{width:100%;accent-color:#2471a3;height:34px}
 <div class="hud" id="joy"><div id="knob"></div></div>
 <button class="hud btn" id="jumpBtn" aria-label="Jump">✕</button>
 <button class="hud btn" id="photoBtn">◎ Photo</button>
+<button class="hud btn" id="muteBtn" aria-label="Mute">♪</button>
 <button class="hud btn" id="popitBtn"><svg width="34" height="30" viewBox="0 0 34 30"><circle cx="13" cy="13" r="10" fill="#fff"/><path d="M20 18 Q30 22 31 29 Q24 27 18 22Z" fill="#fff"/><circle cx="10" cy="10" r="3" fill="#3c8a1e"/></svg>POPIT</button>
-<div id="panel"><button id="close">×</button><h2>Popit</h2>
-<div class="tabs">
-<button class="tab on" data-tab="custom"><svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="12" r="8" fill="none" stroke="#fff" stroke-width="3"/><circle cx="12" cy="11" r="1.8" fill="#fff"/><circle cx="18" cy="11" r="1.8" fill="#fff"/><path d="M11 16 Q15 19 19 16" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M8 27 Q15 21 22 27" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Sackboy</button><button class="tab" data-tab="stickers"><svg width="30" height="30" viewBox="0 0 30 30"><path d="M6 4 h13 l5 5 v17 h-18Z" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M19 4 v6 h5" fill="none" stroke="#fff" stroke-width="3"/><path d="M15 11 l1.8 3.8 4.2.6-3 3 .7 4.1-3.7-2-3.7 2 .7-4.1-3-3 4.2-.6Z" fill="#fff"/></svg>Stickers</button>
-<button class="tab" data-tab="pod"><svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="14" r="7" fill="none" stroke="#fff" stroke-width="3"/><ellipse cx="15" cy="17" rx="13" ry="4" fill="none" stroke="#fff" stroke-width="2.6" transform="rotate(-14 15 17)"/></svg>Pod</button><button class="tab" data-tab="emotes"><svg width="30" height="30" viewBox="0 0 30 30"><path d="M15 25 C5 18 4 9 9 6 C12.5 4 15 7 15 9 C15 7 17.5 4 21 6 C26 9 25 18 15 25Z" fill="#fff"/></svg>Emotes</button></div>
-<div id="tab-custom"></div><div id="tab-stickers" hidden></div><div id="tab-pod" hidden></div><div id="tab-emotes" hidden></div>
+<button id="cornerTL" aria-label="Planet"><svg width="36" height="36" viewBox="0 0 36 36"><circle cx="18" cy="18" r="10" fill="#fff"/><path d="M8 15a10 10 0 0 1 20 0l-3-1a8 8 0 0 0-14 0Z" fill="#c2183f"/><circle cx="15" cy="19" r="2" fill="#c2183f"/><circle cx="21" cy="19" r="2" fill="#c2183f"/><path d="M14 24q4 3 8 0" stroke="#c2183f" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
+<button id="cornerTR" aria-label="Back"><svg width="34" height="34" viewBox="0 0 34 34"><path d="M22 6 10 17l12 11" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 17h14" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg></button>
+<div id="thermo"><div class="tube"></div><div class="ticks"></div><div class="fill"></div><div class="bulb"></div></div>
+<div id="speech">Customize Character</div>
+<div id="useLabels"><div>USE! ✕</div><div class="more">More! ▢</div></div>
+<div id="popitMain"><div class="grid9" id="catGrid"></div></div>
+<div id="panel" data-view="custom"><button id="close">×</button><h2 id="panelTitle">Popit</h2><div id="panelBody"></div>
 <p class="small">Everything saves on this device automatically.</p></div>
+<button id="closePopit"><span class="sq"><svg width="17" height="17" viewBox="0 0 17 17"><rect x="2.5" y="2.5" width="12" height="12" rx="2" fill="none" stroke="#ff8fa3" stroke-width="2.4"/></svg></span>Close Popit</button>
+<button id="deletePill"><span class="tri">△</span> Delete</button>
 <script src="assets/three.min.js"></script><script src="assets/meshopt_decoder.js"></script>
 <script>
 'use strict';
 const $=s=>document.querySelector(s), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,t)=>a+(b-a)*t;
 const SAVE_KEY='sackboy-pod-v1';
-let S={body:'#c79a6b',head:'#c79a6b',arms:'#b98a5e',legs:'#a87c52',hands:'#c79a6b',feet:'#8a6544',material:'sack',eyes:'button',mouth:'smile',hat:'none',hatColor:'#e74c3c',glasses:'none',scarf:'none',scarfColor:'#3498db',shoes:'none',shoeColor:'#e74c3c',gloves:'none',gloveColor:'#ffffff',wall:'#5f705f',floor:'#66705f',rug:'#5c6656',lamp:true,plant:false,bunting:false,stickers:[]};
+let S={body:'#c79a6b',head:'#c79a6b',arms:'#b98a5e',legs:'#a87c52',hands:'#c79a6b',feet:'#8a6544',material:'sack',eyes:'button',mouth:'smile',hat:'none',hatColor:'#e74c3c',glasses:'none',scarf:'none',scarfColor:'#3498db',shoes:'none',shoeColor:'#e74c3c',gloves:'none',gloveColor:'#ffffff',wall:'#5f705f',floor:'#66705f',rug:'#5c6656',lamp:true,plant:false,bunting:false,stickers:[],matPattern:'knit',favorites:[],customCostumes:[],costumeName:'Plain Sack',shirt:'none'};
 try{Object.assign(S,JSON.parse(localStorage.getItem(SAVE_KEY)||'{}'))}catch(e){}
 if(!S.podV2){if(S.wall==='#33406e'||S.wall==='#7d8a76')S.wall='#5f705f';if(S.floor==='#6b4a2f'||S.floor==='#7a8271')S.floor='#66705f';
  if(S.rug==='#c0392b'||S.rug==='#6d7763')S.rug='#5c6656';S.plant=false;S.bunting=false;S.podV2=true}
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
 
 /* tiny synthesized Popit sounds — original, no audio assets */
-let AC=null;
-function blip(f0,f1,dur=.12,type='sine',vol=.12){try{
+let AC=null,muted=false;
+addEventListener('pointerdown',()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}},{once:false});
+function blip(f0,f1,dur=.12,type='sine',vol=.12){if(muted)return;try{
  AC=AC||new (window.AudioContext||window.webkitAudioContext)();
  if(AC.state==='suspended')AC.resume();
  const o=AC.createOscillator(),g=AC.createGain(),t0=AC.currentTime;
@@ -82,6 +148,12 @@ const sfxOpen=()=>{blip(320,880,.16,'sine',.14);setTimeout(()=>blip(660,1320,.12
 const sfxClose=()=>blip(720,240,.14,'sine',.1);
 const sfxPick=()=>blip(880,1180,.07,'triangle',.07);
 const sfxPlace=()=>{blip(520,180,.1,'sine',.16);setTimeout(()=>blip(1040,1560,.09,'triangle',.07),50)};
+/* synthesized approximations (indreams audio not downloadable — see ATTRIBUTION) */
+const sfxJump=()=>blip(300,760,.18,'sine',.1);
+const sfxLand=()=>blip(220,90,.09,'sine',.08);
+const sfxEquip=()=>{blip(660,990,.08,'triangle',.09);setTimeout(()=>blip(990,1320,.1,'triangle',.08),70)};
+const sfxEmote=()=>{[523,659,784].forEach((f,i)=>setTimeout(()=>blip(f,f*1.01,.14,'triangle',.08),i*85))};
+const sfxStep=()=>blip(140+Math.random()*40,80,.05,'sine',.028);
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',1800)}
 
 /* renderer / scene */
@@ -132,6 +204,43 @@ function renderFrame(){if(composer&&bloomOn)composer.render();else renderer.rend
 function mat(c,r=.85,m=0){return new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m})}
 function mesh(geo,material,x=0,y=0,z=0,parent=scene){const o=new THREE.Mesh(geo,material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function canvasTex(w,h,fn){const cv=document.createElement('canvas');cv.width=w;cv.height=h;fn(cv.getContext('2d'),w,h);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
+/* CC0 downloadable textures (ambientCG, see assets/ATTRIBUTION.md) +
+   private asset slots: drop extracted files into assets/lbp2/ and list
+   them in assets/lbp2/manifest.json {"overrides":{"knit":"knit.png"}}
+   and they override the CC0/procedural texture of that name. */
+const TEX={},TEXIMG={};
+function loadTexFile(name,url,srgb,cb){new THREE.TextureLoader().load(url,t=>{
+ t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;if(srgb)t.colorSpace=THREE.SRGBColorSpace;
+ TEX[name]=t;TEXIMG[name]=t.image;if(cb)cb(t)},undefined,()=>{})}
+['knit-normal','knit-rough','cardboard-color','cardboard-normal','sage-color','sage-normal',
+ 'wood-color','plaid-color','corduroy-color','leather-color','paper-color','carpet-color']
+ .forEach(n=>loadTexFile(n,'assets/tex/'+n+'.jpg',n.endsWith('color'),()=>applyDownloadedTex()));
+function applyDownloadedTex(){
+ if(TEX['cardboard-color']&&typeof wallMat!=='undefined'){
+   const c=TEX['cardboard-color'].clone();c.repeat.set(3,3);c.needsUpdate=true;
+   wallMat.map=c;frameMat.map=c;
+   if(TEX['cardboard-normal']){const n=TEX['cardboard-normal'].clone();n.repeat.set(3,3);n.needsUpdate=true;
+     wallMat.normalMap=n;frameMat.normalMap=n}
+   wallMat.needsUpdate=true;frameMat.needsUpdate=true}
+ if(TEX['sage-color']&&typeof floorMat!=='undefined'){
+   const c=TEX['sage-color'].clone();c.repeat.set(4,4);c.needsUpdate=true;floorMat.map=c;
+   if(TEX['sage-normal']){const n=TEX['sage-normal'].clone();n.repeat.set(4,4);n.needsUpdate=true;floorMat.normalMap=n}
+   floorMat.needsUpdate=true}
+ if(TEX['wood-color']&&window.__benchWood){const c=TEX['wood-color'].clone();c.repeat.set(2,1);c.needsUpdate=true;
+   __benchWood.map=c;__benchWood.color.set('#c8a878');__benchWood.needsUpdate=true}
+ if(TEX['reflection']){const r=TEX['reflection'].clone();
+   r.mapping=THREE.EquirectangularReflectionMapping;r.needsUpdate=true;scene.environment=r}
+ if(TEX['cardboard-edge']&&typeof frameMat!=='undefined'){
+   const e=TEX['cardboard-edge'].clone();e.repeat.set(8,1);e.needsUpdate=true;
+   frameMat.map=e;frameMat.needsUpdate=true}
+ if(typeof P!=='undefined'&&P.ready&&typeof buildSackboy==='function')buildSackboy();
+}
+fetch('assets/lbp2/manifest.json').then(r=>r.ok?r.json():null).then(m=>{
+ if(!m||!m.overrides)return;
+ Object.entries(m.overrides).forEach(([name,file])=>
+   loadTexFile(name,'assets/lbp2/'+file,true,()=>applyDownloadedTex()));
+}).catch(()=>{});
+
 
 /* ---------- PROCEDURAL CRAFT MAPS ----------
    Tileable value-noise heightfields -> normal maps + roughness maps,
@@ -275,7 +384,19 @@ const backdropTex=canvasTex(1024,640,(g,w,h)=>{
  g.strokeStyle='rgba(220,160,60,.8)';g.lineWidth=8;g.beginPath();g.arc(w*.80,h*.51,86,0,7);g.stroke();
  g.fillStyle='rgba(240,200,90,.55)';g.beginPath();g.arc(w*.80,h*.51,58,0,7);g.fill();
  for(let i=0;i<260;i++){g.fillStyle=`rgba(255,255,255,${.25+Math.random()*.6})`;
-  g.fillRect(Math.random()*w,Math.random()*h,2,2)}});
+  g.fillRect(Math.random()*w,Math.random()*h,2,2)}
+ /* denser painted craft-room: concentric rings, splatters, drips, doodles */
+ const ringCols=['#e07840','#e8a83c','#c95a5a','#7aa86a','#5a8ab0','#a86ab8'];
+ for(let i=0;i<30;i++){const cx=Math.random()*w,cy=Math.random()*h*.8,R=26+Math.random()*86;
+  for(let r=R;r>8;r-=11){g.strokeStyle=ringCols[(i+r)%6];g.globalAlpha=.32;g.lineWidth=6;
+   g.beginPath();g.arc(cx,cy,r,0,7);g.stroke()}g.globalAlpha=1}
+ for(let i=0;i<90;i++){g.fillStyle=ringCols[i%6];g.globalAlpha=.5;
+  g.beginPath();g.arc(Math.random()*w,Math.random()*h,2+Math.random()*7,0,7);g.fill();g.globalAlpha=1}
+ g.globalAlpha=.35;g.strokeStyle='#8a5a34';g.lineWidth=3;
+ for(let i=0;i<12;i++){const x=Math.random()*w;g.beginPath();g.moveTo(x,Math.random()*h*.4);
+  g.lineTo(x+(Math.random()-.5)*30,h*(.55+Math.random()*.4));g.stroke()}g.globalAlpha=1;
+ g.fillStyle='rgba(120,70,140,.5)';g.beginPath();g.ellipse(w*.14,h*.78,52,30,.4,0,7);g.fill();
+ g.fillStyle='rgba(90,140,90,.45)';g.beginPath();g.ellipse(w*.3,h*.86,70,26,-.2,0,7);g.fill()});
 const backdrop=mesh(new THREE.PlaneGeometry(11,6.4),new THREE.MeshBasicMaterial({map:backdropTex,color:0xe9dcc6}),0,3.0,-6.3,pod);
 backdrop.castShadow=false;backdrop.receiveShadow=false;
 
@@ -298,7 +419,7 @@ props.planets=[planetBig,planetSmall];
  st.castShadow=false});
 /* workbench with lamp + tiny figurine, lower right outside window */
 (()=>{const g=new THREE.Group();g.position.set(1.95,0,-5.55);pod.add(g);
- const wood=mat(0x9a7a55,.9),woodD=mat(0x77572f,.9);
+ const wood=mat(0x9a7a55,.9),woodD=mat(0x77572f,.9);window.__benchWood=wood;
  mesh(new THREE.BoxGeometry(2.9,.12,.95),wood,0,1.62,0,g);
  [[-1.35,-.38],[1.35,-.38],[-1.35,.38],[1.35,.38]].forEach(p=>mesh(new THREE.BoxGeometry(.1,1.62,.1),woodD,p[0],.81,p[1],g));
  mesh(new THREE.BoxGeometry(2.7,.08,.8),woodD,0,.35,0,g);
@@ -363,7 +484,20 @@ function sidePanelTexture(kind){return canvasTex(640,640,(g,w,h)=>{
    g.beginPath();g.arc(x+42,y-20,13,0,7);g.stroke()}
   g.globalAlpha=1}
  for(let i=0;i<200;i++){g.fillStyle=`rgba(255,255,255,${.2+Math.random()*.6})`;
-  g.fillRect(Math.random()*w,Math.random()*h,2.2,2.2)}})}
+  g.fillRect(Math.random()*w,Math.random()*h,2.2,2.2)}
+ /* painted drips + splatter + pencil doodles like the reference panels */
+ const dc=['rgba(120,200,140,.55)','rgba(240,180,90,.5)','rgba(232,140,160,.5)','rgba(110,170,220,.45)'];
+ for(let i=0;i<16;i++){const x=Math.random()*w;g.fillStyle=dc[i%4];
+  g.fillRect(x,h*.45+Math.random()*h*.3,5+Math.random()*7,60+Math.random()*170)}
+ for(let i=0;i<60;i++){g.fillStyle=dc[i%4];g.beginPath();
+  g.arc(Math.random()*w,Math.random()*h,2+Math.random()*8,0,7);g.fill()}
+ g.strokeStyle='rgba(70,90,95,.55)';g.lineWidth=3;
+ for(let i=0;i<8;i++){const x=60+Math.random()*(w-120),y=60+Math.random()*(h-160);
+  g.beginPath();g.arc(x,y,16,0,7);g.stroke();
+  g.beginPath();g.moveTo(x,y+16);g.lineTo(x,y+52);g.moveTo(x-18,y+32);g.lineTo(x+18,y+32);
+  g.moveTo(x,y+52);g.lineTo(x-14,y+84);g.moveTo(x,y+52);g.lineTo(x+14,y+84);g.stroke()}
+ g.beginPath();g.moveTo(w*.78,h*.2);g.lineTo(w*.86,h*.34);g.lineTo(w*.7,h*.34);g.closePath();g.stroke();
+ g.beginPath();g.arc(w*.78,h*.42,26,0,7);g.stroke()})}
 function buildSide(sign,kind){
  const g=new THREE.Group();pod.add(g);
  /* wall runs from center-wall edge back corner to front side */
@@ -392,7 +526,10 @@ buildSide(-1,'left');buildSide(1,'right');
  mesh(new THREE.SphereGeometry(.42,22,18),stone,0,.78,0,st).scale.set(1,1.05,.9);
  mesh(new THREE.SphereGeometry(.34,20,16),stone,0,.3,0,st).scale.set(1.05,.95,.9);
  [-1,1].forEach(s=>{const arm=mesh(new THREE.CapsuleGeometry(.11,.34,5,10),stone,s*.42,.42,.05,st);arm.rotation.z=s*.5;
-  const leg=mesh(new THREE.CapsuleGeometry(.13,.3,5,10),stone,s*.24,.08,.3,st);leg.rotation.x=1.25})})();
+  const leg=mesh(new THREE.CapsuleGeometry(.13,.3,5,10),stone,s*.24,.08,.3,st);leg.rotation.x=1.25;
+  mesh(new THREE.SphereGeometry(.055,12,10),mat(0x555c5e,.9),s*.15,.86,.36,st)});
+ mesh(new THREE.TorusGeometry(.13,.022,8,20,Math.PI),mat(0x6a7072,.9),0,.66,.38,st).rotation.z=Math.PI;
+ mesh(new THREE.CylinderGeometry(.5,.58,.12,22),stone,0,.02,.08,st)})();
 
 /* arched ribs over the shell + ceiling + hanging pod light */
 function rib(points,r=.17){const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
@@ -511,6 +648,15 @@ if(TIER!=='low'){const causticMat=new THREE.ShaderMaterial({transparent:true,dep
   st.rotation.x=Math.PI/2;
   const cap=mesh(new THREE.CylinderGeometry(.19,.19,.06,22),mat(0x1b1e26,.7),s*.42,-.28,.52,g);cap.rotation.x=Math.PI/2});
  mesh(new THREE.BoxGeometry(.3,.09,.05),mat(0x23262e,.5),0,.3,.47,g);
+ /* DualShock detail: select/start pills, PS button, L1/R1 shoulders,
+    d-pad dish, analog wells */
+ [-1,1].forEach(sd=>{const pill=mesh(new THREE.BoxGeometry(.17,.055,.04),mat(0x2c2f38,.5),sd*.3,.3,.48,g);
+  pill.rotation.z=sd*-.12;
+  const sh=mesh(new THREE.BoxGeometry(.62,.17,.3),black,sd*.92,.56,-.14,g);sh.rotation.z=sd*.08;
+  const well=mesh(new THREE.TorusGeometry(.21,.035,10,28),mat(0x0c0e12,.6),sd*.42,-.28,.46,g);
+  const dish=mesh(new THREE.CylinderGeometry(.3,.3,.035,28),mat(0x101218,.55),sd*.82,.22,.425,g);
+  dish.rotation.x=Math.PI/2});
+ const psb=mesh(new THREE.CylinderGeometry(.085,.085,.05,22),mat(0x23262e,.35),0,.02,.485,g);psb.rotation.x=Math.PI/2;
  const glow=mesh(new THREE.CircleGeometry(.07,18),new THREE.MeshBasicMaterial({color:0x7fe7ff}),0,.08,.49,g);
  glow.castShadow=false;props.controllerGlow=glow})();
 
@@ -522,6 +668,13 @@ const motes=(()=>{const n=TIER==='low'?70:150,pos=new Float32Array(n*3);
   else{pos[i*3]=(Math.random()-.5)*9;pos[i*3+1]=Math.random()*4.4+.3;pos[i*3+2]=(Math.random()-.5)*8-1}}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
  const p=new THREE.Points(geo,new THREE.PointsMaterial({color:0xffe6b0,size:.034,transparent:true,opacity:.42,depthWrite:false}));
+ scene.add(p);return p})();
+
+/* star sparkles drifting in the pod, like the reference */
+const sparkles=(()=>{const n=90,pos=new Float32Array(n*3);
+ for(let i=0;i<n;i++){pos[i*3]=(Math.random()-.5)*10;pos[i*3+1]=Math.random()*4.8+.3;pos[i*3+2]=-4.4+Math.random()*5.5}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ const p=new THREE.Points(geo,new THREE.PointsMaterial({color:0xffffff,size:.055,transparent:true,opacity:.75,depthWrite:false}));
  scene.add(p);return p})();
 
 /* optional decorate props (off by default — not in the reference pod) */
@@ -615,6 +768,77 @@ proxy.castShadow=false;proxy.receiveShadow=false;proxy.name='surface';P.body=pro
    (normalized so the default color = the model's own sack color),
    material finish, eye/mouth overlays, accessories. Per-part colors are
    gone — one mesh, one tint; that's the honest trade for exact likeness. */
+
+/* ---------- MATERIALS LIBRARY (LBP2 Materials panel) ----------
+   20 sack materials: CC0 photo textures where we have them, procedural
+   patterns drawn in code for the rest. Applied over the model's own
+   knit map so zipper/face detail survives. */
+const MATERIAL_DEFS=[
+ ['knit','Knit Sack','#c79a6b','knit'],['greyknit','Grey Knit','#8a8f96','knit'],
+ ['checker','Checker','#3fae8a','checker'],['pinkfelt','Pink Felt','#e8a0b4','felt'],
+ ['corduroy','Corduroy','#a83a44','tex:corduroy-color'],['plaid','Plaid','#c94a5a','tex:plaid-color'],
+ ['camo','Camo','#6a7a4e','camo'],['sun','Sun Swirl','#f2c14e','swirl'],
+ ['moss','Moss','#5e7a3c','felt'],['stripes','Stripes','#7a9a8a','stripes'],
+ ['denim','Denim','#3a4a6b','denim'],['magenta','Magenta Plaid','#c22a8a','plaid2'],
+ ['roses','Roses','#d94a5a','dots2'],['blush','Blush','#f0c8c8','felt'],
+ ['scales','Scales','#c8b88a','scales'],['polka','Polka','#f2d13c','polka'],
+ ['tweed','Tweed','#8a9a92','tweed'],['charcoal','Charcoal Weave','#4a4a52','weave2'],
+ ['cream','Cream Felt','#e8dcc0','felt'],['leather','Leather','#6b4232','tex:leather-color'],
+ ['lbpknit','LBP Knit','#a87a80','tex:lbp-knit-diffuse'],['stars','Starfall','#2a2a4a','tex:lbp-stars']];
+function drawPattern(g,kind,base,w,h){
+ g.fillStyle=base;g.fillRect(0,0,w,h);
+ const dk='rgba(0,0,0,.28)',lt='rgba(255,255,255,.3)';
+ if(kind.startsWith('tex:')){const img=TEXIMG[kind.slice(4)];
+   if(img){g.drawImage(img,0,0,w,h);return}}
+ if(kind==='knit'||kind==='weave2'){for(let y=0;y<h;y+=7){g.fillStyle=(y/7)%2?dk:lt;
+   for(let x=0;x<w;x+=7)g.fillRect(x+((y/7)%2)*3,y,4,3)}}
+ else if(kind==='checker'){const n=6;for(let i=0;i<n;i++)for(let j=0;j<n;j++)
+   if((i+j)%2){g.fillStyle='rgba(20,60,50,.75)';g.fillRect(i*w/n,j*h/n,w/n,h/n)}}
+ else if(kind==='felt'){for(let i=0;i<2600;i++){g.fillStyle=Math.random()<.5?dk:lt;
+   g.globalAlpha=.16;g.fillRect(Math.random()*w,Math.random()*h,2.4,1.2)}g.globalAlpha=1}
+ else if(kind==='camo'){['#4e5e36','#7a8a52','#3c4a2c','#97a86a'].forEach(c=>{g.fillStyle=c;
+   for(let i=0;i<16;i++){g.beginPath();g.ellipse(Math.random()*w,Math.random()*h,18+Math.random()*38,11+Math.random()*22,Math.random()*3,0,7);g.fill()}})}
+ else if(kind==='swirl'){g.strokeStyle='rgba(180,110,20,.65)';g.lineWidth=6;
+   for(let r=12;r<w;r+=17){g.beginPath();g.arc(w/2,h/2,r,0,7);g.stroke()}}
+ else if(kind==='stripes'){for(let y=0;y<h;y+=26){g.fillStyle='rgba(240,240,225,.8)';g.fillRect(0,y,w,9);
+   g.fillStyle='rgba(60,90,80,.7)';g.fillRect(0,y+15,w,5)}}
+ else if(kind==='denim'){for(let i=-h;i<w;i+=5){g.strokeStyle=i%10?dk:lt;g.globalAlpha=.35;
+   g.beginPath();g.moveTo(i,0);g.lineTo(i+h,h);g.stroke()}g.globalAlpha=1}
+ else if(kind==='plaid2'){g.globalAlpha=.55;g.fillStyle='#7a1a5e';
+   for(let x=0;x<w;x+=44)g.fillRect(x,0,20,h);for(let y=0;y<h;y+=44)g.fillRect(0,y,w,20);g.globalAlpha=1}
+ else if(kind==='dots2'||kind==='polka'){g.fillStyle=kind==='polka'?'#3a3a8a':'rgba(255,220,225,.85)';
+   for(let y=18;y<h;y+=42)for(let x=18;x<w;x+=42){g.beginPath();
+     g.arc(x+((y/42)%2)*20,y,kind==='polka'?6:11,0,7);g.fill()}}
+ else if(kind==='scales'){g.strokeStyle='rgba(120,95,50,.7)';g.lineWidth=4;
+   for(let y=0;y<h+30;y+=26)for(let x=0;x<w+30;x+=34){g.beginPath();g.arc(x+((y/26)%2)*17,y,19,0,Math.PI);g.stroke()}}
+ else if(kind==='tweed'){for(let i=0;i<3400;i++){g.fillStyle=['#5e6e66','#a8b8ae','#7a8a80','#c8d4ca'][i%4];
+   g.globalAlpha=.5;g.fillRect(Math.random()*w,Math.random()*h,5,1.8)}g.globalAlpha=1}
+}
+const _swatchCache={};
+function materialSwatch(def){if(_swatchCache[def[0]])return _swatchCache[def[0]];
+ const cv=document.createElement('canvas');cv.width=cv.height=128;
+ drawPattern(cv.getContext('2d'),def[3],def[2],128,128);
+ return _swatchCache[def[0]]=cv.toDataURL()}
+function applyMaterialPattern(){
+ if(!P.ready||!P.knit)return;
+ const def=MATERIAL_DEFS.find(d=>d[0]===S.matPattern)||MATERIAL_DEFS[0];
+ if(!P.knitOrig)P.knitOrig=P.knit.map;
+ const orig=P.knitOrig;
+ if(def[0]==='knit'&&!TEX['knit-normal']){P.knit.map=orig}
+ else{const cv=document.createElement('canvas');cv.width=cv.height=512;const g=cv.getContext('2d');
+   if(orig&&orig.image)g.drawImage(orig.image,0,0,512,512);else{g.fillStyle=def[2];g.fillRect(0,0,512,512)}
+   const pc=document.createElement('canvas');pc.width=pc.height=256;
+   drawPattern(pc.getContext('2d'),def[3],def[2],256,256);
+   g.globalAlpha=def[0]==='knit'?.22:.55;g.globalCompositeOperation='multiply';
+   const pat=g.createPattern(pc,'repeat');g.fillStyle=pat;g.fillRect(0,0,512,512);
+   g.globalCompositeOperation='source-over';g.globalAlpha=1;
+   const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;
+   t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;P.knit.map=t}
+ if(TEX['knit-normal']){const n=TEX['knit-normal'].clone();n.repeat.set(3,3);n.needsUpdate=true;P.knit.normalMap=n;P.knit.normalScale.setScalar(.13)}
+ if(TEX['lbp-ao']){P.knit.aoMap=TEX['lbp-ao'];P.knit.aoMapIntensity=.28}
+ if(TEX['knit-rough']){const r=TEX['knit-rough'].clone();r.repeat.set(6,6);r.needsUpdate=true;P.knit.roughnessMap=r}
+ P.knit.needsUpdate=true;
+}
 function buildSackboy(){
   root.remove(accessories);accessories=new THREE.Group();root.add(accessories);P.follow=[];
   if(P.ready&&P.knit){
@@ -627,7 +851,7 @@ function buildSackboy(){
     P.knit.envMapIntensity=S.material==='metal'||S.material==='shiny'?1.25:.38;
     if(P.knit.emissive){P.knit.emissive.set(S.material==='glow'?S.body:'#000000');
       P.knit.emissiveIntensity=S.material==='glow'?.55:0}
-    P.knit.needsUpdate=true;
+    P.knit.needsUpdate=true;applyMaterialPattern();
     if(P.eyesMesh)P.eyesMesh.visible=false; /* flat oval GLB eyes replaced by round glossy buttons */
   }
   /* eyes: parented to the head bone via bind transform so they follow
@@ -714,6 +938,17 @@ function buildSackboy(){
     o.scale.set(1,.72,1.5);P.follow.push({obj:o,bone:n,off:new THREE.Vector3(0,-.02,.07)});
     if(S.shoes==='sneakers'){const sole=mesh(new THREE.BoxGeometry(.27,.06,.44),mat(0xffffff,.7),0,0,0,accessories);
       P.follow.push({obj:sole,bone:n,off:new THREE.Vector3(0,-.11,.07)})}})}
+  if(S.shirt==='launch'){const tee=mesh(new THREE.CylinderGeometry(.34,.4,.52,24,1,true),
+     mat(0x1c1c20,.85),0,.78,.02,accessories);tee.scale.set(1,1,.82);
+    const img=TEXIMG['launchshirt-diffuse'];
+    if(img){const cv=document.createElement('canvas');cv.width=cv.height=256;const g=cv.getContext('2d');
+      g.fillStyle='#1c1c20';g.fillRect(0,0,256,256);
+      g.drawImage(img,28,118,120,120,68,58,120,120);
+      const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;
+      const front=mesh(new THREE.PlaneGeometry(.44,.44),
+        new THREE.MeshStandardMaterial({map:t,roughness:.85,transparent:false}),0,.8,.315,accessories);
+      front.rotation.x=-.06}
+    else{const logo=mesh(new THREE.CircleGeometry(.11,5),mat(0x7ed321,.6),0,.84,.32,accessories)}}
   applyPodTheme();
 }
 function applyPodTheme(){wallMat.color.set(S.wall);rugMat.color.set(S.rug);
@@ -785,8 +1020,9 @@ const balloon=mesh(new THREE.SphereGeometry(.4,36,28),addRimSSS(applyCraft(new T
 balloon.scale.set(1,1.12,1);balloon.rotation.y=-Math.PI/2;
 const balloonKnot=mesh(new THREE.ConeGeometry(.09,.16,14),mat(0x3c8a1e,.6),0,-.62,0,popitGroup);balloonKnot.rotation.x=Math.PI;
 const stringGeo=new THREE.BufferGeometry().setFromPoints(new Array(20).fill(0).map(()=>new THREE.Vector3()));
-const popitString=new THREE.Line(stringGeo,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.9}));
+const popitString=new THREE.Line(stringGeo,new THREE.LineBasicMaterial({color:0xe8383c,transparent:true,opacity:.95}));
 scene.add(popitString);popitGroup.visible=false;popitString.visible=false;
+let stringTube=null,stringTick=0;
 /* sticker cursor ring */
 const cursorRing=mesh(new THREE.TorusGeometry(.34,.028,8,36),new THREE.MeshBasicMaterial({color:0x63b832}),0,-5,0,scene);
 cursorRing.castShadow=false;cursorRing.visible=false;
@@ -802,16 +1038,105 @@ const tadpoleCursor=new THREE.Group();scene.add(tadpoleCursor);tadpoleCursor.vis
  tail.rotation.z=2.25;tail.scale.z=.45;tail.castShadow=false;
  const eye=mesh(new THREE.CircleGeometry(.038,14),white,-.05,.05,.145,tadpoleCursor);eye.castShadow=false})();
 
-/* ---------- POPIT UI ---------- */
+/* ---------- POPIT UI — LBP2 replica ----------
+   Main menu: purple-pink floating panel, 3x3 white icon grid, selected
+   icon in a big blue circle, blue speech-bubble label, red string from
+   Sackboy's hands to the panel, Close Popit pill, red corner buttons,
+   thermometer. Sub-panels slide in on the right like the screenshots. */
 const COLORS=['#b98a5e','#c79a6b','#8a6544','#5b4632','#e8dcc8','#e74c3c','#e67e22','#f2c14e','#57b84f','#2fa39a','#3498db','#5b5bd6','#9b59b6','#ff8fc7','#34495e','#f5f5f5'];
 const WALLS=['#5f705f','#8a6a4a','#4a6b62','#7a4a52','#546a7d','#6b5a7d','#3a3f3a','#a08a6a'];
-let placing=null,selectedSticker=null;
+let placing=null,selectedSticker=null,stickColor=null;
+let popitView='main',selCat='custom',cosPage=0,matPage=0,selCostume=null;
+const ICONS={
+ sackboy:'<svg viewBox="0 0 60 60"><path fill="#fff" d="M30 4c9 0 15 6 15 15 0 6-2 10-5 13l3 9c.6 2-1 3.4-2.6 2.4L36 40v9c0 2.4-3.4 2.4-3.8 0l-1-7h-2.4l-1 7c-.4 2.4-3.8 2.4-3.8 0v-9l-4.4 3.4C18 44.4 16.4 43 17 41l3-9c-3-3-5-7-5-13C15 10 21 4 30 4Z"/><circle cx="24" cy="18" r="2.4" fill="#8e2bc9"/><circle cx="36" cy="18" r="2.4" fill="#8e2bc9"/></svg>',
+ sack:'<svg viewBox="0 0 60 60"><path fill="#fff" d="M22 8h16l-3 7c7 3 11 9 11 17 0 11-7 18-16 18S14 43 14 32c0-8 4-14 11-17Z"/></svg>',
+ question:'<svg viewBox="0 0 60 60"><text x="30" y="46" font-size="46" font-weight="900" fill="#fff" text-anchor="middle" font-family="inherit">?</text></svg>',
+ star:'<svg viewBox="0 0 60 60"><path fill="#fff" d="M30 5l7.5 16.5L55 24l-13 12 3.4 17.5L30 44.5 14.6 53.5 18 36 5 24l17.5-2.5Z"/></svg>',
+ cursor:'<svg viewBox="0 0 60 60"><circle cx="34" cy="13" r="8" fill="none" stroke="#fff" stroke-width="5"/><path d="M34 21c0 10-20 8-20 16 0 7 14 5 20 8 5 2.6 12 4 14 10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>',
+ sticker:'<svg viewBox="0 0 60 60"><path fill="#fff" d="M12 8h28l10 12v30a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4Z"/><path fill="#d63384" d="M40 8v12h10Z"/></svg>',
+ joystick:'<svg viewBox="0 0 60 60"><circle cx="30" cy="16" r="9" fill="#fff"/><path fill="#fff" d="M26 24h8l3 16H23Z"/><path fill="#fff" d="M12 44c6-3 30-3 36 0l4 8H8Z"/></svg>',
+ sackgear:'<svg viewBox="0 0 60 60"><path fill="#fff" d="M20 6h18l-3 7c7 3 11 9 11 17 0 11-7 18-16 18S14 41 14 30c0-8 4-14 11-17Z"/><circle cx="36" cy="38" r="7" fill="none" stroke="#8e2bc9" stroke-width="4"/><circle cx="24" cy="44" r="4.6" fill="none" stroke="#8e2bc9" stroke-width="3.4"/></svg>',
+ globe:'<svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="23" fill="none" stroke="#fff" stroke-width="4.4"/><path fill="#fff" d="M14 24c6-5 13-2 12 4-.8 5-8 5-11 2-2.6-2.6-3-4-1-6Zm22-8c7 1 11 7 9 12-1.6 4-9 3-11-1-1.8-3.6-1-10 2-11ZM20 40c5-2 10 1 9 6-.8 4.6-8 5-11 1-2.4-3-1.4-6 2-7Z"/></svg>'};
+const CATS=[
+ ['custom','Customize Character','sackboy'],['costumes','Costumes','sack'],['materials','Materials','question'],
+ ['stickers','Stickers','star'],['emotes','Emotes','cursor'],['photo','Photo','sticker'],
+ ['pod','Pod Decorate','joystick'],['savecostume','Save Costume','sackgear'],['planet','My Pod','globe']];
 function swatches(key,cols){return `<div class="grid">${cols.map(c=>`<button class="swatch ${S[key]===c?'on':''}" data-set="${key}" data-val="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`}
 function picks(key,opts){return `<div class="grid3">${opts.map(o=>`<button class="pick ${S[key]===o[0]?'on':''}" data-set="${key}" data-val="${o[0]}">${o[1]}</button>`).join('')}</div>`}
+const FUNCS='<div class="fnLabel">FUNCTIONS</div><div class="funcs">'+
+ ['sackboy','cursor','sticker'].map(k=>ICONS[k].replace('<svg','<svg width="26" height="26"')).join('')+
+ '<button class="x" data-back="1" aria-label="Back">✕</button></div><div class="dash"></div>';
+/* costume presets: full outfit combos */
+const COSTUMES=[
+ ['Plain Sack',{body:'#c79a6b',matPattern:'knit',hat:'none',glasses:'none',scarf:'none',shoes:'none',gloves:'none',eyes:'button',mouth:'smile',material:'sack'}],
+ ['Plaid Punk',{body:'#c94a5a',matPattern:'plaid',hat:'cap',hatColor:'#222222',glasses:'shades',scarf:'none',shoes:'sneakers',shoeColor:'#222222',gloves:'gloves',gloveColor:'#222222',eyes:'button',mouth:'grin',material:'sack'}],
+ ['Royal',{body:'#8a5ab8',matPattern:'magenta',hat:'crown',glasses:'none',scarf:'scarf',scarfColor:'#c2183f',shoes:'boots',shoeColor:'#5b3a1e',gloves:'gloves',gloveColor:'#ffffff',eyes:'button',mouth:'smile',material:'shiny'}],
+ ['Beanie Kid',{body:'#7a9a8a',matPattern:'stripes',hat:'beanie',hatColor:'#2fa39a',glasses:'round',scarf:'scarf',scarfColor:'#f2c14e',shoes:'sneakers',shoeColor:'#e74c3c',gloves:'none',eyes:'button',mouth:'cat',material:'sack'}],
+ ['Party Time',{body:'#f2c14e',matPattern:'polka',hat:'party',hatColor:'#e84393',glasses:'none',scarf:'none',shoes:'sneakers',shoeColor:'#3498db',gloves:'gloves',gloveColor:'#ff8fc7',eyes:'star',mouth:'grin',material:'sack'}],
+ ['Angel',{body:'#f0e8d8',matPattern:'cream',hat:'halo',glasses:'none',scarf:'none',shoes:'none',gloves:'none',eyes:'heart',mouth:'smile',material:'glow'}],
+ ['Denim Dude',{body:'#3a4a6b',matPattern:'denim',hat:'cap',hatColor:'#c2183f',glasses:'shades',scarf:'none',shoes:'boots',shoeColor:'#6b4232',gloves:'none',eyes:'button',mouth:'zip',material:'denim'}],
+ ['Camo Scout',{body:'#6a7a4e',matPattern:'camo',hat:'beanie',hatColor:'#4e5e36',glasses:'none',scarf:'scarf',scarfColor:'#6a7a4e',shoes:'boots',shoeColor:'#3c2c1c',gloves:'gloves',gloveColor:'#4e5e36',eyes:'bead',mouth:'smile',material:'felt'}],
+ ['Rose',{body:'#e8a0b4',matPattern:'roses',hat:'none',glasses:'round',scarf:'scarf',scarfColor:'#ff5c7a',shoes:'sneakers',shoeColor:'#ffffff',gloves:'none',eyes:'heart',mouth:'cat',material:'felt'}],
+ ['Metal Bot',{body:'#9aa4ae',matPattern:'charcoal',hat:'none',glasses:'shades',scarf:'none',shoes:'boots',shoeColor:'#34495e',gloves:'gloves',gloveColor:'#9aa4ae',eyes:'bead',mouth:'zip',material:'metal'}],
+ ['Sunny',{body:'#f2c14e',matPattern:'sun',hat:'cap',hatColor:'#e67e22',glasses:'shades',scarf:'none',shoes:'sneakers',shoeColor:'#ffffff',gloves:'none',eyes:'button',mouth:'grin',material:'shiny'}],
+ ['Launch Day Shirt',{body:'#c79a6b',matPattern:'knit',hat:'none',glasses:'none',scarf:'none',shoes:'sneakers',shoeColor:'#222222',gloves:'none',eyes:'button',mouth:'smile',material:'sack',shirt:'launch'}],
+ ['Sleepy',{body:'#8a8f96',matPattern:'greyknit',hat:'beanie',hatColor:'#5b5bd6',glasses:'none',scarf:'scarf',scarfColor:'#9b59b6',shoes:'none',gloves:'none',eyes:'sleepy',mouth:'o',material:'felt'}]];
+function costumeThumb(c){const o=c[1],hat=o.hat==='crown'?'<path d="M26 22l4-12 6 8 4-12 4 12 6-8 4 12Z" fill="#f2c14e"/>':
+ o.hat==='cap'?`<path d="M24 24a16 12 0 0 1 32 0Z" fill="${o.hatColor||'#e74c3c'}"/><rect x="48" y="22" width="16" height="5" rx="2" fill="${o.hatColor||'#e74c3c'}"/>`:
+ o.hat==='beanie'?`<path d="M23 26a17 14 0 0 1 34 0Z" fill="${o.hatColor||'#2fa39a'}"/><circle cx="40" cy="10" r="5" fill="#fff"/>`:
+ o.hat==='party'?`<path d="M40 2l11 24H29Z" fill="${o.hatColor||'#e84393'}"/><circle cx="40" cy="4" r="4.6" fill="#fff"/>`:
+ o.hat==='halo'?'<ellipse cx="40" cy="8" rx="14" ry="4.4" fill="none" stroke="#ffe98a" stroke-width="3.4"/>':'';
+ const gl=o.glasses==='shades'?'<rect x="24" y="32" width="14" height="9" rx="2" fill="#141824"/><rect x="42" y="32" width="14" height="9" rx="2" fill="#141824"/>':
+ o.glasses==='round'?'<circle cx="31" cy="36" r="7" fill="none" stroke="#333" stroke-width="2.6"/><circle cx="49" cy="36" r="7" fill="none" stroke="#333" stroke-width="2.6"/>':'';
+ const sc=o.scarf==='scarf'?`<rect x="28" y="56" width="24" height="8" rx="4" fill="${o.scarfColor||'#3498db'}"/>`:'';
+ return `<svg viewBox="0 0 80 92"><circle cx="40" cy="38" r="19" fill="${o.body}"/><path d="M28 56q12-6 24 0l3 22H25Z" fill="${o.body}"/>${hat}${gl}${sc}<circle cx="33" cy="37" r="2.6" fill="#17100b"/><circle cx="47" cy="37" r="2.6" fill="#17100b"/><path d="M34 47q6 4 12 0" stroke="#3a2412" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>`}
+function allCostumes(){return COSTUMES.concat((S.customCostumes||[]).map(c=>[c.name,c.look,true]))}
+function applyCostume(c){S.shirt='none';Object.assign(S,JSON.parse(JSON.stringify(c[1])));S.costumeName=c[0];
+ save();buildSackboy();refreshStickers();sfxEquip();toast(c[0]+' on!')}
+function renderMain(){
+ $('#catGrid').innerHTML=CATS.map(c=>`<button class="cat ${selCat===c[0]?'sel':''}" data-cat="${c[0]}" aria-label="${c[1]}">${ICONS[c[2]]}</button>`).join('');
+ document.querySelectorAll('[data-cat]').forEach(b=>{
+  b.addEventListener('pointerenter',()=>selectCat(b.dataset.cat,false));
+  b.onclick=()=>{const id=b.dataset.cat;
+   if(selCat!==id){selectCat(id,false);setTimeout(()=>openCat(id),420)}
+   else openCat(id)}});
+ positionSpeech();
+}
+function selectCat(id,open){selCat=id;sfxPick();renderMain()}
+function positionSpeech(){const cat=CATS.find(c=>c[0]===selCat),sp=$('#speech');
+ if(!popitOpen||popitView!=='main'){sp.style.display='none';return}
+ sp.textContent=cat[1];sp.style.display='block';
+}
+function openCat(id){
+ if(id==='photo'){takePhoto();return}
+ if(id==='savecostume'){saveCurrentCostume();return}
+ if(id==='planet'){showView('pod');toast('This is your pod — decorate it!');return}
+ showView(id);
+}
+function saveCurrentCostume(){
+ const look={};['body','matPattern','material','eyes','mouth','hat','hatColor','glasses','scarf','scarfColor','shoes','shoeColor','gloves','gloveColor','shirt'].forEach(k=>look[k]=S[k]);
+ S.customCostumes=S.customCostumes||[];
+ const name='My Costume '+(S.customCostumes.length+1);
+ S.customCostumes.push({name,look});S.costumeName=name;save();sfxPlace();
+ toast('Saved "'+name+'" — find it in Costumes');showView('costumes')}
+function takePhoto(){renderFrame();const a=document.createElement('a');
+ a.download='sackboy-pod.png';a.href=renderer.domElement.toDataURL('image/png');a.click();toast('Photo saved')}
+function showView(view){popitView=view;
+ $('#popitMain').classList.toggle('open',view==='main');
+ const pn=$('#panel');pn.dataset.view=view;
+ pn.classList.toggle('open',view!=='main');
+ $('#speech').style.display='none';
+ $('#useLabels').style.display=view==='costumes'?'block':'none';
+ $('#deletePill').style.display=(view==='costumes'&&selCostume&&selCostume[2])?'block':'none';
+ if(view!=='main')renderPanel();else renderMain();
+}
 function renderPanel(){
- $('#tab-custom').innerHTML=`
+ const titles={custom:'Customize Character',costumes:'Costumes',materials:'Materials',stickers:'Stickers',pod:'Pod Decorate',emotes:'Emotes'};
+ $('#panelTitle').textContent=titles[popitView]||'Popit';
+ const B=$('#panelBody');
+ if(popitView==='custom')B.innerHTML=FUNCS+`
   <div class="sec">Sack color</div>${swatches('body',COLORS)}
-  <div class="sec">Material</div>${picks('material',[['sack','Sack'],['denim','Denim'],['felt','Felt'],['shiny','Shiny'],['metal','Metal'],['glow','Glow']])}
+  <div class="sec">Finish</div>${picks('material',[['sack','Sack'],['denim','Denim'],['felt','Felt'],['shiny','Shiny'],['metal','Metal'],['glow','Glow']])}
   <div class="sec">Eyes</div>${picks('eyes',[['button','Button'],['bead','Bead'],['sleepy','Sleepy'],['star','Star'],['heart','Heart']])}
   <div class="sec">Mouth</div>${picks('mouth',[['smile','Stitched'],['grin','Grin'],['o','Ooh'],['cat','Cat'],['zip','Zipper']])}
   <div class="sec">Hat</div>${picks('hat',[['none','None'],['cap','Cap'],['beanie','Beanie'],['crown','Crown'],['party','Party'],['halo','Halo']])}${swatches('hatColor',COLORS)}
@@ -819,7 +1144,21 @@ function renderPanel(){
   <div class="sec">Scarf</div>${picks('scarf',[['none','None'],['scarf','Scarf']])}${swatches('scarfColor',COLORS)}
   <div class="sec">Shoes</div>${picks('shoes',[['none','Bare feet'],['sneakers','Sneakers'],['boots','Boots']])}${swatches('shoeColor',COLORS)}
   <div class="sec">Gloves</div>${picks('gloves',[['none','None'],['gloves','Gloves']])}${swatches('gloveColor',COLORS)}`;
- $('#tab-stickers').innerHTML=`
+ else if(popitView==='materials'){const per=20,pages=Math.ceil(MATERIAL_DEFS.length/per);
+  const items=MATERIAL_DEFS.slice(matPage*per,matPage*per+per);
+  B.innerHTML=FUNCS+'<div class="barLabel">MATERIALS</div><div class="matGrid">'+
+   items.map(d=>`<button class="matTile ${S.matPattern===d[0]?'sel':''}" data-mat="${d[0]}" title="${d[1]}" aria-label="${d[1]}" style="background-image:url(${materialSwatch(d)})"></button>`).join('')+
+   '</div><div class="dots">'+Array.from({length:Math.max(5,pages)},(_,i)=>`<i data-matpage="${i%pages}" class="${i===matPage?'on':''}"></i>`).join('')+'</div>'+
+   `<p class="small">${(MATERIAL_DEFS.find(d=>d[0]===S.matPattern)||[])[1]||''} — drag Sackboy to turn him around.</p>`}
+ else if(popitView==='costumes'){const all=allCostumes(),per=9,pages=Math.ceil(all.length/per);
+  cosPage=clamp(cosPage,0,pages-1);
+  const items=all.slice(cosPage*per,cosPage*per+per);
+  B.innerHTML=FUNCS+'<div class="cosGrid">'+items.map((c,i)=>{
+   const fav=(S.favorites||[]).includes(c[0]);
+   return `<div class="cosTile ${S.costumeName===c[0]?'sel':''}" data-cos="${cosPage*per+i}">${costumeThumb(c)}<div class="nm">${c[0]}</div><button class="heart ${fav?'fav':''}" data-fav="${c[0]}" aria-label="Favorite">♥</button></div>`}).join('')+
+   '</div><div class="dots">'+Array.from({length:pages},(_,i)=>`<i data-cospage="${i}" class="${i===cosPage?'on':''}"></i>`).join('')+'</div>'+
+   '<div class="row" style="margin-top:8px"><button class="pick" id="saveCos">Save current outfit</button></div>'}
+ else if(popitView==='stickers')B.innerHTML=FUNCS+`
   <div class="sec">Pick a sticker, then tap a wall, floor, or Sackboy</div>
   <div class="grid">${STICKER_DEFS.map((d,i)=>`<button class="pick stick" data-sticker="${i}" style="color:${d[1]}">${{star:'★',heart:'♥',bolt:'⚡',moon:'☾',flower:'✿',smile:'☺',crown:'♛',rocket:'▲',note:'♪',planet:'●',leaf:'❧',fire:'♨',gem:'◆',paw:'✿',rainbow:'◠',ghost:'☁'}[d[0]]||'★'}</button>`).join('')}</div>
   <div class="sec">Sticker color</div><div class="grid" id="stickCols">${COLORS.map(c=>`<button class="swatch" data-stickcol="${c}" style="background:${c}"></button>`).join('')}</div>
@@ -829,7 +1168,7 @@ function renderPanel(){
   <div class="row"><button class="pick" id="stMove">Move: tap new spot</button><button class="pick" id="stDelete">Delete</button></div>
   <div class="row" style="margin-top:8px"><button class="pick" id="stClear">Clear all stickers</button></div>
   <p class="small">${S.stickers.length} sticker(s) placed. Tap a placed sticker to select it.</p>`;
- $('#tab-pod').innerHTML=`
+ else if(popitView==='pod')B.innerHTML=FUNCS+`
   <div class="sec">Wall color</div>${swatches('wall',WALLS)}
   <div class="sec">Floor color</div>${swatches('floor',['#66705f','#6b4a2f','#5e6e66','#8a7a5e','#4a5a52','#7d6a72','#3d4440','#9a8a72'])}
   <div class="sec">Rug color</div>${swatches('rug',COLORS)}
@@ -837,51 +1176,71 @@ function renderPanel(){
    <button class="pick ${S.lamp?'on':''}" data-toggle="lamp">Lamp</button>
    <button class="pick ${S.plant?'on':''}" data-toggle="plant">Plant</button>
    <button class="pick ${S.bunting?'on':''}" data-toggle="bunting">Bunting</button></div>`;
- $('#tab-emotes').innerHTML=`<div class="sec">Emotes</div><div class="grid3">
+ else if(popitView==='emotes')B.innerHTML=FUNCS+`<div class="sec">Emotes</div><div class="grid3">
   ${[['wave','Wave'],['dance','Dance'],['jump','Jump'],['spin','Spin'],['bow','Bow'],['cheer','Cheer']].map(e=>`<button class="pick" data-emote="${e[0]}">${e[1]}</button>`).join('')}</div>
   <p class="small">Keys: WASD/arrows move, Space jump, Q wave, E dance, Tab or P Popit, drag to look around the pod, scroll to zoom. Camera stays put while you steer.</p>`;
  bindPanel();
 }
-let stickColor=null;
 function bindPanel(){
+ document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>showView('main'));
  document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{sfxPick();S[b.dataset.set]=b.dataset.val;
    save();buildSackboy();refreshStickers();renderPanel()});
  document.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>{S[b.dataset.toggle]=!S[b.dataset.toggle];save();applyPodTheme();renderPanel()});
+ document.querySelectorAll('[data-mat]').forEach(b=>b.onclick=()=>{const d=MATERIAL_DEFS.find(x=>x[0]===b.dataset.mat);
+   S.matPattern=d[0];S.body=d[2];save();buildSackboy();sfxPick();renderPanel();toast(d[1])});
+ document.querySelectorAll('[data-matpage]').forEach(b=>b.onclick=()=>{matPage=+b.dataset.matpage;renderPanel()});
+ document.querySelectorAll('[data-cos]').forEach(b=>b.onclick=e=>{if(e.target.dataset.fav)return;
+   selCostume=allCostumes()[+b.dataset.cos];applyCostume(selCostume);renderPanel();
+   $('#deletePill').style.display=selCostume[2]?'block':'none'});
+ document.querySelectorAll('[data-fav]').forEach(b=>b.onclick=e=>{e.stopPropagation();
+   S.favorites=S.favorites||[];const n=b.dataset.fav;
+   S.favorites=S.favorites.includes(n)?S.favorites.filter(x=>x!==n):[...S.favorites,n];
+   save();sfxPick();renderPanel()});
+ document.querySelectorAll('[data-cospage]').forEach(b=>b.onclick=()=>{cosPage=+b.dataset.cospage;renderPanel()});
+ const sv=$('#saveCos');if(sv)sv.onclick=saveCurrentCostume;
  document.querySelectorAll('[data-sticker]').forEach(b=>b.onclick=()=>{const d=STICKER_DEFS[+b.dataset.sticker];
-   placing={kind:d[0],color:stickColor||d[1]};selectedSticker=null;closePanel();showBanner('Tap a wall, floor, or Sackboy to place • tap ✕ banner to cancel')});
+   placing={kind:d[0],color:stickColor||d[1]};selectedSticker=null;closePanel();showBanner('Tap a wall, floor, or Sackboy to place • tap banner to cancel')});
  document.querySelectorAll('[data-stickcol]').forEach(b=>b.onclick=()=>{stickColor=b.dataset.stickcol;toast('Sticker color set')});
  document.querySelectorAll('[data-emote]').forEach(b=>b.onclick=()=>{emote(b.dataset.emote);closePanel()});
  const sc=$('#stScale'),rt=$('#stRot');
- if(sc)sc.oninput=()=>{if(selectedSticker){selectedSticker.scale= +sc.value;save();refreshStickers();reselect()}};
- if(rt)rt.oninput=()=>{if(selectedSticker){selectedSticker.rot= +rt.value;save();refreshStickers();reselect()}};
+ if(sc)sc.oninput=()=>{if(selectedSticker){selectedSticker.scale=+sc.value;save();refreshStickers()}};
+ if(rt)rt.oninput=()=>{if(selectedSticker){selectedSticker.rot=+rt.value;save();refreshStickers()}};
  const del=$('#stDelete');if(del)del.onclick=()=>{if(selectedSticker){S.stickers=S.stickers.filter(s=>s!==selectedSticker);selectedSticker=null;save();refreshStickers();renderPanel();toast('Sticker deleted')}};
  const mv=$('#stMove');if(mv)mv.onclick=()=>{if(selectedSticker){placing={move:selectedSticker};closePanel();showBanner('Tap the new spot for your sticker')}};
  const cl=$('#stClear');if(cl)cl.onclick=()=>{S.stickers=[];selectedSticker=null;save();refreshStickers();renderPanel();toast('Stickers cleared')};
 }
-function reselect(){/* keep reference; sliders already set */}
 function showBanner(t){const b=$('#banner');b.textContent=t;b.style.display='block'}
 function hideBanner(){$('#banner').style.display='none'}
 $('#banner').onclick=()=>{placing=null;cursorRing.visible=false;tadpoleCursor.visible=false;hideBanner()};
-function openPanel(){if(!popitOpen)sfxOpen();popitOpen=true;camHome=true;const pn=$('#panel');pn.classList.remove('open');void pn.offsetWidth;pn.classList.add('open');renderPanel()}
-function closePanel(){if(popitOpen)sfxClose();popitOpen=false;$('#panel').classList.remove('open')}
+function openPanel(){if(!popitOpen)sfxOpen();popitOpen=true;camHome=true;
+ document.body.classList.add('popit');showView('main')}
+function closePanel(){if(popitOpen)sfxClose();popitOpen=false;
+ document.body.classList.remove('popit');
+ $('#popitMain').classList.remove('open');$('#panel').classList.remove('open');
+ $('#speech').style.display='none';$('#useLabels').style.display='none';$('#deletePill').style.display='none'}
 $('#popitBtn').onclick=()=>{popitOpen?closePanel():openPanel()};
-$('#close').onclick=closePanel;
-document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));
- ['custom','stickers','pod','emotes'].forEach(k=>$('#tab-'+k).hidden=k!==t.dataset.tab);renderPanel()});
-$('#photoBtn').onclick=()=>{renderFrame();const a=document.createElement('a');
- a.download='sackboy-pod.png';a.href=renderer.domElement.toDataURL('image/png');a.click();toast('Photo saved')};
+$('#close').onclick=()=>showView('main');
+$('#closePopit').onclick=closePanel;
+$('#cornerTR').onclick=()=>{popitView==='main'?closePanel():showView('main')};
+$('#cornerTL').onclick=()=>showView('pod');
+$('#deletePill').onclick=()=>{if(selCostume&&selCostume[2]){
+ S.customCostumes=(S.customCostumes||[]).filter(c=>c.name!==selCostume[0]);
+ selCostume=null;save();renderPanel();$('#deletePill').style.display='none';toast('Costume deleted')}};
+$('#photoBtn').onclick=takePhoto;
+$('#muteBtn').onclick=()=>{muted=!muted;$('#muteBtn').textContent=muted?'✕':'♪';toast(muted?'Sound off':'Sound on')};
+
 
 /* ---------- INPUT / MOVEMENT ---------- */
 const keys={};let joyVec={x:0,y:0},velY=0,grounded=true,emoteT=0,emoteKind=null,heading=0,walkPhase=0,moving=false;
-let camYaw=0,camPitch=.30,camDist=10.6,camHome=false,joyActive=false,steerBasis=null;
+let camYaw=0,camPitch=.30,camDist=10.6,camHome=false,joyActive=false,steerBasis=null,showcaseRot=0;
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
  if(e.key===' '){e.preventDefault();jump()} if(e.key.toLowerCase()==='q')emote('wave');
  if(e.key.toLowerCase()==='e')emote('dance');
  if(e.key==='Tab'||e.key.toLowerCase()==='p'){e.preventDefault();popitOpen?closePanel():openPanel()}});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-function jump(){if(grounded){velY=4.6;grounded=false}}
+function jump(){if(grounded){velY=4.6;grounded=false;sfxJump()}}
 $('#jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();jump()});
-function emote(kind){emoteKind=kind;emoteT=kind==='dance'?2.6:1.6;if(kind==='jump')jump()}
+function emote(kind){emoteKind=kind;emoteT=kind==='dance'?2.6:1.6;sfxEmote();if(kind==='jump')jump()}
 /* joystick */
 (()=>{const joy=$('#joy'),knob=$('#knob');let id=null;
  const set=e=>{const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
@@ -899,8 +1258,9 @@ cv.addEventListener('pointerdown',e=>{if(joyActive)return; /* steering touch own
  drag={x:e.clientX,y:e.clientY,id:e.pointerId};downAt=performance.now();downPos={x:e.clientX,y:e.clientY}});
 cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id||joyActive)return;
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
- if(Math.hypot(e.clientX-downPos.x,e.clientY-downPos.y)>7&&!placing){camHome=false;
-   camYaw-=dx*.005;camPitch=clamp(camPitch+dy*.004,.08,1.0)}
+ if(Math.hypot(e.clientX-downPos.x,e.clientY-downPos.y)>7&&!placing){
+   if(popitOpen){showcaseRot+=dx*.012}
+   else{camHome=false;camYaw-=dx*.005;camPitch=clamp(camPitch+dy*.004,.08,1.0)}}
  drag={x:e.clientX,y:e.clientY,id:e.pointerId}});
 cv.addEventListener('pointerup',e=>{const quick=performance.now()-downAt<350&&downPos&&Math.hypot(e.clientX-downPos.x,e.clientY-downPos.y)<9;
  drag=null;if(quick)handleTap(e)});
@@ -939,8 +1299,7 @@ function handleTap(e){
    sfxPlace();toast('Sticker placed! Open Popit > Stickers to resize');return;
  }
  const hits=ray.intersectObjects(stickerMeshes,false);
- if(hits.length){selectedSticker=hits[0].object.userData.def;openPanel();
-   document.querySelector('[data-tab="stickers"]').click();
+ if(hits.length){selectedSticker=hits[0].object.userData.def;openPanel();showView('stickers');
    const sc=$('#stScale'),rt=$('#stRot');if(sc)sc.value=selectedSticker.scale||1;if(rt)rt.value=selectedSticker.rot||0;
    toast('Sticker selected')}
 }
@@ -1050,13 +1409,14 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
    player.position.x+=wx*speed*dt;player.position.z+=wz*speed*dt;
    const r=Math.hypot(player.position.x,player.position.z);
    if(r>4.6){player.position.x*=4.6/r;player.position.z*=4.6/r}
-   heading=Math.atan2(wx,wz);walkPhase+=dt*(6+speed*2.6);
+   heading=Math.atan2(wx,wz);const _wp=walkPhase;walkPhase+=dt*(6+speed*2.6);if(grounded&&Math.floor(_wp/Math.PI)!==Math.floor(walkPhase/Math.PI))sfxStep();
  }else steerBasis=null;
- let dh=heading-player.rotation.y;while(dh>Math.PI)dh-=Math.PI*2;while(dh<-Math.PI)dh+=Math.PI*2;
- player.rotation.y+=dh*Math.min(1,dt*10);
+ const targetRot=popitOpen?showcaseRot:heading;
+ let dh=targetRot-player.rotation.y;while(dh>Math.PI)dh-=Math.PI*2;while(dh<-Math.PI)dh+=Math.PI*2;
+ player.rotation.y+=dh*Math.min(1,dt*(popitOpen?6:10));
  /* jump / gravity */
  if(!grounded||player.position.y>0){velY-=12.5*dt;player.position.y+=velY*dt;
-   if(player.position.y<=0){player.position.y=0;velY=0;grounded=true}}
+   if(player.position.y<=0){if(velY<-2)sfxLand();player.position.y=0;velY=0;grounded=true}}
  /* popit balloon pose amount */
  popitPose+=clamp((popitOpen?1:0)-popitPose,-dt*2.4,dt*2.4);
  const pp=popitPose,ease=pp*pp*(3-2*pp);
@@ -1064,29 +1424,32 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  if(P.ready)applyPose(computePose({t,moving,walkPhase,grounded,emoteKind,emoteT:Math.max(0,emoteT),ease}),dt);
  if(emoteT>0)emoteT-=dt;
  const showBalloon=pp>.02;
- popitGroup.visible=showBalloon;popitString.visible=showBalloon;
+ popitGroup.visible=false; /* LBP2: the panel IS the popit, on a red string */
+ popitString.visible=false;if(stringTube)stringTube.visible=showBalloon;
  if(showBalloon){
-   const fwd=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
-   /* string anchor = midpoint of his actual wrists */
    let hands;
    if(P.ready&&P.bones.l_wrist_1){player.updateMatrixWorld(true);const B=P.bones;
      const wl=new THREE.Vector3(),wr=new THREE.Vector3();
      B.l_wrist_1.getWorldPosition(wl);B.r_wrist_1.getWorldPosition(wr);
-     hands=wl.add(wr).multiplyScalar(.5).add(fwd.clone().multiplyScalar(.1))}
-   else{hands=player.position.clone().add(fwd.clone().multiplyScalar(.5));hands.y=1.7+player.position.y}
-   const sway=Math.sin(t*1.7)*.09,swayZ=Math.cos(t*1.3)*.06;
-   const bPos=player.position.clone().add(fwd.clone().multiplyScalar(.62));
-   bPos.y=lerp(1.7,2.78,ease)+Math.sin(t*2.2)*.06*ease+player.position.y;
-   bPos.x+=Math.cos(player.rotation.y)*sway*ease;bPos.z-=Math.sin(player.rotation.y)*sway*ease;
-   bPos.add(fwd.clone().multiplyScalar(swayZ*ease));
-   popitGroup.position.copy(bPos);
-   popitGroup.rotation.z=Math.sin(t*1.7)*.1*ease;popitGroup.rotation.y=player.rotation.y;
-   const pop=pp<1?Math.sin(Math.min(1,pp)*Math.PI)*.22:0;
-   popitGroup.scale.setScalar(Math.max(.001,ease+pop));
-   const bottom=bPos.clone();bottom.y-=.52*popitGroup.scale.y;
-   const mid=hands.clone().lerp(bottom,.5);mid.x+=Math.sin(t*2.6)*.07*ease;mid.z+=Math.cos(t*2.1)*.05*ease;
-   const curve=new THREE.QuadraticBezierCurve3(hands,mid,bottom);
-   stringGeo.setFromPoints(curve.getPoints(19));
+     hands=wl.add(wr).multiplyScalar(.5)}
+   else{hands=player.position.clone();hands.y=1.2+player.position.y}
+   /* anchor: left edge of whichever panel is open, unprojected at his depth */
+   const panelEl=popitView==='main'?$('#popitMain'):$('#panel');
+   const r=panelEl.getBoundingClientRect();
+   const ndc=new THREE.Vector3((r.left+6)/innerWidth*2-1,-((r.top+r.height*.72)/innerHeight)*2+1,.5);
+   ndc.unproject(camera);
+   const dir=ndc.sub(camera.position).normalize();
+   const dist=camera.position.distanceTo(player.position);
+   const anchor=camera.position.clone().add(dir.multiplyScalar(dist));
+   anchor.lerp(hands,1-ease);
+   const mid=hands.clone().lerp(anchor,.5);mid.y-= .34*ease+Math.sin(t*2.2)*.03; /* sagging curve */
+   const curve=new THREE.QuadraticBezierCurve3(hands,mid,anchor);
+   stringGeo.setFromPoints(curve.getPoints(23));
+   if((stringTick++%2)===0){const tg=new THREE.TubeGeometry(curve,20,.014,6);
+     if(stringTube){stringTube.geometry.dispose();stringTube.geometry=tg}
+     else{stringTube=new THREE.Mesh(tg,new THREE.MeshBasicMaterial({color:0xe8383c}));
+       stringTube.castShadow=false;scene.add(stringTube)}
+     stringTube.visible=true}
  }
  fxMats.forEach(m=>m.uniforms.uTime.value=t);
  blobAO.position.set(player.position.x,.02,player.position.z);
@@ -1096,7 +1459,7 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
    .transformDirection(camera.matrixWorldInverse);
   rimShaders.forEach(sh=>sh.uniforms.uBackDir.value.copy(bd))}
  /* ambient */
- motes.rotation.y=t*.014;if(props.planets){props.planets[0].rotation.y=t*.05;props.planets[0].position.y=3.25+Math.sin(t*.7)*.06;props.planets[1].rotation.y=-t*.04;props.planets[1].position.y=3.45+Math.cos(t*.6)*.05}
+ motes.rotation.y=t*.014;sparkles.rotation.y=-t*.008;sparkles.material.opacity=.55+Math.sin(t*2.4)*.25;if(props.planets){props.planets[0].rotation.y=t*.05;props.planets[0].position.y=3.25+Math.sin(t*.7)*.06;props.planets[1].rotation.y=-t*.04;props.planets[1].position.y=3.45+Math.cos(t*.6)*.05}
  if(props.controllerGlow)props.controllerGlow.material.color.setHSL((t*.08)%1,.85,.72);
  warm.intensity=S.lamp?17+Math.sin(t*7.3)*.7:0;
  /* CAMERA: fixed pod framing, gentle pan to keep him in shot, slight
@@ -1105,10 +1468,10 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  if(camHome&&!joyActive){
    let dy=((0-camYaw+Math.PI*3)%(Math.PI*2))-Math.PI;
    camYaw+=dy*Math.min(1,dt*2.2);camPitch+=(.30-camPitch)*Math.min(1,dt*2.2);
-   camDist+=(8.0-camDist)*Math.min(1,dt*2.2);
-   if(Math.abs(dy)<.01&&Math.abs(camDist-8.0)<.05)camHome=false;
+   camDist+=(8.4-camDist)*Math.min(1,dt*2.2);
+   if(Math.abs(dy)<.01&&Math.abs(camDist-8.4)<.05)camHome=false;
  }
- const panX=clamp(player.position.x*.62,-2.9,2.9),panZ=clamp(player.position.z*.3,-1.2,1.2);
+ const panX=clamp(player.position.x*.62,-2.9,2.9)+ease*1.85,panZ=clamp(player.position.z*.3,-1.2,1.2);
  const look=new THREE.Vector3(panX,1.12+player.position.y*.5+ease*-0.85,panZ-.3);
  const cx=panX+Math.sin(camYaw)*Math.cos(camPitch)*camDist,
        cy=1.12+Math.sin(camPitch)*camDist,
@@ -1118,17 +1481,21 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  renderFrame();
 }
 resize();renderPanel();animate();
-const _open=new URLSearchParams(location.search).get('open');if(_open){openPanel();const tb=document.querySelector('[data-tab="'+_open+'"]');if(tb)tb.click()}
+const _open=new URLSearchParams(location.search).get('open');if(_open){openPanel();if(_open!=='main')showView(_open)}
 const _shot=new URLSearchParams(location.search).get('shot');
 if(_shot==='close'){camDist=4.7;camPitch=.06;camYaw=0;player.position.set(0,0,2.2)}
-if(_shot==='popit'){openPanel()}
+if(_shot==='popit'||_shot==='popitmain'){openPanel()}
+if(_shot==='costumes'){openPanel();showView('costumes')}
+if(_shot==='materials'){openPanel();showView('materials')}
+if(_shot==='customize'){openPanel();showView('custom')}
+if(_shot==='launch'){setTimeout(()=>{applyCostume(COSTUMES.find(c=>c[0]==='Launch Day Shirt'));openPanel();showView('costumes')},2500)}
 if(_shot==='walk'){joyVec.y=-1}
 if(_shot==='walkright'){joyVec.x=1}
 const _emote=new URLSearchParams(location.search).get('emote');
 if(_emote){player.position.set(0,0,1.2);camDist=6.4;camPitch=.12;setInterval(()=>emote(_emote),1700);emote(_emote)}
 if(_shot==='stickers'){placing={kind:'star',color:'#ffcf5c'};showBanner('Tap a wall, floor, or Sackboy to place')}
 if(_shot==='wide'){camDist=12.5;camPitch=.22;camYaw=0;player.position.set(-1.6,0,.4)}
-window.__POD__={S,player,tier:TIER,get bloomOn(){return bloomOn},buildSackboy,refreshStickers,emote,openPanel,closePanel,get camYaw(){return camYaw},set camYaw(v){camYaw=v},get camDist(){return camDist},set camDist(v){camDist=v},get heading(){return heading},get popitPose(){return popitPose},get popitOpen(){return popitOpen},get joyActive(){return joyActive},joyVec,keys,popitGroup,P,get placing(){return placing},set placing(v){placing=v},handleTap,scene,camera,renderer,computePose,applyPose,handClearance,HEAD_CLEAR};
+window.__POD__={S,player,tier:TIER,get bloomOn(){return bloomOn},buildSackboy,refreshStickers,emote,openPanel,closePanel,get camYaw(){return camYaw},set camYaw(v){camYaw=v},get camDist(){return camDist},set camDist(v){camDist=v},get heading(){return heading},get popitPose(){return popitPose},get popitOpen(){return popitOpen},showView,get popitView(){return popitView},applyCostume,COSTUMES,MATERIAL_DEFS,renderPanel,get joyActive(){return joyActive},joyVec,keys,popitGroup,P,get placing(){return placing},set placing(v){placing=v},handleTap,scene,camera,renderer,computePose,applyPose,handClearance,HEAD_CLEAR};
 
 if(new URLSearchParams(location.search).has('selftest')){(function waitReady(){if(!P.ready)return setTimeout(waitReady,200);setTimeout(()=>{const R=[];
  try{let minClear=99;
@@ -1140,9 +1507,16 @@ if(new URLSearchParams(location.search).has('selftest')){(function waitReady(){i
  for(let i=0;i<=20;i++){applyPose(computePose({t:i/10,moving:false,walkPhase:0,grounded:true,
    emoteKind:null,emoteT:0,ease:i/20}));minClear=Math.min(minClear,handClearance())}
  R.push('hands:'+(minClear>=HEAD_CLEAR)+'('+minClear.toFixed(2)+')');
- openPanel();R.push('panel:'+(popitOpen));
+ openPanel();R.push('panel:'+(popitOpen&&popitView==='main'&&document.querySelectorAll('.cat').length===9));showView('custom');
  document.querySelector('[data-set="body"][data-val="#3498db"]').click();R.push('color:'+(S.body==='#3498db'));R.push('model:'+P.ready);
  document.querySelector('[data-set="hat"][data-val="crown"]').click();R.push('hat:'+(S.hat==='crown'));R.push('eyes:'+(!!P.eyeGroup&&P.eyeGroup.parent===P.bones.head_1&&P.eyesMesh.visible===false));R.push('pod:'+(surfaces.length>=6&&!!props.controller));
+ showView('materials');document.querySelector('[data-mat="plaid"]').click();
+ R.push('material:'+(S.matPattern==='plaid'));
+ showView('costumes');document.querySelector('[data-cos="1"]').click();
+ R.push('costume:'+(S.costumeName==='Plaid Punk'&&S.hat==='cap'));
+ document.querySelector('[data-fav="Plaid Punk"]').click();
+ R.push('fav:'+(S.favorites.includes('Plaid Punk')));
+ saveCurrentCostume();R.push('savecos:'+(S.customCostumes.length>=1));
  closePanel();
  const before=S.stickers.length;placing={kind:'star',color:'#ffcf5c'};
  handleTap({clientX:innerWidth/2,clientY:innerHeight*.42});R.push('sticker:'+(S.stickers.length===before+1));
@@ -1157,11 +1531,11 @@ if(new URLSearchParams(location.search).has('selftest')){(function waitReady(){i
     R.push('camstatic:'+(Math.abs(camYaw-yaw0)<.001)+' moved:'+(player.position.z<pz0-.2));
     openPanel();
     (function waitPose(n){if(popitPose<.92&&n<80)return setTimeout(()=>waitPose(n+1),400);
-     R.push('balloon:'+(popitPose>.3&&popitGroup.visible)+'('+popitPose.toFixed(2)+')');
+     R.push('string:'+(popitPose>.3&&stringTube&&stringTube.visible)+'('+popitPose.toFixed(2)+')');
      R.push('armsup:'+(Math.abs(P.bones.l_arm_1.rotation.z-.8)<.25&&Math.abs(P.bones.r_arm_1.rotation.z+.8)<.25&&handClearance()>=HEAD_CLEAR));
      closePanel();
      (function waitClose(n){if(popitPose>.2&&n<80)return setTimeout(()=>waitClose(n+1),400);
-      R.push('balloonclose:'+(popitPose<.25));
+      R.push('stringclose:'+(popitPose<.25));
       window.__TEST__=R.join(' ');document.title='SELFTEST '+R.join(' ');showBanner('SELFTEST '+R.join(' '))})(0);
     })(0);
    },1600);
