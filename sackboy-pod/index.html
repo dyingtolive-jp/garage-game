@@ -85,12 +85,19 @@ const sfxPlace=()=>{blip(520,180,.1,'sine',.16);setTimeout(()=>blip(1040,1560,.0
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',1800)}
 
 /* renderer / scene */
+/* quality tier: low-end gets no bloom, smaller shadows, fewer motes;
+   dynamic resolution + an FPS guard protect frame rate on top */
+const TIER=new URLSearchParams(location.search).get('q')||
+ (((navigator.hardwareConcurrency||4)<=4&&(navigator.deviceMemory||4)<=2)?'low':
+  (Math.min(screen.width,screen.height)<500?'med':'high'));
 const renderer=new THREE.WebGLRenderer({canvas:$('#c'),antialias:true,preserveDrawingBuffer:true});
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.28;
+/* ACES filmic tone mapping, exposure tuned so LBP2 craft colors stay
+   vibrant (not washed) once bloom + rim light are added */
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;
 let pr=Math.min(devicePixelRatio||1,2);
-function resize(){renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<1?72:52;camera.updateProjectionMatrix()}
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x16211f);scene.fog=new THREE.Fog(0x16211f,18,36);
+function resize(){renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight);if(window.__composer){__composer.setPixelRatio(pr);__composer.setSize(innerWidth,innerHeight)}camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<1?72:52;camera.updateProjectionMatrix()}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x16211f);scene.fog=new THREE.Fog(0x2a2118,15,34); /* warm depth haze into the window backdrop */
 const camera=new THREE.PerspectiveCamera(52,1,.1,80);
 addEventListener('resize',resize);
 scene.add(new THREE.HemisphereLight(0xffe8c8,0x2c3a34,.85));
@@ -103,14 +110,99 @@ scene.add(new THREE.HemisphereLight(0xffe8c8,0x2c3a34,.85));
   m.position.set(x,y,z);m.lookAt(0,0,0);es.add(m)};
  panel(0xfff2dd,7,4,6,5,7,5);panel(0xbfe0ff,3,-6,3,2,5,4);panel(0xffc98a,4,0,2,-7,9,5);
  scene.environment=pm.fromScene(es,.06).texture;pm.dispose()})();
-const key=new THREE.DirectionalLight(0xffe2b0,1.55);key.position.set(2.5,6.5,-1.5);key.castShadow=true;
-key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-7;key.shadow.camera.right=7;key.shadow.camera.top=7;key.shadow.camera.bottom=-7;scene.add(key);
+const key=new THREE.DirectionalLight(0xffe2b0,1.7);key.position.set(1.9,6.4,-.4);key.castShadow=true;
+key.target.position.set(0,0,-.7);scene.add(key.target);
+const SHADOW_RES=TIER==='high'?2048:TIER==='med'?1024:512;
+key.shadow.mapSize.set(SHADOW_RES,SHADOW_RES);
+key.shadow.camera.left=-6.5;key.shadow.camera.right=6.5;key.shadow.camera.top=6.5;key.shadow.camera.bottom=-6.5;
+key.shadow.camera.near=1;key.shadow.camera.far=16;
+key.shadow.bias=-0.0004;key.shadow.normalBias=.035;key.shadow.radius=6;scene.add(key);
 const warm=new THREE.PointLight(0xffb36b,18,12,1.8);warm.position.set(0,4.9,-1.1);scene.add(warm);
 const cool=new THREE.PointLight(0x7fb7ff,10,13,1.8);cool.position.set(-4.5,3.2,1.5);scene.add(cool);
+/* emissive bloom (half-res, thresholded so only bulbs/glow/planet
+   highlights bloom); off on low tier, FPS guard can kill it live */
+let composer=null,bloomOn=false;
+if(TIER!=='low'&&THREE.EffectComposer&&THREE.UnrealBloomPass){
+ composer=new THREE.EffectComposer(renderer);window.__composer=composer;
+ composer.addPass(new THREE.RenderPass(scene,camera));
+ const bloom=new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth/2,innerHeight/2),.5,.55,.82);
+ composer.addPass(bloom);composer.addPass(new THREE.OutputPass());bloomOn=true}
+function renderFrame(){if(composer&&bloomOn)composer.render();else renderer.render(scene,camera)}
 
 function mat(c,r=.85,m=0){return new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m})}
 function mesh(geo,material,x=0,y=0,z=0,parent=scene){const o=new THREE.Mesh(geo,material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function canvasTex(w,h,fn){const cv=document.createElement('canvas');cv.width=w;cv.height=h;fn(cv.getContext('2d'),w,h);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
+
+/* ---------- PROCEDURAL CRAFT MAPS ----------
+   Tileable value-noise heightfields -> normal maps + roughness maps,
+   generated in code. Knit weave, carpet pile, cardboard corrugation,
+   felt, fine plastic grain: no flat colors, no uniform plastic shine. */
+function noiseGrid(seed){let a=seed>>>0;const g=new Float32Array(64*64);
+ for(let i=0;i<g.length;i++){a=(a*1664525+1013904223)>>>0;g[i]=a/4294967296}
+ return (x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi;
+  const u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+  const at=(X,Y)=>g[((Y&63)*64)+(X&63)];
+  return lerp(lerp(at(xi,yi),at(xi+1,yi),u),lerp(at(xi,yi+1),at(xi+1,yi+1),u),v)}}
+const _noise=noiseGrid(1337),_noise2=noiseGrid(7211);
+function fbm(x,y){return _noise(x,y)*.55+_noise(x*2.13,y*2.13)*.28+_noise2(x*4.7,y*4.7)*.17}
+const HEIGHTS={
+ /* knit chevron rows + fiber noise */
+ weave:(x,y)=>{const row=Math.floor(y*14),off=(row%2)*.5;
+   return Math.abs(Math.sin((x*14+off)*Math.PI))*.45+Math.abs(Math.sin(y*14*Math.PI))*.3+fbm(x*9,y*9)*.45},
+ carpet:(x,y)=>fbm(x*26,y*26)*.7+_noise(x*3,y*42)*.45,
+ cardboard:(x,y)=>Math.sin(x*Math.PI*22)*.28+fbm(x*7,y*7)*.55+_noise(x*38,y*5)*.25,
+ felt:(x,y)=>fbm(x*11,y*11)*.8,
+ paper:(x,y)=>fbm(x*16,y*16)*.5+_noise(x*44,y*44)*.3,
+ plastic:(x,y)=>_noise(x*52,y*52)*.22+fbm(x*6,y*6)*.3};
+const ROUGH_BASE={weave:[.82,.99],carpet:[.58,.97],cardboard:[.8,.97],felt:[.9,1],paper:[.78,.95],plastic:[.26,.48]};
+const _mapCache={};
+function craftMaps(kind){
+ if(_mapCache[kind])return _mapCache[kind];
+ const size=TIER==='low'?128:256,hFn=HEIGHTS[kind],H=new Float32Array(size*size);
+ for(let j=0;j<size;j++)for(let i=0;i<size;i++)H[j*size+i]=hFn(i/size,j/size);
+ const nCv=document.createElement('canvas');nCv.width=nCv.height=size;
+ const ng=nCv.getContext('2d'),nImg=ng.createImageData(size,size),str=kind==='plastic'?1.1:2.4;
+ for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+  const dx=(H[j*size+((i+1)%size)]-H[j*size+((i-1+size)%size)])*str;
+  const dy=(H[((j+1)%size)*size+i]-H[((j-1+size)%size)*size+i])*str;
+  const inv=1/Math.hypot(dx,dy,1),k=(j*size+i)*4;
+  nImg.data[k]=(-dx*inv*.5+.5)*255;nImg.data[k+1]=(dy*inv*.5+.5)*255;
+  nImg.data[k+2]=(inv*.5+.5)*255;nImg.data[k+3]=255}
+ ng.putImageData(nImg,0,0);
+ const rCv=document.createElement('canvas');rCv.width=rCv.height=size;
+ const rg=rCv.getContext('2d'),rImg=rg.createImageData(size,size),[rLo,rHi]=ROUGH_BASE[kind];
+ for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+  const v=clamp(rLo+(rHi-rLo)*H[j*size+i],0,1)*255,k=(j*size+i)*4;
+  rImg.data[k]=rImg.data[k+1]=rImg.data[k+2]=v;rImg.data[k+3]=255}
+ rg.putImageData(rImg,0,0);
+ const mk=cv=>{const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t};
+ return _mapCache[kind]={normalMap:mk(nCv),roughnessMap:mk(rCv)}}
+function repTex(t,rx,ry){const c=t.clone();c.repeat.set(rx,ry||rx);c.needsUpdate=true;return c}
+function applyCraft(material,kind,rx,normalScale){
+ const m=craftMaps(kind);
+ material.normalMap=repTex(m.normalMap,rx);material.normalScale=new THREE.Vector2(normalScale,normalScale);
+ material.roughnessMap=repTex(m.roughnessMap,rx);material.roughness=1;return material}
+/* Fresnel rim light + fake subsurface scattering (wrap/translucency
+   approximation): rim separates Sackboy/balloon/controller from the
+   background; SSS term glows knit/felt when the window light is behind
+   him. Injected into MeshStandardMaterial, no extra passes. */
+const rimShaders=[];
+function addRimSSS(material,rim,rimAmt,sss,sssAmt){
+ if(material.userData.rim)return material;material.userData.rim=true;
+ material.onBeforeCompile=sh=>{
+  sh.uniforms.uRimColor={value:new THREE.Color(rim)};
+  sh.uniforms.uSSSColor={value:new THREE.Color(sss)};
+  sh.uniforms.uBackDir={value:new THREE.Vector3(0,.3,-1)};
+  sh.uniforms.uRimAmt={value:rimAmt};sh.uniforms.uSSSAmt={value:sssAmt};
+  sh.fragmentShader=sh.fragmentShader
+   .replace('void main() {','uniform vec3 uRimColor;uniform vec3 uSSSColor;uniform vec3 uBackDir;uniform float uRimAmt;uniform float uSSSAmt;\nvoid main() {')
+   .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+    { vec3 V=normalize(vViewPosition);vec3 N=normalize(vNormal);
+      float fres=pow(1.0-abs(dot(N,V)),3.0);
+      float back=pow(clamp(dot(V,normalize(uBackDir)),0.0,1.0),2.0);
+      totalEmissiveRadiance+=uRimColor*fres*uRimAmt+uSSSColor*back*fres*uSSSAmt; }`);
+  rimShaders.push(sh)};
+ material.customProgramCacheKey=()=>'rimsss';return material}
 
 /* stitched sack texture (original, drawn) */
 function sackTexture(base){return canvasTex(256,256,(g,w,h)=>{
@@ -123,6 +215,9 @@ function sackTexture(base){return canvasTex(256,256,(g,w,h)=>{
 const MATS={sack:{rough:.95},denim:{rough:.9},felt:{rough:1},shiny:{rough:.32},metal:{rough:.28,metal:.75},glow:{rough:.5,emissive:.55}};
 function partMaterial(color){const m=MATS[S.material]||MATS.sack;
  const mm=new THREE.MeshStandardMaterial({map:sackTexture(color),roughness:m.rough,metalness:m.metal||0});
+ applyCraft(mm,S.material==='felt'?'felt':'weave',3,S.material==='sack'?.4:.18);
+ mm.roughness=m.rough;mm.envMapIntensity=S.material==='metal'||S.material==='shiny'?1.1:.35;
+ addRimSSS(mm,0xffe0b3,.16,0xff9a5c,.22);
  if(m.emissive){mm.emissive=new THREE.Color(color);mm.emissiveIntensity=m.emissive}return mm}
 
 /* ---------- POD — LBP2 replica (original code/assets, layout from
@@ -141,8 +236,8 @@ function shellTexture(){return canvasTex(512,512,(g,w,h)=>{
  g.strokeStyle='rgba(255,248,230,.5)';g.lineWidth=2;g.setLineDash([9,7]);
  for(let x=14;x<w;x+=128){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke()}
  g.setLineDash([])})}
-const wallMat=new THREE.MeshStandardMaterial({map:shellTexture(),color:S.wall,roughness:.95,side:THREE.DoubleSide});
-const frameMat=new THREE.MeshStandardMaterial({map:shellTexture(),color:0x2e453d,roughness:.92,side:THREE.DoubleSide});
+const wallMat=applyCraft(new THREE.MeshStandardMaterial({map:shellTexture(),color:S.wall,side:THREE.DoubleSide,envMapIntensity:.25}),'cardboard',2,.55);
+const frameMat=applyCraft(new THREE.MeshStandardMaterial({map:shellTexture(),color:0x2e453d,side:THREE.DoubleSide,envMapIntensity:.3}),'cardboard',2,.5);
 const darkMat=mat(0x1d2b28,.9);
 function carpetTexture(base){return canvasTex(512,512,(g,w,h)=>{
  g.fillStyle=base;g.fillRect(0,0,w,h);
@@ -150,7 +245,11 @@ function carpetTexture(base){return canvasTex(512,512,(g,w,h)=>{
   g.fillRect(Math.random()*w,Math.random()*h,2.2,1.2)}
  g.strokeStyle='rgba(30,40,32,.28)';g.lineWidth=5;g.strokeRect(14,14,w-28,h-28);
  g.strokeStyle='rgba(255,246,220,.35)';g.lineWidth=2;g.setLineDash([10,8]);g.strokeRect(34,34,w-68,h-68);g.setLineDash([])})}
-const floorMat=new THREE.MeshStandardMaterial({map:carpetTexture(S.floor),roughness:1});
+/* carpet pile normal/roughness + a whisper of clearcoat sheen so the
+   floor picks up a soft env reflection (planar-reflection stand-in;
+   a real Reflector pass would double draw cost on phones) */
+const floorMat=applyCraft(new THREE.MeshPhysicalMaterial({map:carpetTexture(S.floor),
+ clearcoat:.16,clearcoatRoughness:.55,envMapIntensity:.55}),'carpet',5,.7);
 /* trapezoidal carpet floor, wider at the camera */
 const floorShape=new THREE.Shape();
 floorShape.moveTo(-4.35,-4.7);floorShape.lineTo(4.35,-4.7);floorShape.lineTo(6.1,3.6);floorShape.lineTo(-6.1,3.6);floorShape.closePath();
@@ -159,7 +258,7 @@ const floorGeo=new THREE.ShapeGeometry(floorShape);
  for(let i=0;i<uv.count;i++)uv.setXY(i,(pos.getX(i)+6.1)/12.2,(pos.getY(i)+4.7)/8.3)}
 const floor=mesh(floorGeo,floorMat,0,0,0,pod);floor.rotation.x=-Math.PI/2;floor.name='surface';surfaces.push(floor);
 /* subtle center mat (the decorate 'rug' — near floor tone by default) */
-const rugMat=mat(S.rug,1);
+const rugMat=applyCraft(new THREE.MeshStandardMaterial({map:carpetTexture('#cfd4c8'),color:S.rug}),'felt',3,.45);rugMat.envMapIntensity=.3;
 const rug=mesh(new THREE.CircleGeometry(2.5,44),rugMat,0,.012,-.2,pod);
 rug.rotation.x=-Math.PI/2;rug.scale.set(1.25,.82,1);rug.name='surface';surfaces.push(rug);
 
@@ -177,7 +276,7 @@ const backdropTex=canvasTex(1024,640,(g,w,h)=>{
  g.fillStyle='rgba(240,200,90,.55)';g.beginPath();g.arc(w*.80,h*.51,58,0,7);g.fill();
  for(let i=0;i<260;i++){g.fillStyle=`rgba(255,255,255,${.25+Math.random()*.6})`;
   g.fillRect(Math.random()*w,Math.random()*h,2,2)}});
-const backdrop=mesh(new THREE.PlaneGeometry(11,6.4),new THREE.MeshBasicMaterial({map:backdropTex}),0,3.0,-6.3,pod);
+const backdrop=mesh(new THREE.PlaneGeometry(11,6.4),new THREE.MeshBasicMaterial({map:backdropTex,color:0xe9dcc6}),0,3.0,-6.3,pod);
 backdrop.castShadow=false;backdrop.receiveShadow=false;
 
 /* floating planets + workbench outside the center window */
@@ -187,10 +286,10 @@ function planetTexture(base,spots){return canvasTex(512,256,(g,w,h)=>{
   g.ellipse(Math.random()*w,Math.random()*h,14+Math.random()*44,9+Math.random()*24,Math.random()*3,0,7);g.fill()}});
  for(let i=0;i<500;i++){g.fillStyle=`rgba(255,255,255,${Math.random()*.35})`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}})}
 const planetBig=mesh(new THREE.SphereGeometry(.92,36,26),
- new THREE.MeshStandardMaterial({map:planetTexture('#7d97ad',['rgba(110,160,110,.75)','rgba(230,225,200,.6)','rgba(90,120,160,.7)']),roughness:.85}),
+ addRimSSS(applyCraft(new THREE.MeshStandardMaterial({map:planetTexture('#7d97ad',['rgba(110,160,110,.75)','rgba(230,225,200,.6)','rgba(90,120,160,.7)']),emissive:0x22384a,emissiveIntensity:.35}),'paper',2,.3),0xbfe0ff,.22,0x7fb7ff,.1),
  -.95,3.25,-5.35,pod);
 const planetSmall=mesh(new THREE.SphereGeometry(.52,30,22),
- new THREE.MeshStandardMaterial({map:planetTexture('#8a9a72',['rgba(105,120,80,.8)','rgba(190,195,160,.55)']),roughness:.9}),
+ addRimSSS(applyCraft(new THREE.MeshStandardMaterial({map:planetTexture('#8a9a72',['rgba(105,120,80,.8)','rgba(190,195,160,.55)']),emissive:0x2a341e,emissiveIntensity:.3}),'paper',2,.3),0xd8ffc8,.2,0xa8d88a,.1),
  1.25,3.45,-5.35,pod);
 props.planets=[planetBig,planetSmall];
 /* sticker cluster on the big planet, like the reference */
@@ -216,7 +315,7 @@ props.planets=[planetBig,planetSmall];
 (()=>{const g=new THREE.Group();g.position.set(2.05,5.6,-5.3);pod.add(g);props.bulb=g;
  mesh(new THREE.CylinderGeometry(.014,.014,1.15,6),darkMat,0,-.57,0,g);
  const bulb=mesh(new THREE.SphereGeometry(.13,18,14),
-  new THREE.MeshStandardMaterial({color:0xffe9b8,emissive:0xffc36b,emissiveIntensity:2.4,roughness:.3}),0,-1.28,0,g);
+  new THREE.MeshStandardMaterial({color:0xffe9b8,emissive:0xffc36b,emissiveIntensity:3.4,roughness:.3}),0,-1.28,0,g);
  bulb.castShadow=false})();
 
 /* center wall with the big rounded window opening */
@@ -303,7 +402,7 @@ rib([[-6.05,0,2.35],[-6.0,3.4,2.35],[-3.6,5.3,2.35],[0,5.85,2.35],[3.6,5.3,2.35]
 [-1,1].forEach(s=>rib([[s*3.6,5.5,-4.62],[s*4.9,5.75,-1.2],[s*6.0,5.2,2.35]],.14));
 rib([[0,5.95,-4.62],[0,6.05,-1.2],[0,5.85,2.35]],.13);
 const ceiling=mesh(new THREE.PlaneGeometry(12.4,7.6),
- new THREE.MeshStandardMaterial({map:shellTexture(),color:0x2c423c,roughness:.95,side:THREE.DoubleSide}),0,5.92,-1.15,pod);
+ applyCraft(new THREE.MeshStandardMaterial({map:shellTexture(),color:0x2c423c,side:THREE.DoubleSide}),'cardboard',3,.5),0,5.92,-1.15,pod);
 ceiling.rotation.x=Math.PI/2;ceiling.castShadow=false;
 /* dark skirting along the base */
 mesh(new THREE.BoxGeometry(7.2,.34,.14),darkMat,0,.17,-4.62,pod);
@@ -317,12 +416,79 @@ mesh(new THREE.BoxGeometry(7.2,.34,.14),darkMat,0,.17,-4.62,pod);
   new THREE.MeshStandardMaterial({color:0x8a6a48,roughness:.6,side:THREE.DoubleSide}),0,-.52,0,g);
  shade.rotation.x=Math.PI;
  const bulb=mesh(new THREE.SphereGeometry(.2,20,16),
-  new THREE.MeshStandardMaterial({color:0xfff0c8,emissive:0xffc36b,emissiveIntensity:2.2,roughness:.3}),0,-.62,0,g);
+  new THREE.MeshStandardMaterial({color:0xfff0c8,emissive:0xffc36b,emissiveIntensity:3.2,roughness:.3}),0,-.62,0,g);
  bulb.castShadow=false})();
+
+/* ---------- FAKE AO / CAUSTICS / VOLUMETRIC / GLASS ----------
+   Baked-style contact AO decals (cheap, no SSAO pass): corners, base
+   of walls, under controller/props, Sackboy grounding blob. Window
+   light-play caustics adapted to LBP mood; volumetric shaft under the
+   hanging light; fresnel sheen on the center glass. */
+const fxMats=[];
+const aoTex=canvasTex(256,256,(g,w,h)=>{const gr=g.createRadialGradient(128,128,10,128,128,128);
+ gr.addColorStop(0,'rgba(8,10,6,.85)');gr.addColorStop(.55,'rgba(8,10,6,.42)');gr.addColorStop(1,'rgba(8,10,6,0)');
+ g.fillStyle=gr;g.fillRect(0,0,w,h)});
+function aoDisc(x,z,rx,rz,op,y=.016){const m=new THREE.Mesh(new THREE.PlaneGeometry(rx*2,rz*2),
+ new THREE.MeshBasicMaterial({map:aoTex,transparent:true,opacity:op,depthWrite:false}));
+ m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.renderOrder=1;pod.add(m);return m}
+aoDisc(0,-3.45,2.7,1.25,.62);            /* under controller */
+aoDisc(0,-4.35,4.4,.85,.5);              /* back wall base */
+aoDisc(-4.7,-1.1,1.5,3.6,.42);aoDisc(4.7,-1.1,1.5,3.6,.42); /* side bases */
+aoDisc(-3.6,-4.2,1.5,1.5,.55);aoDisc(3.6,-4.2,1.5,1.5,.55); /* corners */
+aoDisc(5.35,-2.2,1.1,.8,.45);            /* statue table */
+const blobAO=aoDisc(0,.6,.62,.5,.55,.02);scene.attach(blobAO);
+/* animated window-light caustics on the carpet */
+if(TIER!=='low'){const causticMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
+ blending:THREE.AdditiveBlending,uniforms:{uTime:{value:0}},
+ vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`varying vec2 vUv;uniform float uTime;
+  float caust(vec2 uv,float t){vec2 p=mod(uv*6.28318,6.28318)-250.0;vec2 i=p;float c=1.0;float inten=.005;
+   for(int n=0;n<4;n++){float tt=t*(1.0-(3.5/float(n+1)));i=p+vec2(cos(tt-i.x)+sin(tt+i.y),sin(tt-i.y)+cos(tt+i.x));
+    c+=1.0/length(vec2(p.x/(sin(i.x+tt)/inten),p.y/(cos(i.y+tt)/inten)));}
+   c/=4.0;c=1.17-pow(c,1.4);return pow(abs(c),7.0);}
+  void main(){vec2 c=vUv-.5;float mask=smoothstep(.5,.12,length(c*vec2(1.,1.35)));
+   float v=caust(vUv*vec2(1.05,.8),uTime*.26);
+   gl_FragColor=vec4(vec3(1.,.82,.55)*v*mask*.20,1.);}`});
+ fxMats.push(causticMat);
+ const caustics=new THREE.Mesh(new THREE.PlaneGeometry(6.4,3.9),causticMat);
+ caustics.rotation.x=-Math.PI/2;caustics.position.set(.3,.022,-2.45);caustics.renderOrder=2;pod.add(caustics)}
+/* volumetric light shaft under the hanging lamp */
+(()=>{const coneMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
+ blending:THREE.AdditiveBlending,uniforms:{uTime:{value:0}},
+ vertexShader:`varying vec2 vUv;varying vec3 vN;varying vec3 vV;
+  void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(position,1.);
+   vN=normalMatrix*normal;vV=-mv.xyz;gl_Position=projectionMatrix*mv;}`,
+ fragmentShader:`varying vec2 vUv;varying vec3 vN;varying vec3 vV;uniform float uTime;
+  void main(){float edge=abs(dot(normalize(vN),normalize(vV)));
+   float a=pow(edge,1.6)*pow(vUv.y,1.7)*.16*(0.92+0.08*sin(uTime*2.3));
+   gl_FragColor=vec4(vec3(1.,.8,.52)*a,1.);}`});
+ fxMats.push(coneMat);
+ const cone=new THREE.Mesh(new THREE.CylinderGeometry(.2,2.0,4.7,36,1,true),coneMat);
+ cone.position.set(0,2.95,-1.1);cone.renderOrder=3;pod.add(cone);props.cone=cone})();
+/* fresnel sheen + diagonal streak on the center window glass */
+(()=>{const glassMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
+ blending:THREE.AdditiveBlending,uniforms:{uTime:{value:0}},
+ vertexShader:`varying vec2 vUv;varying vec3 vN;varying vec3 vV;
+  void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(position,1.);
+   vN=normalMatrix*normal;vV=-mv.xyz;gl_Position=projectionMatrix*mv;}`,
+ fragmentShader:`varying vec2 vUv;varying vec3 vN;varying vec3 vV;
+  void main(){float fres=pow(1.0-abs(dot(normalize(vN),normalize(vV))),2.4);
+   float streak=smoothstep(.16,.0,abs(vUv.x+vUv.y*.55-.95))*.10;
+   float a=fres*.16+streak;gl_FragColor=vec4(vec3(.75,.86,1.)*a,1.);}`});
+ const glass=new THREE.Mesh(new THREE.PlaneGeometry(5.7,4.05),glassMat);
+ glass.position.set(0,2.95,-4.655);glass.renderOrder=2;pod.add(glass)})();
+/* warm haze sheet in front of the backdrop for depth */
+(()=>{const hazeTex=canvasTex(64,256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);
+  gr.addColorStop(0,'rgba(255,214,160,.20)');gr.addColorStop(1,'rgba(255,190,130,.02)');
+  g.fillStyle=gr;g.fillRect(0,0,w,h)});
+ const haze=new THREE.Mesh(new THREE.PlaneGeometry(11,6.4),
+  new THREE.MeshBasicMaterial({map:hazeTex,transparent:true,depthWrite:false}));
+ haze.position.set(0,3.0,-6.05);pod.add(haze)})();
 
 /* giant black controller center floor — the pod computer */
 (()=>{const g=new THREE.Group();g.position.set(0,.62,-3.62);g.rotation.x=-.42;pod.add(g);props.controller=g;
- const black=new THREE.MeshStandardMaterial({color:0x14161c,roughness:.42,metalness:.15});
+ const black=addRimSSS(applyCraft(new THREE.MeshPhysicalMaterial({color:0x14161c,metalness:.15,
+ clearcoat:.55,clearcoatRoughness:.32,envMapIntensity:1.35}),'plastic',2,.25),0x9fc8ff,.3,0x4a6b9a,.08);
  const body=mesh(new THREE.SphereGeometry(.95,32,22),black,0,0,0,g);body.scale.set(1.58,.6,.5);
  [-1,1].forEach(s=>{const grip=mesh(new THREE.CapsuleGeometry(.27,.34,8,16),black,s*1.28,-.44,-.08,g);
   grip.rotation.z=s*.72;grip.scale.set(1,1,.72)});
@@ -349,10 +515,13 @@ mesh(new THREE.BoxGeometry(7.2,.34,.14),darkMat,0,.17,-4.62,pod);
  glow.castShadow=false;props.controllerGlow=glow})();
 
 /* dust motes */
-const motes=(()=>{const n=90,pos=new Float32Array(n*3);
- for(let i=0;i<n;i++){pos[i*3]=(Math.random()-.5)*9;pos[i*3+1]=Math.random()*4.4+.3;pos[i*3+2]=(Math.random()-.5)*8-1}
+const motes=(()=>{const n=TIER==='low'?70:150,pos=new Float32Array(n*3);
+ for(let i=0;i<n;i++){if(i<n*.55){/* inside the hanging-light shaft */
+   const y=Math.random()*4.6+.25,r=(5.3-y)*.34*Math.sqrt(Math.random()),a=Math.random()*6.28;
+   pos[i*3]=Math.cos(a)*r;pos[i*3+1]=y;pos[i*3+2]=-1.1+Math.sin(a)*r}
+  else{pos[i*3]=(Math.random()-.5)*9;pos[i*3+1]=Math.random()*4.4+.3;pos[i*3+2]=(Math.random()-.5)*8-1}}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
- const p=new THREE.Points(geo,new THREE.PointsMaterial({color:0xffe6b0,size:.035,transparent:true,opacity:.55}));
+ const p=new THREE.Points(geo,new THREE.PointsMaterial({color:0xffe6b0,size:.034,transparent:true,opacity:.42,depthWrite:false}));
  scene.add(p);return p})();
 
 /* optional decorate props (off by default — not in the reference pod) */
@@ -360,13 +529,13 @@ function roundedBox(w,h,d,c,x,y,z,ry=0,parent=pod){const o=mesh(new THREE.BoxGeo
 (()=>{const g=new THREE.Group();g.position.set(4.55,0,1.15);pod.add(g);props.plant=g;
  mesh(new THREE.CylinderGeometry(.34,.26,.55,18),mat(0xc96f3b,.9),0,.28,0,g);
  mesh(new THREE.CylinderGeometry(.05,.07,.8,8),mat(0x4a7c3a,.9),0,.9,0,g);
- for(let i=0;i<9;i++){const leaf=mesh(new THREE.SphereGeometry(.34,12,8),mat(i%2?0x3f9e4d:0x57b84f,.9),
+ for(let i=0;i<9;i++){const leaf=mesh(new THREE.SphereGeometry(.34,12,8),addRimSSS(applyCraft(mat(i%2?0x3f9e4d:0x57b84f,.9),'felt',2,.3),0xd8ffc8,.18,0x7fd95c,.4),
   Math.cos(i*2.4)*.34,1.35+((i*37)%40)/80,Math.sin(i*2.4)*.34,g);
   leaf.scale.set(1,.38,.55);leaf.rotation.y=-i*2.4;leaf.rotation.z=.5}})();
 (()=>{const g=new THREE.Group();pod.add(g);props.bunting=g;
  const cols=[0xe74c3c,0xf2c14e,0x3498db,0x2ecc71,0xe67e22,0x9b59b6];
  for(let i=0;i<13;i++){const t=i/12,x=lerp(-4.6,4.6,t);
-  const tri=mesh(new THREE.ConeGeometry(.2,.4,3),mat(cols[i%6],.9),x,5.15-Math.sin(t*Math.PI)*.55,-4.35,g);
+  const tri=mesh(new THREE.ConeGeometry(.2,.4,3),addRimSSS(applyCraft(mat(cols[i%6],.9),'felt',2,.3),0xffe0b3,.15,0xffc98a,.38),x,5.15-Math.sin(t*Math.PI)*.55,-4.35,g);
   tri.rotation.x=Math.PI;tri.scale.z=.18}})();
 
 /* ---------- MODULAR SACKBOY ---------- */
@@ -451,7 +620,11 @@ function buildSackboy(){
   if(P.ready&&P.knit){
     const base=new THREE.Color('#c79a6b'),want=new THREE.Color(S.body),m=MATS[S.material]||MATS.sack;
     P.knit.color.setRGB(Math.min(2.6,want.r/base.r*2.0),Math.min(2.6,want.g/base.g*2.0),Math.min(2.6,want.b/base.b*2.0));
+    if(!P.knit.userData.craft){applyCraft(P.knit,'weave',4,.35);P.knit.userData.craft=true;
+      addRimSSS(P.knit,0xffdfae,.2,0xff8a4d,.28)}
     P.knit.roughness=m.rough;P.knit.metalness=m.metal||0;
+    P.knit.normalScale.setScalar(S.material==='sack'?.35:S.material==='felt'?.32:.14);
+    P.knit.envMapIntensity=S.material==='metal'||S.material==='shiny'?1.25:.38;
     if(P.knit.emissive){P.knit.emissive.set(S.material==='glow'?S.body:'#000000');
       P.knit.emissiveIntensity=S.material==='glow'?.55:0}
     P.knit.needsUpdate=true;
@@ -545,7 +718,7 @@ function buildSackboy(){
 }
 function applyPodTheme(){wallMat.color.set(S.wall);rugMat.color.set(S.rug);
  floorMat.map=carpetTexture(S.floor);floorMat.needsUpdate=true;
- if(props.lamp)props.lamp.visible=S.lamp;if(props.bulb)props.bulb.visible=S.lamp;if(props.plant)props.plant.visible=S.plant;if(props.bunting)props.bunting.visible=S.bunting;
+ if(props.lamp)props.lamp.visible=S.lamp;if(props.cone)props.cone.visible=S.lamp;if(props.bulb)props.bulb.visible=S.lamp;if(props.plant)props.plant.visible=S.plant;if(props.bunting)props.bunting.visible=S.bunting;
  warm.visible=S.lamp}
 buildSackboy();player.position.set(0,0,.6);
 
@@ -587,7 +760,7 @@ function stickerTexture(kind,color){return canvasTex(256,256,(g,w,h)=>{g.clearRe
 const stickerGroup=new THREE.Group();scene.add(stickerGroup);
 let stickerMeshes=[];
 function makeStickerMesh(def){const m=new THREE.Mesh(new THREE.PlaneGeometry(.62,.62),
- new THREE.MeshStandardMaterial({map:stickerTexture(def.kind,def.color),transparent:true,roughness:.65,polygonOffset:true,polygonOffsetFactor:-2,alphaTest:.08,side:THREE.DoubleSide}));
+ new THREE.MeshStandardMaterial({map:stickerTexture(def.kind,def.color),transparent:true,roughness:.5,envMapIntensity:.45,polygonOffset:true,polygonOffsetFactor:-2,alphaTest:.08,side:THREE.DoubleSide}));
  m.userData.def=def;m.castShadow=false;m.receiveShadow=true;return m}
 function refreshStickers(){stickerMeshes.forEach(m=>stickerGroup.remove(m));stickerMeshes=[];
  S.stickers.forEach(def=>{const m=makeStickerMesh(def);
@@ -608,7 +781,7 @@ const balloonTex=canvasTex(512,512,(g,w,h)=>{const gr=g.createRadialGradient(190
  g.beginPath();g.moveTo(282,258);g.quadraticCurveTo(330,286,338,344);g.quadraticCurveTo(306,314,266,284);g.closePath();g.fill();
  g.fillStyle='#fff';g.beginPath();g.arc(218,206,17,0,7);g.fill();
  g.fillStyle='#2e6b16';g.font='900 46px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('POPIT',256,404)});
-const balloon=mesh(new THREE.SphereGeometry(.4,36,28),new THREE.MeshStandardMaterial({map:balloonTex,roughness:.38,emissive:0x2e6b16,emissiveIntensity:.18}),0,0,0,popitGroup);
+const balloon=mesh(new THREE.SphereGeometry(.4,36,28),addRimSSS(applyCraft(new THREE.MeshPhysicalMaterial({map:balloonTex,clearcoat:.65,clearcoatRoughness:.3,envMapIntensity:1.15,emissive:0x2e6b16,emissiveIntensity:.22}),'plastic',2,.15),0xc8ffb0,.3,0x8ae05a,.25),0,0,0,popitGroup);
 balloon.scale.set(1,1.12,1);balloon.rotation.y=-Math.PI/2;
 const balloonKnot=mesh(new THREE.ConeGeometry(.09,.16,14),mat(0x3c8a1e,.6),0,-.62,0,popitGroup);balloonKnot.rotation.x=Math.PI;
 const stringGeo=new THREE.BufferGeometry().setFromPoints(new Array(20).fill(0).map(()=>new THREE.Vector3()));
@@ -695,7 +868,7 @@ $('#popitBtn').onclick=()=>{popitOpen?closePanel():openPanel()};
 $('#close').onclick=closePanel;
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));
  ['custom','stickers','pod','emotes'].forEach(k=>$('#tab-'+k).hidden=k!==t.dataset.tab);renderPanel()});
-$('#photoBtn').onclick=()=>{renderer.render(scene,camera);const a=document.createElement('a');
+$('#photoBtn').onclick=()=>{renderFrame();const a=document.createElement('a');
  a.download='sackboy-pod.png';a.href=renderer.domElement.toDataURL('image/png');a.click();toast('Photo saved')};
 
 /* ---------- INPUT / MOVEMENT ---------- */
@@ -855,7 +1028,7 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  /* dynamic resolution */
  fpsAcc+=dt;fpsN++;fpsT+=dt;
  if(fpsT>2){const fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;fpsT=0;
-   if(fps<42&&pr>.75){pr=Math.max(.75,pr-.25);resize()}else if(fps>57&&pr<Math.min(devicePixelRatio||1,2)){pr=Math.min(Math.min(devicePixelRatio||1,2),pr+.25);resize()}}
+   if(fps<34&&bloomOn&&clock.elapsedTime>7){bloomOn=false;toast('Quality eased for smoothness')}else if(fps<42&&pr>.75){pr=Math.max(.75,pr-.25);resize()}else if(fps>57&&pr<Math.min(devicePixelRatio||1,2)){pr=Math.min(Math.min(devicePixelRatio||1,2),pr+.25);resize()}}
  /* MOVEMENT — fixed pod camera scheme (LBP pod camera is largely
     fixed). While steering the camera NEVER rotates: no auto-recenter,
     no ease-back, no orbit. Stick maps to screen directions through a
@@ -915,6 +1088,13 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
    const curve=new THREE.QuadraticBezierCurve3(hands,mid,bottom);
    stringGeo.setFromPoints(curve.getPoints(19));
  }
+ fxMats.forEach(m=>m.uniforms.uTime.value=t);
+ blobAO.position.set(player.position.x,.02,player.position.z);
+ const blobS=clamp(1-player.position.y*.16,.55,1);blobAO.scale.set(blobS,blobS,1);
+ blobAO.material.opacity=.55*blobS;
+ if(rimShaders.length){const bd=new THREE.Vector3(0,4.6,-5.5).sub(player.position).normalize()
+   .transformDirection(camera.matrixWorldInverse);
+  rimShaders.forEach(sh=>sh.uniforms.uBackDir.value.copy(bd))}
  /* ambient */
  motes.rotation.y=t*.014;if(props.planets){props.planets[0].rotation.y=t*.05;props.planets[0].position.y=3.25+Math.sin(t*.7)*.06;props.planets[1].rotation.y=-t*.04;props.planets[1].position.y=3.45+Math.cos(t*.6)*.05}
  if(props.controllerGlow)props.controllerGlow.material.color.setHSL((t*.08)%1,.85,.72);
@@ -935,7 +1115,7 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
        cz=panZ-.3+Math.cos(camYaw)*Math.cos(camPitch)*camDist;
  camera.position.lerp(new THREE.Vector3(cx,cy,cz),Math.min(1,dt*5));
  camera.lookAt(look);
- renderer.render(scene,camera);
+ renderFrame();
 }
 resize();renderPanel();animate();
 const _open=new URLSearchParams(location.search).get('open');if(_open){openPanel();const tb=document.querySelector('[data-tab="'+_open+'"]');if(tb)tb.click()}
@@ -948,7 +1128,7 @@ const _emote=new URLSearchParams(location.search).get('emote');
 if(_emote){player.position.set(0,0,1.2);camDist=6.4;camPitch=.12;setInterval(()=>emote(_emote),1700);emote(_emote)}
 if(_shot==='stickers'){placing={kind:'star',color:'#ffcf5c'};showBanner('Tap a wall, floor, or Sackboy to place')}
 if(_shot==='wide'){camDist=12.5;camPitch=.22;camYaw=0;player.position.set(-1.6,0,.4)}
-window.__POD__={S,player,buildSackboy,refreshStickers,emote,openPanel,closePanel,get camYaw(){return camYaw},set camYaw(v){camYaw=v},get camDist(){return camDist},set camDist(v){camDist=v},get heading(){return heading},get popitPose(){return popitPose},get popitOpen(){return popitOpen},get joyActive(){return joyActive},joyVec,keys,popitGroup,P,get placing(){return placing},set placing(v){placing=v},handleTap,scene,camera,renderer,computePose,applyPose,handClearance,HEAD_CLEAR};
+window.__POD__={S,player,tier:TIER,get bloomOn(){return bloomOn},buildSackboy,refreshStickers,emote,openPanel,closePanel,get camYaw(){return camYaw},set camYaw(v){camYaw=v},get camDist(){return camDist},set camDist(v){camDist=v},get heading(){return heading},get popitPose(){return popitPose},get popitOpen(){return popitOpen},get joyActive(){return joyActive},joyVec,keys,popitGroup,P,get placing(){return placing},set placing(v){placing=v},handleTap,scene,camera,renderer,computePose,applyPose,handClearance,HEAD_CLEAR};
 
 if(new URLSearchParams(location.search).has('selftest')){(function waitReady(){if(!P.ready)return setTimeout(waitReady,200);setTimeout(()=>{const R=[];
  try{let minClear=99;
