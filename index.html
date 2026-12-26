@@ -8410,7 +8410,7 @@ var NorthSystem=(function(){
   tube(8.8,6.4,160.2,21.2,6.4,160.2,0.07,darkSteel);
   var stageHeads=[];
   for(var shi=0;shi<5;shi++){
-    var hm=new THREE.MeshStandardMaterial({color:0x111111,emissive:0xff5ca8,emissiveIntensity:2.2,roughness:0.4});
+    var hm=new THREE.MeshStandardMaterial({color:0x111111,emissive:0xff5ca8,emissiveIntensity:0.8,roughness:0.4});
     box(0.42,0.42,0.42,hm,10.6+shi*2.2,6.05,160.2);
     stageHeads.push(hm);
   }
@@ -10091,11 +10091,30 @@ function fixSackboyFace(model){
    double-sided — a small skinned mesh, cheap on the phone,
    and his face is solid from every angle. */
 function solidifySackboy(model){
+  /* Sackboy Pod lesson (2026-12-26): LBP2 tan grade, not dark
+     orange ribbed; halo/emissive cut; button eyes glossy.
+     Once per shared material (clones share them). */
   model.traverse(function(o){
     if(!o.isMesh) return;
+    var isEyes=!(o.geometry&&o.geometry.attributes&&o.geometry.attributes.uv);
     (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){
       m.transparent=false; m.opacity=1; m.depthWrite=true;
-      m.alphaTest=0; m.side=THREE.DoubleSide; m.needsUpdate=true;
+      m.alphaTest=0; m.side=THREE.DoubleSide;
+      if(!m.userData.__sackGraded){
+        m.userData.__sackGraded=true;
+        if(isEyes){
+          if(m.roughness!==undefined) m.roughness=0.12;
+          if(m.envMapIntensity!==undefined) m.envMapIntensity=1.6;
+          if(m.emissive&&m.emissiveIntensity!==undefined) m.emissiveIntensity=Math.min(m.emissiveIntensity,0.05);
+        }else{
+          if(m.color) m.color.setRGB(1.38,1.24,1.06);
+          if(m.normalScale) m.normalScale.multiplyScalar(0.5);
+          if(m.roughness!==undefined) m.roughness=Math.max(m.roughness,0.88);
+          if(m.envMapIntensity!==undefined) m.envMapIntensity=1.15;
+          if(m.emissive){ m.emissive.setRGB(0.10,0.075,0.045); m.emissiveIntensity=1; }
+        }
+      }
+      m.needsUpdate=true;
     });
   });
 }
@@ -19358,13 +19377,13 @@ try{ ConsoleUI=(function(){
     if(charScr) charScr.classList.add('hidden');
     startGame();
   }
+  var hoverOK=window.matchMedia&&window.matchMedia('(hover:hover) and (pointer:fine)').matches;
   charCards.forEach(function(card,i){
     card.addEventListener('click',function(){
       if(stage!=='char') return;
-      if(charSel!==i){ charSel=i; paintChar(); SfxSystem.play('uiMove'); return; } // first tap highlights, second plays
-      chooseChar();
+      charSel=i; paintChar(); chooseChar(); // single tap chooses + plays (Sackboy Pod lesson: no double-tap)
     });
-    card.addEventListener('mouseenter',function(){
+    if(hoverOK) card.addEventListener('mouseenter',function(){
       if(stage==='char'&&charSel!==i){ charSel=i; paintChar(); SfxSystem.play('uiMove'); }
     });
   });
@@ -19403,7 +19422,7 @@ try{ ConsoleUI=(function(){
   titleScr.addEventListener('click',function(){ if(stage==='title'){ audio(); SfxSystem.play('titlePress'); showLoadingThenMenu(); } });
   for(var i=0;i<items.length;i++)(function(li,idx){
     li.addEventListener('click',function(){ if(stage!=='menu') return; sel=idx; level='menu'; paintSel(); select(); });
-    li.addEventListener('mouseenter',function(){ if(stage==='menu'&&level==='menu'&&sel!==idx){ sel=idx; paintSel(); SfxSystem.play('uiMove'); } });
+    if(window.matchMedia&&window.matchMedia('(hover:hover) and (pointer:fine)').matches) li.addEventListener('mouseenter',function(){ if(stage==='menu'&&level==='menu'&&sel!==idx){ sel=idx; paintSel(); SfxSystem.play('uiMove'); } });
   })(items[i],i);
   window.addEventListener('keydown',function(e){
     if(started||stage==='boot') return;
