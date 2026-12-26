@@ -147,7 +147,7 @@ body.popit:not([data-popitview="main"]) #cornerTL,body.popit:not([data-popitview
 @media(min-aspect-ratio:1/1){#panel{width:min(360px,27vw)}#popitMain{width:min(340px,30vw)}#thermo{height:84dvh}}
 
 @media(max-width:560px){#title b{font-size:18px}#popitBtn{width:82px;height:82px}#jumpBtn{right:108px}}
-</style></head><body>
+</style><link rel="stylesheet" href="assets/play/play.css"></head><body>
 <canvas id="c"></canvas>
 <div class="hud" id="title"><b>SACKBOY POD</b><div>chill • customize • sticker everything</div></div>
 <div class="hud" id="banner"></div><div class="hud" id="toast"></div>
@@ -166,7 +166,16 @@ body.popit:not([data-popitview="main"]) #cornerTL,body.popit:not([data-popitview
 <p class="small">Everything saves on this device automatically.</p></div>
 <button id="closePopit"><span class="sq"><svg width="17" height="17" viewBox="0 0 17 17"><rect x="2.5" y="2.5" width="12" height="12" rx="2" fill="none" stroke="#ff8fa3" stroke-width="2.4"/></svg></span>Close Popit</button>
 <button id="deletePill"><span class="tri">△</span> Delete</button>
+<button class="hud" id="useBtn" type="button" hidden></button>
+<div class="hud" id="quick" role="group" aria-label="Moves and moods" hidden></div>
+<div class="hud" id="tray" hidden></div>
+<div id="card" role="group" aria-label="This costume" hidden></div>
+<div class="hud" id="photo"><div id="filters" class="strip" role="group" aria-label="Filter"></div><div id="frames" class="strip" role="group" aria-label="Frame"></div>
+<div class="shutter"><button id="photoBack" type="button">Back</button><button id="snap" type="button" aria-label="Take the photo"></button><button id="photoPose" type="button">New pose</button></div></div>
+<div id="flash" aria-hidden="true"></div>
+<div id="shot" hidden><img id="photoImg" alt="Your photo"><div><button id="share" type="button">Share</button><button id="keep" type="button">Save</button><button id="again" type="button">Take another</button></div></div>
 <script src="assets/three.min.js"></script><script src="assets/meshopt_decoder.js"></script>
+<script src="assets/play/kit.js"></script><script src="assets/play/sound.js"></script><script src="assets/play/stickers.js"></script><script src="assets/play/things.js"></script><script src="assets/play/body.js"></script><script src="assets/play/play.js"></script><script src="assets/play/menu.js"></script>
 <script>
 'use strict';
 const $=s=>document.querySelector(s), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,t)=>a+(b-a)*t;
@@ -176,11 +185,12 @@ try{Object.assign(S,JSON.parse(localStorage.getItem(SAVE_KEY)||'{}'))}catch(e){}
 if(!S.podV4){if(S.body==='#c79a6b')S.body='#d8b98f';if(S.rug==='#5c6656')S.rug='#66705f';S.bunting=false;S.podV4=true}
 if(!S.podV2){if(S.wall==='#33406e'||S.wall==='#7d8a76')S.wall='#5f705f';if(S.floor==='#6b4a2f'||S.floor==='#7a8271')S.floor='#66705f';
  if(S.rug==='#c0392b'||S.rug==='#6d7763')S.rug='#5c6656';S.plant=false;S.bunting=false;S.podV2=true}
+Play.defaults(S);
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
 
 /* tiny synthesized Popit sounds — original, no audio assets */
 let AC=null,muted=false;
-addEventListener('pointerdown',()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}},{once:false});
+['pointerdown','pointerup','touchend','click','keydown'].forEach(k=>addEventListener(k,()=>{try{Play.wake();AC=Sound.snd.context()||AC}catch(e){}},{passive:true}));
 function blip(f0,f1,dur=.12,type='sine',vol=.12){if(muted)return;try{
  AC=AC||new (window.AudioContext||window.webkitAudioContext)();
  if(AC.state==='suspended')AC.resume();
@@ -244,7 +254,10 @@ if(TIER!=='low'&&THREE.EffectComposer&&THREE.UnrealBloomPass){
  composer=new THREE.EffectComposer(renderer);window.__composer=composer;
  composer.addPass(new THREE.RenderPass(scene,camera));
  const bloom=new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth/4,innerHeight/4),.32,.35,.9);window.__bloom=bloom;
- composer.addPass(bloom);composer.addPass(new THREE.OutputPass());bloomOn=true}
+ const out=new THREE.OutputPass();
+ /* a very bright glint can overflow and black out the whole picture for a frame, so cap it */
+ [[bloom.materialHighPassFilter,'60.'],[out.material,'400.']].forEach(([m,v])=>{m.fragmentShader=m.fragmentShader.replace('texture2D( tDiffuse, vUv );','min( max( texture2D( tDiffuse, vUv ), vec4( 0. ) ), vec4( '+v+' ) );');m.needsUpdate=true});
+ composer.addPass(bloom);composer.addPass(out);bloomOn=true}
 function renderFrame(){if(composer&&bloomOn)composer.render();else renderer.render(scene,camera)}
 
 function mat(c,r=.85,m=0){return new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m})}
@@ -271,7 +284,7 @@ function applyDownloadedTex(){
  if(TEX['sage-color']&&typeof floorMat!=='undefined'){
    const c=TEX['sage-color'].clone();c.repeat.set(4,4);c.needsUpdate=true;floorMat.map=c;
    if(TEX['sage-normal']){const n=TEX['sage-normal'].clone();n.repeat.set(4,4);n.needsUpdate=true;floorMat.normalMap=n}
-   floorMat.needsUpdate=true}
+   floorMat.needsUpdate=true;floorWas=null}
  if(TEX['wood-color']&&window.__benchWood){const c=TEX['wood-color'].clone();c.repeat.set(2,1);c.needsUpdate=true;
    __benchWood.map=c;__benchWood.color.set('#c8a878');__benchWood.needsUpdate=true}
  if(TEX['reflection']){const r=TEX['reflection'].clone();
@@ -454,7 +467,7 @@ function planetTexture(base,spots){return canvasTex(512,256,(g,w,h)=>{
  for(let i=0;i<500;i++){g.fillStyle=`rgba(255,255,255,${Math.random()*.35})`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}})}
 const planetBig=mesh(new THREE.SphereGeometry(.92,36,26),
  addRimSSS(applyCraft(new THREE.MeshStandardMaterial({map:planetTexture('#9a7a5c',['rgba(120,90,60,.8)','rgba(210,180,140,.65)','rgba(90,70,55,.75)']),emissive:0x1a120a,emissiveIntensity:.18}),'paper',2,.3),0xbfe0ff,.22,0x7fb7ff,.1),
- -.75,3.05,-5.35,pod);
+ -.75,3.05,-5.64,pod);
 const planetSmall=mesh(new THREE.SphereGeometry(.52,30,22),
  addRimSSS(applyCraft(new THREE.MeshStandardMaterial({map:planetTexture('#141824',['rgba(35,40,61,.9)','rgba(20,24,38,.9)']),emissive:0x05070f,emissiveIntensity:.25}),'paper',2,.3),0xd8ffc8,.2,0xa8d88a,.1),
  1.35,3.15,-5.35,pod);
@@ -806,6 +819,7 @@ proxy.castShadow=false;proxy.receiveShadow=false;proxy.name='surface';P.body=pro
     player.updateMatrixWorld(true);
     if(P.bones.head_1)P.headBindInv=root.matrixWorld.clone().invert()
       .multiply(P.bones.head_1.matrixWorld).invert();
+    Play.rig(model);
     P.ready=true;buildSackboy();refreshStickers();
   },undefined,e=>toast('Sackboy failed to load — check connection'));
   if(window.MeshoptDecoder&&window.MeshoptDecoder.ready)window.MeshoptDecoder.ready.then(go,go);else go();
@@ -898,7 +912,9 @@ function applyMaterialPattern(){
  P.knit.needsUpdate=true;
 }
 function buildSackboy(){
-  root.remove(accessories);accessories=new THREE.Group();root.add(accessories);P.follow=[];
+  Play.trash(accessories);root.remove(accessories);accessories=new THREE.Group();root.add(accessories);Play.dropHolders();
+  /* what he wears rides on his bones, so it follows every nod and step */
+  const headAcc=Play.holder('head_1',accessories),neckAcc=Play.holder('sternum03',accessories),chestAcc=Play.holder('sternum',accessories),face=Play.face(S);
   if(P.ready&&P.knit){
     const base=new THREE.Color('#c9a87c'),want=new THREE.Color(S.body),m=MATS[S.material]||MATS.sack;
     P.knit.color.setRGB(Math.min(2.2,want.r/base.r*1.12),Math.min(2.2,want.g/base.g*1.12),Math.min(2.2,want.b/base.b*1.12));
@@ -915,10 +931,10 @@ function buildSackboy(){
   /* eyes: parented to the head bone via bind transform so they follow
      idle/walk/emotes/Popit head-up. Default = round domed glossy
      button, like real Sackboy. */
-  if(P.eyeGroup&&P.eyeGroup.parent)P.eyeGroup.parent.remove(P.eyeGroup);
+  if(P.eyeGroup&&P.eyeGroup.parent){Play.trash(P.eyeGroup);P.eyeGroup.parent.remove(P.eyeGroup)}
   const eyeGroup=new THREE.Group();eyeGroup.scale.setScalar(.68);P.eyeGroup=eyeGroup;
   const eyeY=1.52,eyeZ=.295;
-  if(S.eyes==='button'){
+  if(face.eyes==='button'){
     const buttonMat=new THREE.MeshPhysicalMaterial({color:0x17100b,roughness:.07,metalness:0,
       clearcoat:1,clearcoatRoughness:.06,envMapIntensity:2.6});
     const rimMat=new THREE.MeshPhysicalMaterial({color:0x2a1c12,roughness:.16,metalness:0,
@@ -943,11 +959,11 @@ function buildSackboy(){
         new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55}),.032,-.04,.05,e);
       hl2.castShadow=false});
   }
-  else if(S.eyes==='bead'){[-1,1].forEach(s=>{mesh(new THREE.SphereGeometry(.062,18,14),mat(0x140f0a,.2),s*.216,eyeY,eyeZ,eyeGroup);
+  else if(face.eyes==='bead'){[-1,1].forEach(s=>{mesh(new THREE.SphereGeometry(.062,18,14),mat(0x140f0a,.2),s*.216,eyeY,eyeZ,eyeGroup);
     mesh(new THREE.SphereGeometry(.02,10,8),new THREE.MeshBasicMaterial({color:0xffffff}),s*.216-.024,eyeY+.028,eyeZ+.05,eyeGroup)})}
-  else if(S.eyes==='sleepy'){[-1,1].forEach(s=>{const e=mesh(new THREE.TorusGeometry(.07,.017,8,20,Math.PI),mat(0x2a1a0e,.8),s*.216,eyeY+.02,eyeZ+.02,eyeGroup);e.rotation.z=Math.PI})}
-  else if(S.eyes==='star'){[-1,1].forEach(s=>{const e=mesh(new THREE.CylinderGeometry(.085,.085,.03,5),mat(0xf2c14e,.4),s*.216,eyeY,eyeZ,eyeGroup);e.rotation.x=Math.PI/2})}
-  else if(S.eyes==='heart'){[-1,1].forEach(s=>{const e=mesh(new THREE.SphereGeometry(.075,16,12),mat(0xe74c6b,.45),s*.216,eyeY,eyeZ,eyeGroup);e.scale.set(1,1.1,.45)})}
+  else if(face.eyes==='sleepy'){[-1,1].forEach(s=>{const e=mesh(new THREE.TorusGeometry(.07,.017,8,20,Math.PI),mat(0x2a1a0e,.8),s*.216,eyeY+.02,eyeZ+.02,eyeGroup);e.rotation.z=Math.PI})}
+  else if(face.eyes==='star'){[-1,1].forEach(s=>{const e=mesh(new THREE.CylinderGeometry(.085,.085,.03,5),mat(0xf2c14e,.4),s*.216,eyeY,eyeZ,eyeGroup);e.rotation.x=Math.PI/2})}
+  else if(face.eyes==='heart'){[-1,1].forEach(s=>{const e=mesh(new THREE.SphereGeometry(.075,16,12),mat(0xe74c6b,.45),s*.216,eyeY,eyeZ,eyeGroup);e.scale.set(1,1.1,.45)})}
   if(P.ready&&P.bones.head_1&&P.headBindInv){
     const m=P.headBindInv.clone();
     m.decompose(eyeGroup.position,eyeGroup.quaternion,eyeGroup.scale);
@@ -956,63 +972,61 @@ function buildSackboy(){
   /* mouth overlays; 'smile' = the model's own closed stitched smile */
   if(S.mouth==='grin'){const pts=[];for(let i=0;i<=14;i++){const t=i/14,a=lerp(Math.PI*1.14,Math.PI*1.86,t);
       pts.push(new THREE.Vector3(Math.cos(a)*.17,1.30+Math.sin(a)*.085,.345))}
-    mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,.028,8),mat(0x3a2412,.85),0,0,0,accessories)}
-  else if(S.mouth==='o'){mesh(new THREE.TorusGeometry(.062,.021,8,22),mat(0x3a2412,.85),0,1.24,.35,accessories)}
+    mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,.028,8),mat(0x3a2412,.85),0,0,0,headAcc)}
+  else if(S.mouth==='o'){mesh(new THREE.TorusGeometry(.062,.021,8,22),mat(0x3a2412,.85),0,1.24,.35,headAcc)}
   else if(S.mouth==='cat'){[-1,1].forEach(s=>{const pts=[];for(let i=0;i<=8;i++){const t=i/8,a=lerp(Math.PI*1.15,Math.PI*1.85,t);
       pts.push(new THREE.Vector3(s*.075+Math.cos(a)*.075,1.28+Math.sin(a)*.06,.345))}
-    mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),16,.015,8),mat(0x3a2412,.85),0,0,0,accessories)})}
-  else if(S.mouth==='zip'){mesh(new THREE.BoxGeometry(.27,.034,.02),mat(0x8f9bb3,.35,.7),0,1.26,.35,accessories);
-    for(let i=0;i<6;i++)mesh(new THREE.BoxGeometry(.026,.058,.022),mat(0xc7d0e0,.3,.8),-.115+i*.046,1.26,.355,accessories)}
+    mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),16,.015,8),mat(0x3a2412,.85),0,0,0,headAcc)})}
+  else if(S.mouth==='zip'){mesh(new THREE.BoxGeometry(.27,.034,.02),mat(0x8f9bb3,.35,.7),0,1.26,.35,headAcc);
+    for(let i=0;i<6;i++)mesh(new THREE.BoxGeometry(.026,.058,.022),mat(0xc7d0e0,.3,.8),-.115+i*.046,1.26,.355,headAcc)}
   /* hats, fitted to the real head (top ~1.85, center ~1.42) */
-  if(S.hat==='cap'){const g=new THREE.Group();g.position.set(0,1.74,-.02);g.rotation.x=-.12;accessories.add(g);
+  if(S.hat==='cap'){const g=new THREE.Group();g.position.set(0,1.74,-.02);g.rotation.x=-.12;headAcc.add(g);
     const dome=mesh(new THREE.SphereGeometry(.45,28,16,0,Math.PI*2,0,Math.PI/2),partMaterial(S.hatColor),0,0,0,g);dome.scale.set(.95,.72,.92);
     const brim=mesh(new THREE.CircleGeometry(.34,24),partMaterial(S.hatColor),0,.02,.5,g);brim.rotation.x=-Math.PI/2.25;brim.scale.set(1,.72,1)}
-  if(S.hat==='beanie'){const g=new THREE.Group();g.position.set(0,1.72,-.02);accessories.add(g);
+  if(S.hat==='beanie'){const g=new THREE.Group();g.position.set(0,1.72,-.02);headAcc.add(g);
     const dome=mesh(new THREE.SphereGeometry(.46,28,18,0,Math.PI*2,0,Math.PI/1.7),partMaterial(S.hatColor),0,0,0,g);dome.scale.set(.96,.82,.93);
     mesh(new THREE.TorusGeometry(.42,.075,10,30),partMaterial(S.hatColor),0,.02,0,g).rotation.x=Math.PI/2;
     mesh(new THREE.SphereGeometry(.11,16,12),mat(0xffffff,1),0,.42,0,g)}
-  if(S.hat==='crown'){const g=new THREE.Group();g.position.set(0,1.86,-.02);g.rotation.z=.08;accessories.add(g);
+  if(S.hat==='crown'){const g=new THREE.Group();g.position.set(0,1.86,-.02);g.rotation.z=.08;headAcc.add(g);
     mesh(new THREE.CylinderGeometry(.34,.37,.24,24,1,true),mat(0xf2c14e,.25,.85),0,0,0,g);
     for(let i=0;i<6;i++){const a=i/6*Math.PI*2;mesh(new THREE.ConeGeometry(.09,.26,4),mat(0xf2c14e,.25,.85),Math.cos(a)*.33,.22,Math.sin(a)*.33,g)}
     mesh(new THREE.SphereGeometry(.06,12,10),mat(0xe74c3c,.3),0,0,.37,g)}
-  if(S.hat==='party'){const g=new THREE.Group();g.position.set(.12,1.78,-.02);g.rotation.z=-.22;accessories.add(g);
+  if(S.hat==='party'){const g=new THREE.Group();g.position.set(.12,1.78,-.02);g.rotation.z=-.22;headAcc.add(g);
     mesh(new THREE.ConeGeometry(.3,.72,26),partMaterial(S.hatColor),0,.3,0,g);
     mesh(new THREE.SphereGeometry(.09,14,10),mat(0xffffff,1),0,.7,0,g)}
-  if(S.hat==='halo'){const h=mesh(new THREE.TorusGeometry(.34,.045,10,36),new THREE.MeshStandardMaterial({color:0xffe98a,emissive:0xffc93c,emissiveIntensity:.55,roughness:.4}),0,2.04,0,accessories);h.rotation.x=Math.PI/2.15}
-  if(S.glasses!=='none'){const g=new THREE.Group();g.position.set(0,1.53,.33);accessories.add(g);
+  if(S.hat==='halo'){const h=mesh(new THREE.TorusGeometry(.34,.045,10,36),new THREE.MeshStandardMaterial({color:0xffe98a,emissive:0xffc93c,emissiveIntensity:.55,roughness:.4}),0,2.04,0,headAcc);h.rotation.x=Math.PI/2.15}
+  if(S.glasses!=='none'){const g=new THREE.Group();g.position.set(0,1.53,.33);headAcc.add(g);
     const gc=S.glasses==='shades'?0x141824:0x333333;
     [-1,1].forEach(s=>{if(S.glasses==='shades'){const l=mesh(new THREE.BoxGeometry(.25,.18,.035),mat(gc,.25),s*.22,0,0,g);l.rotation.y=s*-.12}
       else{mesh(new THREE.TorusGeometry(.12,.021,8,26),mat(gc,.4,.4),s*.22,0,0,g)}});
     mesh(new THREE.BoxGeometry(.13,.03,.03),mat(gc,.4),0,.03,0,g)}
-  if(S.scarf!=='none'){const sc=mesh(new THREE.TorusGeometry(.31,.105,12,30),partMaterial(S.scarfColor),0,1.0,-.02,accessories);sc.rotation.x=Math.PI/2.1;sc.scale.set(1,1,.9);
-    const tail=mesh(new THREE.BoxGeometry(.2,.5,.06),partMaterial(S.scarfColor),.2,.72,.27,accessories);tail.rotation.x=.14;tail.rotation.z=-.1;
-    for(let i=0;i<4;i++)mesh(new THREE.BoxGeometry(.035,.12,.02),partMaterial(S.scarfColor),.13+i*.055,.44,.30,accessories)}
-  /* gloves/shoes follow wrist/ankle bones every frame */
-  if(S.gloves!=='none'){['l_wrist_1','r_wrist_1'].forEach(n=>{
-    const o=mesh(new THREE.SphereGeometry(.135,18,14),partMaterial(S.gloveColor),0,0,0,accessories);
-    o.scale.set(1,1.15,.85);P.follow.push({obj:o,bone:n,off:new THREE.Vector3(0,-.05,0)})})}
-  if(S.shoes!=='none'){['l_ankle_1','r_ankle_1'].forEach(n=>{
-    const o=mesh(new THREE.SphereGeometry(.15,18,14),partMaterial(S.shoeColor),0,0,0,accessories);
-    o.scale.set(1,.72,1.5);P.follow.push({obj:o,bone:n,off:new THREE.Vector3(0,-.02,.07)});
-    if(S.shoes==='sneakers'){const sole=mesh(new THREE.BoxGeometry(.27,.06,.44),mat(0xffffff,.7),0,0,0,accessories);
-      P.follow.push({obj:sole,bone:n,off:new THREE.Vector3(0,-.11,.07)})}})}
+  if(S.scarf!=='none'){const sc=mesh(new THREE.TorusGeometry(.31,.105,12,30),partMaterial(S.scarfColor),0,1.0,-.02,neckAcc);sc.rotation.x=Math.PI/2.1;sc.scale.set(1,1,.9);
+    const tail=mesh(new THREE.BoxGeometry(.2,.5,.06),partMaterial(S.scarfColor),.2,.72,.27,neckAcc);tail.rotation.x=.14;tail.rotation.z=-.1;
+    for(let i=0;i<4;i++)mesh(new THREE.BoxGeometry(.035,.12,.02),partMaterial(S.scarfColor),.13+i*.055,.44,.30,neckAcc)}
+  /* gloves and shoes sit on the wrist and ankle bones */
+  if(S.gloves!=='none')['l_wrist_1','r_wrist_1'].forEach(n=>{const h=Play.holder(n,accessories),a=Play.at(n);
+    const o=mesh(new THREE.SphereGeometry(.135,18,14),partMaterial(S.gloveColor),a.x+Math.sign(a.x)*.03,a.y-.11,a.z+.05,h);o.scale.set(.95,1.2,1)});
+  if(S.shoes!=='none')['l_ankle_1','r_ankle_1'].forEach(n=>{const h=Play.holder(n,accessories),a=Play.at(n);
+    const o=mesh(new THREE.SphereGeometry(.15,18,14),partMaterial(S.shoeColor),a.x,a.y+.045,a.z+.055,h);o.scale.set(1,.72,1.5);
+    if(S.shoes==='sneakers')mesh(new THREE.BoxGeometry(.27,.05,.44),mat(0xffffff,.7),a.x,a.y-.035,a.z+.055,h)});
   if(S.shirt==='launch'){const tee=mesh(new THREE.CylinderGeometry(.34,.4,.52,24,1,true),
-     mat(0x1c1c20,.85),0,.78,.02,accessories);tee.scale.set(1,1,.82);
+     mat(0x1c1c20,.85),0,.78,.02,chestAcc);tee.scale.set(1,1,.82);
     const img=TEXIMG['launchshirt-diffuse'];
     if(img){const cv=document.createElement('canvas');cv.width=cv.height=256;const g=cv.getContext('2d');
       g.fillStyle='#1c1c20';g.fillRect(0,0,256,256);
       g.drawImage(img,28,118,120,120,68,58,120,120);
       const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;
       const front=mesh(new THREE.PlaneGeometry(.44,.44),
-        new THREE.MeshStandardMaterial({map:t,roughness:.85,transparent:false}),0,.8,.315,accessories);
+        new THREE.MeshStandardMaterial({map:t,roughness:.85,transparent:false}),0,.8,.315,chestAcc);
       front.rotation.x=-.06}
-    else{const logo=mesh(new THREE.CircleGeometry(.11,5),mat(0x7ed321,.6),0,.84,.32,accessories)}}
+    else{const logo=mesh(new THREE.CircleGeometry(.11,5),mat(0x7ed321,.6),0,.84,.32,chestAcc)}}
   applyPodTheme();
 }
+let floorWas=null;
 function applyPodTheme(){wallMat.color.set(S.wall);rugMat.color.set(S.rug);
- floorMat.map=carpetTexture(S.floor);floorMat.needsUpdate=true;
- if(props.lamp)props.lamp.visible=S.lamp;if(props.cone)props.cone.visible=S.lamp;if(props.bulb)props.bulb.visible=S.lamp;if(props.plant)props.plant.visible=S.plant;if(props.bunting)props.bunting.visible=S.bunting;
- warm.visible=S.lamp}
+ if(floorWas!==S.floor||!floorMat.map){floorWas=S.floor;const o=floorMat.map;floorMat.map=carpetTexture(S.floor);floorMat.needsUpdate=true;if(o)o.dispose()}
+ if(props.lamp)props.lamp.visible=S.lamp;if(props.cone)props.cone.visible=Play.lampOn();if(props.bulb)props.bulb.visible=S.lamp&&S.view==='room';if(props.plant)props.plant.visible=S.plant;if(props.bunting)props.bunting.visible=S.bunting;
+ warm.visible=Play.lampOn()}
 buildSackboy();player.position.set(0,0,.6);
 
 /* ---------- STICKERS (original drawn) ---------- */
@@ -1050,17 +1064,8 @@ function stickerTexture(kind,color){return canvasTex(256,256,(g,w,h)=>{g.clearRe
  else if(kind==='ghost'){path(()=>{g.moveTo(-64,86);g.lineTo(-64,-18);g.bezierCurveTo(-64,-82,64,-82,64,-18);g.lineTo(64,86);g.lineTo(32,58);g.lineTo(0,86);g.lineTo(-32,58);g.closePath()});
    g.fillStyle='#2c3350';[-26,26].forEach(x=>{g.beginPath();g.arc(x,-18,10,0,7);g.fill()})}
 })}
-const stickerGroup=new THREE.Group();scene.add(stickerGroup);
-let stickerMeshes=[];
-function makeStickerMesh(def){const m=new THREE.Mesh(new THREE.PlaneGeometry(.62,.62),
- new THREE.MeshStandardMaterial({map:stickerTexture(def.kind,def.color),transparent:true,roughness:.5,envMapIntensity:.45,polygonOffset:true,polygonOffsetFactor:-2,alphaTest:.08,side:THREE.DoubleSide}));
- m.userData.def=def;m.castShadow=false;m.receiveShadow=true;return m}
-function refreshStickers(){stickerMeshes.forEach(m=>stickerGroup.remove(m));stickerMeshes=[];
- S.stickers.forEach(def=>{const m=makeStickerMesh(def);
-   if(def.onPlayer){m.position.set(def.p[0],def.p[1],def.p[2]);m.quaternion.set(def.q[0],def.q[1],def.q[2],def.q[3]);player.add(m)}
-   else{m.position.set(def.p[0],def.p[1],def.p[2]);m.quaternion.set(def.q[0],def.q[1],def.q[2],def.q[3]);stickerGroup.add(m)}
-   m.scale.setScalar(def.scale||1);m.rotateZ(def.rot||0);stickerMeshes.push(m)})}
-refreshStickers();
+/* sticking, moving and peeling is in assets/play/play.js */
+function refreshStickers(){Play.rebuildStuck()}
 
 /* ---------- POPIT BALLOON ---------- */
 let popitOpen=false,popitPose=0; /* 0 held-in, 1 balloon out */
@@ -1083,21 +1088,6 @@ scene.add(popitString);popitGroup.visible=false;popitString.visible=false;
 let stringTube=null,stringTick=0,panelRect=null,stringLast=null;
 function cachePanelRect(){const el=popitView==='main'?$('#popitMain'):$('#panel');panelRect=el.getBoundingClientRect()}
 addEventListener('resize',()=>{if(popitOpen)setTimeout(cachePanelRect,60)});
-/* sticker cursor ring */
-const cursorRing=mesh(new THREE.TorusGeometry(.34,.028,8,36),new THREE.MeshBasicMaterial({color:0x63b832}),0,-5,0,scene);
-cursorRing.castShadow=false;cursorRing.visible=false;
-
-
-/* Popit tadpole cursor shown while placing stickers */
-const tadpoleCursor=new THREE.Group();scene.add(tadpoleCursor);tadpoleCursor.visible=false;
-(()=>{const white=new THREE.MeshBasicMaterial({color:0xffffff});
- const green=new THREE.MeshBasicMaterial({color:0x57ab2c});
- const outline=mesh(new THREE.SphereGeometry(.17,22,16),white,0,0,-.012,tadpoleCursor);outline.castShadow=false;
- const head=mesh(new THREE.SphereGeometry(.15,22,16),green,0,0,0,tadpoleCursor);head.castShadow=false;
- const tail=mesh(new THREE.ConeGeometry(.09,.34,14),green,.16,-.2,-.01,tadpoleCursor);
- tail.rotation.z=2.25;tail.scale.z=.45;tail.castShadow=false;
- const eye=mesh(new THREE.CircleGeometry(.038,14),white,-.05,.05,.145,tadpoleCursor);eye.castShadow=false})();
-
 /* ---------- POPIT UI — LBP2 replica ----------
    Main menu: purple-pink floating panel, 3x3 white icon grid, selected
    icon in a big blue circle, blue speech-bubble label, red string from
@@ -1105,7 +1095,6 @@ const tadpoleCursor=new THREE.Group();scene.add(tadpoleCursor);tadpoleCursor.vis
    thermometer. Sub-panels slide in on the right like the screenshots. */
 const COLORS=['#b98a5e','#c79a6b','#8a6544','#5b4632','#e8dcc8','#e74c3c','#e67e22','#f2c14e','#57b84f','#2fa39a','#3498db','#5b5bd6','#9b59b6','#ff8fc7','#34495e','#f5f5f5'];
 const WALLS=['#5f705f','#8a6a4a','#4a6b62','#7a4a52','#546a7d','#6b5a7d','#3a3f3a','#a08a6a'];
-let placing=null,selectedSticker=null,stickColor=null;
 let popitView='main',selCat='custom',cosPage=0,matPage=0,selCostume=null;
 const ICONS={
  sackboy:'<svg viewBox="0 0 60 60"><path fill="#fff" d="M30 4c9 0 15 6 15 15 0 6-2 10-5 13l3 9c.6 2-1 3.4-2.6 2.4L36 40v9c0 2.4-3.4 2.4-3.8 0l-1-7h-2.4l-1 7c-.4 2.4-3.8 2.4-3.8 0v-9l-4.4 3.4C18 44.4 16.4 43 17 41l3-9c-3-3-5-7-5-13C15 10 21 4 30 4Z"/><circle cx="24" cy="18" r="2.4" fill="#8e2bc9"/><circle cx="36" cy="18" r="2.4" fill="#8e2bc9"/></svg>',
@@ -1123,9 +1112,7 @@ const CATS=[
  ['pod','Pod Decorate','joystick'],['savecostume','Save Costume','sackgear'],['planet','My Pod','globe']];
 function swatches(key,cols){return `<div class="grid">${cols.map(c=>`<button class="swatch ${S[key]===c?'on':''}" data-set="${key}" data-val="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`}
 function picks(key,opts){return `<div class="grid3">${opts.map(o=>`<button class="pick ${S[key]===o[0]?'on':''}" data-set="${key}" data-val="${o[0]}">${o[1]}</button>`).join('')}</div>`}
-const FUNCS='<div class="fnLabel">FUNCTIONS</div><div class="funcs">'+
- ['sackboy','cursor','sticker'].map(k=>ICONS[k].replace('<svg','<svg width="26" height="26"')).join('')+
- '<button class="x" data-back="1" aria-label="Back">✕</button></div><div class="dash"></div>';
+const FUNCS=Menu.FUNCS;
 /* costume presets: full outfit combos */
 const COSTUMES=[
  ['Plain Sack',{body:'#d8b98f',matPattern:'knit',hat:'none',glasses:'none',scarf:'none',shoes:'none',gloves:'none',eyes:'button',mouth:'smile',material:'sack'}],
@@ -1150,9 +1137,10 @@ function costumeThumb(c){const o=c[1],hat=o.hat==='crown'?'<path d="M26 22l4-12 
  o.glasses==='round'?'<circle cx="31" cy="36" r="7" fill="none" stroke="#333" stroke-width="2.6"/><circle cx="49" cy="36" r="7" fill="none" stroke="#333" stroke-width="2.6"/>':'';
  const sc=o.scarf==='scarf'?`<rect x="28" y="56" width="24" height="8" rx="4" fill="${o.scarfColor||'#3498db'}"/>`:'';
  return `<svg viewBox="0 0 80 92"><circle cx="40" cy="38" r="19" fill="${o.body}"/><path d="M28 56q12-6 24 0l3 22H25Z" fill="${o.body}"/>${hat}${gl}${sc}<circle cx="33" cy="37" r="2.6" fill="#17100b"/><circle cx="47" cy="37" r="2.6" fill="#17100b"/><path d="M34 47q6 4 12 0" stroke="#3a2412" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>`}
-function allCostumes(){return COSTUMES.concat((S.customCostumes||[]).map(c=>[c.name,c.look,true]))}
-function applyCostume(c){S.shirt='none';Object.assign(S,JSON.parse(JSON.stringify(c[1])));S.costumeName=c[0];
- save();buildSackboy();refreshStickers();sfxEquip();toast(c[0]+' on!')}
+/* hearts first, then the ones you saved, then the rest */
+function allCostumes(){const L=(S.customCostumes||[]).map(c=>[c.name,c.look,true]).concat(COSTUMES),f=S.favorites||[];return L.filter(c=>f.includes(c[0])).concat(L.filter(c=>!f.includes(c[0])))}
+function applyCostume(c){Menu.keepLook();S.shirt='none';Object.assign(S,JSON.parse(JSON.stringify(c[1])));S.costumeName=c[0];
+ save();buildSackboy();sfxEquip();toast(c[0]+' on!')}
 function renderMain(){
  $('#catGrid').innerHTML=CATS.map(c=>`<button class="cat ${selCat===c[0]?'sel':''}" data-cat="${c[0]}" aria-label="${c[1]}">${ICONS[c[2]]}</button>`).join('');
  document.querySelectorAll('[data-cat]').forEach(b=>{
@@ -1172,9 +1160,8 @@ function positionSpeech(){const cat=CATS.find(c=>c[0]===selCat),sp=$('#speech');
  sp.textContent=cat[1];sp.style.display='block';
 }
 function openCat(id){
- if(id==='photo'){takePhoto();return}
+ if(id==='photo'){Menu.openPhoto();return}
  if(id==='savecostume'){saveCurrentCostume();return}
- if(id==='planet'){showView('pod');toast('This is your pod — decorate it!');return}
  showView(id);
 }
 function saveCurrentCostume(){
@@ -1183,8 +1170,6 @@ function saveCurrentCostume(){
  const name='My Costume '+(S.customCostumes.length+1);
  S.customCostumes.push({name,look});S.costumeName=name;save();sfxPlace();
  toast('Saved "'+name+'" — find it in Costumes');showView('costumes')}
-function takePhoto(){renderFrame();const a=document.createElement('a');
- a.download='sackboy-pod.png';a.href=renderer.domElement.toDataURL('image/png');a.click();toast('Photo saved')}
 function showView(view){popitView=view;document.body.dataset.popitview=view;
  $('#popitMain').classList.toggle('open',view==='main');
  const pn=$('#panel');pn.dataset.view=view;
@@ -1195,7 +1180,7 @@ function showView(view){popitView=view;document.body.dataset.popitview=view;
  if(view!=='main')renderPanel();else renderMain();requestAnimationFrame(cachePanelRect);
 }
 function renderPanel(){
- const titles={custom:'Customize Character',costumes:'Costumes',materials:'Materials',stickers:'Stickers',pod:'Pod Decorate',emotes:'Emotes'};
+ const titles={custom:'Customize Character',costumes:'Costumes',materials:'Materials',stickers:'Stickers',pod:'Pod Decorate',emotes:'Moves',planet:'Where to?'};
  $('#panelTitle').textContent=titles[popitView]||'Popit';
  const B=$('#panelBody');
  if(popitView==='custom')B.innerHTML=FUNCS+`
@@ -1212,7 +1197,7 @@ function renderPanel(){
   const items=MATERIAL_DEFS.slice(matPage*per,matPage*per+per);
   B.innerHTML=FUNCS+'<div class="barLabel">MATERIALS</div><div class="matGrid">'+
    items.map(d=>`<button class="matTile ${S.matPattern===d[0]?'sel':''}" data-mat="${d[0]}" title="${d[1]}" aria-label="${d[1]}" style="background-image:url(${materialSwatch(d)})"></button>`).join('')+
-   '</div><div class="dots">'+Array.from({length:Math.max(5,pages)},(_,i)=>`<i data-matpage="${i%pages}" class="${i===matPage?'on':''}"></i>`).join('')+'</div>'+
+   '</div><div class="dots">'+Array.from({length:pages},(_,i)=>`<i data-matpage="${i}" class="${i===matPage?'on':''}"></i>`).join('')+'</div>'+
    ''}
  else if(popitView==='costumes'){const all=allCostumes(),per=12,pages=Math.ceil(all.length/per);
   cosPage=clamp(cosPage,0,pages-1);
@@ -1222,37 +1207,17 @@ function renderPanel(){
    return `<div class="cosTile ${S.costumeName===c[0]?'sel':''}" data-cos="${cosPage*per+i}">${costumeThumb(c)}<div class="nm">${c[0]}</div><button class="heart ${fav?'fav':''}" data-fav="${c[0]}" aria-label="Favorite">♥</button></div>`}).join('')+
    '</div><div class="dots">'+Array.from({length:pages},(_,i)=>`<i data-cospage="${i}" class="${i===cosPage?'on':''}"></i>`).join('')+'</div>'+
    '<div class="row" style="margin-top:8px"><button class="pick" id="saveCos">Save current outfit</button></div>'}
- else if(popitView==='stickers')B.innerHTML=FUNCS+`
-  <div class="sec">Pick a sticker, then tap a wall, floor, or Sackboy</div>
-  <div class="grid">${STICKER_DEFS.map((d,i)=>`<button class="pick stick" data-sticker="${i}" style="color:${d[1]}">${{star:'★',heart:'♥',bolt:'⚡',moon:'☾',flower:'✿',smile:'☺',crown:'♛',rocket:'▲',note:'♪',planet:'●',leaf:'❧',fire:'♨',gem:'◆',paw:'✿',rainbow:'◠',ghost:'☁'}[d[0]]||'★'}</button>`).join('')}</div>
-  <div class="sec">Sticker color</div><div class="grid" id="stickCols">${COLORS.map(c=>`<button class="swatch" data-stickcol="${c}" style="background:${c}"></button>`).join('')}</div>
-  <div class="sec">Selected sticker</div>
-  <label class="small">Size</label><input type="range" id="stScale" min="0.35" max="2.6" step="0.05" value="1">
-  <label class="small">Rotate</label><input type="range" id="stRot" min="-3.14" max="3.14" step="0.05" value="0">
-  <div class="row"><button class="pick" id="stMove">Move: tap new spot</button><button class="pick" id="stDelete">Delete</button></div>
-  <div class="row" style="margin-top:8px"><button class="pick" id="stClear">Clear all stickers</button></div>
-  <p class="small">${S.stickers.length} sticker(s) placed. Tap a placed sticker to select it.</p>`;
- else if(popitView==='pod')B.innerHTML=FUNCS+`
-  <div class="sec">Wall color</div>${swatches('wall',WALLS)}
-  <div class="sec">Floor color</div>${swatches('floor',['#66705f','#6b4a2f','#5e6e66','#8a7a5e','#4a5a52','#7d6a72','#3d4440','#9a8a72'])}
-  <div class="sec">Rug color</div>${swatches('rug',COLORS)}
-  <div class="sec">Props</div><div class="grid3">
-   <button class="pick ${S.lamp?'on':''}" data-toggle="lamp">Lamp</button>
-   <button class="pick ${S.plant?'on':''}" data-toggle="plant">Plant</button>
-   <button class="pick ${S.bunting?'on':''}" data-toggle="bunting">Bunting</button></div>`;
- else if(popitView==='emotes')B.innerHTML=FUNCS+`<div class="sec">Emotes</div><div class="grid3">
-  ${[['wave','Wave'],['dance','Dance'],['jump','Jump'],['spin','Spin'],['bow','Bow'],['cheer','Cheer']].map(e=>`<button class="pick" data-emote="${e[0]}">${e[1]}</button>`).join('')}</div>
-  <p class="small">Keys: WASD/arrows move, Space jump, Q wave, E dance, Tab or P Popit, drag to look around the pod, scroll to zoom. Camera stays put while you steer.</p>`;
+ else B.innerHTML=FUNCS+Menu.html(popitView);
  bindPanel();
 }
 function bindPanel(){
  document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>showView('main'));
- document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{sfxPick();S[b.dataset.set]=b.dataset.val;
+ document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{sfxPick();const k=b.dataset.set,was=S[k];Play.did('Change back',()=>{S[k]=was;buildSackboy();if(popitOpen&&popitView!=='main')renderPanel()});S[k]=b.dataset.val;
    save();buildSackboy();
    document.querySelectorAll('[data-set="'+b.dataset.set+'"]').forEach(x=>x.classList.toggle('on',x===b))});
- document.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>{S[b.dataset.toggle]=!S[b.dataset.toggle];save();applyPodTheme();b.classList.toggle('on',S[b.dataset.toggle])});
+ document.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>{S[b.dataset.toggle]=!S[b.dataset.toggle];save();applyPodTheme();Play.showToys();Play.light();b.classList.toggle('on',S[b.dataset.toggle])});
  document.querySelectorAll('[data-mat]').forEach(b=>b.onclick=()=>{const d=MATERIAL_DEFS.find(x=>x[0]===b.dataset.mat);
-   S.matPattern=d[0];S.body=d[2];save();buildSackboy();sfxPick();
+   Menu.keepLook();S.matPattern=d[0];S.body=d[2];save();buildSackboy();sfxPick();
    document.querySelectorAll('[data-mat]').forEach(x=>x.classList.toggle('sel',x===b));toast(d[1])});
  document.querySelectorAll('[data-matpage]').forEach(b=>b.onclick=()=>{matPage=+b.dataset.matpage;renderPanel()});
  document.querySelectorAll('[data-cos]').forEach(b=>b.onclick=e=>{if(e.target.dataset.fav)return;
@@ -1262,26 +1227,18 @@ function bindPanel(){
  document.querySelectorAll('[data-fav]').forEach(b=>b.onclick=e=>{e.stopPropagation();
    S.favorites=S.favorites||[];const n=b.dataset.fav;
    S.favorites=S.favorites.includes(n)?S.favorites.filter(x=>x!==n):[...S.favorites,n];
-   save();sfxPick();b.classList.toggle('fav',S.favorites.includes(n))});
+   save();sfxPick();renderPanel()});
  document.querySelectorAll('[data-cospage]').forEach(b=>b.onclick=()=>{cosPage=+b.dataset.cospage;renderPanel()});
  const sv=$('#saveCos');if(sv)sv.onclick=saveCurrentCostume;
- document.querySelectorAll('[data-sticker]').forEach(b=>b.onclick=()=>{const d=STICKER_DEFS[+b.dataset.sticker];
-   placing={kind:d[0],color:stickColor||d[1]};selectedSticker=null;closePanel();showBanner('Tap a wall, floor, or Sackboy to place • tap banner to cancel')});
- document.querySelectorAll('[data-stickcol]').forEach(b=>b.onclick=()=>{stickColor=b.dataset.stickcol;toast('Sticker color set')});
- document.querySelectorAll('[data-emote]').forEach(b=>b.onclick=()=>{emote(b.dataset.emote);closePanel()});
- const sc=$('#stScale'),rt=$('#stRot');
- if(sc)sc.oninput=()=>{if(selectedSticker){selectedSticker.scale=+sc.value;save();refreshStickers()}};
- if(rt)rt.oninput=()=>{if(selectedSticker){selectedSticker.rot=+rt.value;save();refreshStickers()}};
- const del=$('#stDelete');if(del)del.onclick=()=>{if(selectedSticker){S.stickers=S.stickers.filter(s=>s!==selectedSticker);selectedSticker=null;save();refreshStickers();renderPanel();toast('Sticker deleted')}};
- const mv=$('#stMove');if(mv)mv.onclick=()=>{if(selectedSticker){placing={move:selectedSticker};closePanel();showBanner('Tap the new spot for your sticker')}};
- const cl=$('#stClear');if(cl)cl.onclick=()=>{S.stickers=[];selectedSticker=null;save();refreshStickers();renderPanel();toast('Stickers cleared')};
+ Menu.bind();
 }
 function showBanner(t){const b=$('#banner');b.textContent=t;b.style.display='block'}
 function hideBanner(){$('#banner').style.display='none'}
-$('#banner').onclick=()=>{placing=null;cursorRing.visible=false;tadpoleCursor.visible=false;hideBanner()};
-function openPanel(){if(!popitOpen)sfxOpen();popitOpen=true;camHome=true;
+$('#banner').onclick=hideBanner;
+let zoomWas=1;
+function openPanel(){if(!popitOpen){sfxOpen();zoomWas=Play.zoom;Play.zoom=1;showcaseRot=0}if(Play.mode!=='play')Play.setMode('play');popitOpen=true;camHome=true;Play.hint();
  document.body.classList.add('popit');showView('main')}
-function closePanel(){if(popitOpen)sfxClose();popitOpen=false;
+function closePanel(){if(popitOpen){sfxClose();Play.zoom=zoomWas;heading=player.rotation.y}popitOpen=false;Play.hint();
  document.body.classList.remove('popit');
  $('#popitMain').classList.remove('open');$('#panel').classList.remove('open');
  $('#speech').style.display='none';$('#useLabels').style.display='none';$('#deletePill').style.display='none'}
@@ -1290,24 +1247,28 @@ $('#close').onclick=()=>showView('main');
 $('#closePopit').onclick=closePanel;
 $('#cornerTR').onclick=()=>{popitView==='main'?closePanel():showView('main')};
 $('#cornerTL').onclick=()=>showView('pod');
-$('#deletePill').onclick=()=>{if(selCostume&&selCostume[2]){
- S.customCostumes=(S.customCostumes||[]).filter(c=>c.name!==selCostume[0]);
- selCostume=null;save();renderPanel();$('#deletePill').style.display='none';toast('Costume deleted')}};
-$('#photoBtn').onclick=takePhoto;
-$('#muteBtn').onclick=()=>{muted=!muted;$('#muteBtn').textContent=muted?'✕':'♪';toast(muted?'Sound off':'Sound on')};
+$('#deletePill').onclick=()=>{if(selCostume&&selCostume[2])Menu.dropCostume(selCostume)};
+$('#useLabels').innerHTML='<button type="button" id="useCos">USE! ✕</button><button type="button" id="moreCos" class="more">More! ▢</button>';
+$('#useCos').onclick=()=>{applyCostume(selCostume||allCostumes().find(c=>c[0]===S.costumeName)||COSTUMES[0]);renderPanel();Play.doMove('spin')};$('#moreCos').onclick=()=>Menu.costumeCard(selCostume||allCostumes().find(c=>c[0]===S.costumeName));
+$('#photoBtn').onclick=()=>Menu.openPhoto();
+$('#muteBtn').onclick=()=>{muted=!muted;Play.wake();Sound.snd.mute(muted);$('#muteBtn').textContent=muted?'✕':'♪';toast(muted?'Sound off':'Sound on')};
 
 
 /* ---------- INPUT / MOVEMENT ---------- */
-const keys={};let joyVec={x:0,y:0},velY=0,grounded=true,emoteT=0,emoteKind=null,heading=0,walkPhase=0,moving=false;
-let camYaw=0,camPitch=.30,camDist=10.6,camHome=false,joyActive=false,steerBasis=null,showcaseRot=0;
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
- if(e.key===' '){e.preventDefault();jump()} if(e.key.toLowerCase()==='q')emote('wave');
+const keys={};let joyVec={x:0,y:0},velY=0,grounded=true,heading=0,walkPhase=0,moving=false;
+let camYaw=0,camPitch=.20,camHome=false,joyActive=false,steerBasis=null,showcaseRot=0;
+addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;if(e.repeat){if(e.key===' ')e.preventDefault();return}keys[e.key.toLowerCase()]=true;
+ if(e.key===' '&&!(e.target&&e.target.tagName==='BUTTON')){e.preventDefault();jump()} if(e.key.toLowerCase()==='f')Play.use();
+ if(e.key==='Escape'){if(Play.mode==='photo')Menu.closePhoto();else if(Play.mode!=='play')Play.done();else if(popitOpen)closePanel()}
+ if(e.key.toLowerCase()==='q')emote('wave');
  if(e.key.toLowerCase()==='e')emote('dance');
  if(e.key==='Tab'||e.key.toLowerCase()==='p'){e.preventDefault();popitOpen?closePanel():openPanel()}});
-addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-function jump(){if(grounded){velY=4.6;grounded=false;sfxJump()}}
-$('#jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();jump()});
-function emote(kind){emoteKind=kind;emoteT=kind==='dance'?2.6:1.6;sfxEmote();if(kind==='jump')jump()}
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key===' ')Play.releaseJump()});
+/* hold for a higher jump */
+function jump(){Play.pressJump()}
+$('#jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();Play.wake();jump()});
+['pointerup','pointercancel','pointerleave'].forEach(k=>$('#jumpBtn').addEventListener(k,Play.releaseJump));
+function emote(kind){Play.doMove(kind)}
 /* joystick */
 (()=>{const joy=$('#joy'),knob=$('#knob');let id=null;
  const set=e=>{const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
@@ -1318,136 +1279,8 @@ function emote(kind){emoteKind=kind;emoteT=kind==='dance'?2.6:1.6;sfxEmote();if(
  joy.addEventListener('pointermove',e=>{if(e.pointerId===id)set(e)});
  const end=e=>{if(e.pointerId===id){id=null;joyActive=false;joyVec={x:0,y:0};knob.style.left='37px';knob.style.top='37px'}};
  joy.addEventListener('pointerup',end);joy.addEventListener('pointercancel',end)})();
-/* camera orbit + sticker taps */
-const ray=new THREE.Raycaster();let drag=null,downAt=0,downPos=null;
-const cv=renderer.domElement;
-cv.addEventListener('pointerdown',e=>{if(joyActive)return; /* steering touch owns the screen */
- drag={x:e.clientX,y:e.clientY,id:e.pointerId};downAt=performance.now();downPos={x:e.clientX,y:e.clientY}});
-cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id||joyActive)return;
- const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
- if(Math.hypot(e.clientX-downPos.x,e.clientY-downPos.y)>7&&!placing){
-   if(popitOpen){showcaseRot+=dx*.012}
-   else{camHome=false;camYaw-=dx*.005;camPitch=clamp(camPitch+dy*.004,.08,1.0)}}
- drag={x:e.clientX,y:e.clientY,id:e.pointerId}});
-cv.addEventListener('pointerup',e=>{const quick=performance.now()-downAt<350&&downPos&&Math.hypot(e.clientX-downPos.x,e.clientY-downPos.y)<9;
- drag=null;if(quick)handleTap(e)});
-let _rayT=0;cv.addEventListener('pointermove',e=>{if(!placing){cursorRing.visible=false;tadpoleCursor.visible=false;return}
- const _now=performance.now();if(_now-_rayT<33)return;_rayT=_now;
- const ndc=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ndc,camera);
- const hits=ray.intersectObjects([...surfaces,P.body,P.headMesh].filter(Boolean),false);
- if(hits.length){const h=hits[0];let n=h.face?h.face.normal.clone().transformDirection(h.object.matrixWorld):new THREE.Vector3(0,0,1);
-   if(h.object===floor||h.object===rug)n.set(0,1,0);
-   cursorRing.position.copy(h.point).add(n.multiplyScalar(.05));
-   cursorRing.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);cursorRing.visible=true;
-   tadpoleCursor.position.copy(cursorRing.position).add(n.clone().multiplyScalar(.12));
-   tadpoleCursor.quaternion.copy(cursorRing.quaternion);tadpoleCursor.visible=true}
- else{cursorRing.visible=false;tadpoleCursor.visible=false}});
-cv.addEventListener('wheel',e=>{camHome=false;camDist=clamp(camDist+e.deltaY*.01,5.5,14)},{passive:true});
-function handleTap(e){
- const ndc=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
- ray.setFromCamera(ndc,camera);
- if(placing){
-   const targets=[...surfaces,P.body,P.headMesh,...stickerMeshes];
-   const hits=ray.intersectObjects(targets.filter(Boolean),false);
-   if(!hits.length){toast('Tap a wall, floor, or Sackboy');return}
-   const hit=hits[0],normal=hit.face?hit.face.normal.clone().transformDirection(hit.object.matrixWorld):new THREE.Vector3(0,0,1);
-   
-   if(hit.object===floor||hit.object===rug)normal.set(0,1,0);
-   const onPlayer=(hit.object===P.body||hit.object===P.headMesh);
-   const pos=hit.point.clone().add(normal.clone().multiplyScalar(.035));
-   const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
-   let def;
-   if(placing.move){def=placing.move;S.stickers=S.stickers.filter(s=>s!==def)}
-   else def={kind:placing.kind,color:placing.color,scale:1,rot:0};
-   def.onPlayer=onPlayer;
-   if(onPlayer){const local=player.worldToLocal(pos.clone());def.p=[local.x,local.y,local.z];
-     const pq=player.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q);def.q=[pq.x,pq.y,pq.z,pq.w]}
-   else{def.p=[pos.x,pos.y,pos.z];def.q=[q.x,q.y,q.z,q.w]}
-   S.stickers.push(def);selectedSticker=def;placing=null;cursorRing.visible=false;tadpoleCursor.visible=false;hideBanner();save();refreshStickers();
-   sfxPlace();toast('Sticker placed! Open Popit > Stickers to resize');return;
- }
- const hits=ray.intersectObjects(stickerMeshes,false);
- if(hits.length){selectedSticker=hits[0].object.userData.def;openPanel();showView('stickers');
-   const sc=$('#stScale'),rt=$('#stRot');if(sc)sc.value=selectedSticker.scale||1;if(rt)rt.value=selectedSticker.rot||0;
-   toast('Sticker selected')}
-}
-
-
-/* ---------- POSES (hands never enter the head) ----------
-   Measured on the real rig: head center ~(0,1.42,0) r~0.43 in root
-   space. Arm raise |z|>=1.25 puts wrists inside the head sphere
-   (old wave/cheer used 2.55, dance up to 2.6 — that was the bug).
-   Safe raised poses keep |z|<=1.0 (hands beside the head, LBP style),
-   and enforceHeadClearance() is the hard backstop every frame. */
-function computePose(o){
- const t=o.t,ease=o.ease||0;
- let squash=1+Math.sin(t*2.1)*.014,
-     bob=o.moving?Math.abs(Math.sin(o.walkPhase))*.055:Math.sin(t*2.1)*.012;
- if(!o.grounded)squash=1.05;
- const swing=o.moving?Math.sin(o.walkPhase)*.62:Math.sin(t*2.1)*.05;
- /* arm [x,y,z]: left dropped z=-1.12, raised z>0; right mirrored */
- let aL=[swing,0,-1.12+Math.sin(t*1.7)*.04],aR=[-swing,0,1.12-Math.sin(t*1.7)*.04];
- let elb=-.35,headX=o.moving?.06:Math.sin(t*.9)*.03,headZ=Math.sin(t*1.4)*.04,
-     headY=o.moving?Math.sin(o.walkPhase*.5)*.07:Math.sin(t*.6)*.08;
- let rootRotX=0,rootRotY=0,rootY=bob;
- const legSwing=o.moving?swing*.85:0,
-       kneeL=o.moving?Math.max(0,-Math.sin(o.walkPhase))*.55:0,
-       kneeR=o.moving?Math.max(0,Math.sin(o.walkPhase))*.55:0;
- if(o.emoteT>0){const k=o.emoteT;
-   if(o.emoteKind==='wave'){aR=[Math.sin(t*14)*.38,0,-.8]} /* hand beside head, waving */
-   else if(o.emoteKind==='dance'){rootRotY=Math.sin(t*7)*.5;
-     rootY=Math.abs(Math.sin(t*7))*.15;
-     aL=[0,0,.62+Math.sin(t*7)*.34];aR=[0,0,-.62+Math.sin(t*7)*.34];headZ=Math.sin(t*7)*.18}
-   else if(o.emoteKind==='spin'){rootRotY=(1.6-k)*7;aL=[0,0,-.55];aR=[0,0,.55]}
-   else if(o.emoteKind==='bow'){rootRotX=Math.sin(Math.min(1,(1.6-k)/1.6)*Math.PI)*.5;aL=[.4,0,-1.3];aR=[.4,0,1.3]}
-   else if(o.emoteKind==='cheer'){aL=[0,0,.85];aR=[0,0,-.85];rootY=Math.abs(Math.sin(t*9))*.18}}
- /* popit: both hands up in front of chest holding the string,
-    clear of the chin (measured wrist ~(.29,.98,.28), dist .60) */
- if(ease>0){aL=[lerp(aL[0],.2,ease),lerp(aL[1],-1.2,ease),lerp(aL[2],.8,ease)];
-   aR=[lerp(aR[0],.2,ease),lerp(aR[1],1.2,ease),lerp(aR[2],-.8,ease)];
-   elb=lerp(elb,-.12,ease);headX=lerp(headX,-.55,ease);headY=lerp(headY,0,ease);headZ=lerp(headZ,0,ease)}
- return {aL,aR,elb,headX,headY,headZ,rootRotX,rootRotY,rootY,squash,legSwing,kneeL,kneeR};
-}
-const HEAD_CENTER=new THREE.Vector3(0,1.42,0),HEAD_CLEAR=.52;
-function handClearance(){
- if(!P.ready)return 99;
- player.updateMatrixWorld(true);
- const hc=P.root.localToWorld(HEAD_CENTER.clone());
- const wl=new THREE.Vector3(),wr=new THREE.Vector3();
- P.bones.l_wrist_1.getWorldPosition(wl);P.bones.r_wrist_1.getWorldPosition(wr);
- return Math.min(wl.distanceTo(hc),wr.distanceTo(hc));
-}
-function enforceHeadClearance(){
- /* hard constraint: if a wrist is inside the head sphere, rotate that
-    arm outward (toward dropped) until it clears. Runs every frame,
-    including transitions, so no pose can put hands in his head. */
- if(!P.ready)return;
- const hc=P.root.localToWorld(HEAD_CENTER.clone());
- [['l_arm_1','l_wrist_1',-1],['r_arm_1','r_wrist_1',1]].forEach(cfg=>{
-   const arm=P.bones[cfg[0]],wrist=P.bones[cfg[1]];if(!arm||!wrist)return;
-   const w=new THREE.Vector3();
-   for(let i=0;i<28;i++){player.updateMatrixWorld(true);wrist.getWorldPosition(w);
-     if(w.distanceTo(hc)>=HEAD_CLEAR)break;
-     arm.rotation.z+=cfg[2]*.06}});
-}
-function applyPose(p,dt){
- const B=P.bones;if(!P.ready)return;
- P.root.scale.set(1/Math.sqrt(p.squash),p.squash,1);
- P.root.position.y=p.rootY;P.root.rotation.set(p.rootRotX,p.rootRotY,0);
- if(B.l_leg_1){B.l_leg_1.rotation.set(-p.legSwing,0,0);B.r_leg_1.rotation.set(p.legSwing,0,0);
-   B.l_knee_1.rotation.set(p.kneeL,0,0);B.r_knee_1.rotation.set(p.kneeR,0,0)}
- if(B.l_arm_1){B.l_arm_1.rotation.order='XYZ';B.r_arm_1.rotation.order='XYZ';
-   B.l_arm_1.rotation.set(p.aL[0],p.aL[1],p.aL[2]);B.r_arm_1.rotation.set(p.aR[0],p.aR[1],p.aR[2]);
-   B.l_elbow_1.rotation.set(p.elb,0,0);B.r_elbow_1.rotation.set(p.elb,0,0)}
- if(B.head_1)B.head_1.rotation.set(p.headX,p.headY,p.headZ);
- enforceHeadClearance();
- if(P.follow.length){player.updateMatrixWorld(true);
-   const v=new THREE.Vector3();
-   P.follow.forEach(f=>{const bone=B[f.bone];if(!bone)return;
-     bone.getWorldPosition(v);v.add(f.off.clone().applyQuaternion(player.quaternion));
-     f.obj.position.copy(P.root.worldToLocal(v.clone()));
-     f.obj.quaternion.copy(player.quaternion).invert()})}
-}
+/* taps, drags and pinches on the pod, poses and moves are in assets/play */
+const ray=new THREE.Raycaster();ray.layers.enable(1);
 
 /* ---------- LOOP ---------- */
 const clock=new THREE.Clock();let fpsAcc=0,fpsN=0,fpsT=0;
@@ -1458,41 +1291,10 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
    if(fps<45&&bloomOn&&clock.elapsedTime>3){bloomOn=false;toast('Quality eased for smoothness')}
    else if(fps<50&&pr>.65){pr=Math.max(.65,pr-.2);resize()}
    else if(fps>58&&!popitOpen&&pr<Math.min(devicePixelRatio||1,PR_MAX)){pr=Math.min(Math.min(devicePixelRatio||1,PR_MAX),pr+.15);resize()}}
- /* MOVEMENT — fixed pod camera scheme (LBP pod camera is largely
-    fixed). While steering the camera NEVER rotates: no auto-recenter,
-    no ease-back, no orbit. Stick maps to screen directions through a
-    basis captured when the steer starts; since the camera is static
-    during a steer, that mapping cannot drift or fight. Drag-orbit only
-    works with the joystick untouched and stays where it was left. */
- let ix=joyVec.x,iz=joyVec.y;
- if(keys['a']||keys['arrowleft'])ix-=1;if(keys['d']||keys['arrowright'])ix+=1;
- if(keys['w']||keys['arrowup'])iz-=1;if(keys['s']||keys['arrowdown'])iz+=1;
- if(popitOpen){ix=0;iz=0}
- const mag=Math.hypot(ix,iz);moving=mag>.14;
- if(moving){
-   if(steerBasis===null)steerBasis=camYaw;
-   const n=Math.min(1,mag),speed=2.55*((n-.14)/.86)*.55+2.55*.45*Math.min(1,n*2);
-   const sinB=Math.sin(steerBasis),cosB=Math.cos(steerBasis);
-   /* screen right = (cosB,-sinB), screen up/away = (-sinB,-cosB) */
-   let wx=(ix*cosB+iz*sinB),wz=(-ix*sinB+iz*cosB);
-   const wm=Math.hypot(wx,wz)||1;wx/=wm;wz/=wm;
-   player.position.x+=wx*speed*dt;player.position.z+=wz*speed*dt;
-   const r=Math.hypot(player.position.x,player.position.z);
-   if(r>4.6){player.position.x*=4.6/r;player.position.z*=4.6/r}
-   heading=Math.atan2(wx,wz);const _wp=walkPhase;walkPhase+=dt*(6+speed*2.6);if(grounded&&Math.floor(_wp/Math.PI)!==Math.floor(walkPhase/Math.PI))sfxStep();
- }else steerBasis=null;
- const targetRot=popitOpen?showcaseRot:heading;
- let dh=targetRot-player.rotation.y;while(dh>Math.PI)dh-=Math.PI*2;while(dh<-Math.PI)dh+=Math.PI*2;
- player.rotation.y+=dh*Math.min(1,dt*(popitOpen?6:10));
- /* jump / gravity */
- if(!grounded||player.position.y>0){velY-=12.5*dt;player.position.y+=velY*dt;
-   if(player.position.y<=0){if(velY<-2)sfxLand();player.position.y=0;velY=0;grounded=true}}
- /* popit balloon pose amount */
+ /* menu open amount, then walking, jumping, toys and the pose for this frame */
  popitPose+=clamp((popitOpen?1:0)-popitPose,-dt*2.4,dt*2.4);
  const pp=popitPose,ease=pp*pp*(3-2*pp);
- /* procedural bone animation on the real rig */
- if(P.ready)applyPose(computePose({t,moving,walkPhase,grounded,emoteKind,emoteT:Math.max(0,emoteT),ease}),dt);
- if(emoteT>0)emoteT-=dt;
+ Play.step(dt,t,ease);
  const showBalloon=pp>.02;
  popitGroup.visible=false; /* LBP2: the panel IS the popit, on a red string */
  popitString.visible=false;if(stringTube)stringTube.visible=showBalloon;
@@ -1522,8 +1324,8 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
      stringTube.visible=true}
  }
  if(!popitOpen||(stringTick%10)===0)fxMats.forEach(m=>m.uniforms.uTime.value=t);
- blobAO.position.set(player.position.x,.02,player.position.z);
- const blobS=clamp(1-player.position.y*.16,.55,1);blobAO.scale.set(blobS,blobS,1);
+ const under=Play.under();blobAO.position.set(player.position.x,under+.02,player.position.z);
+ const blobS=clamp(1-(player.position.y-under)*.22,.45,1);blobAO.scale.set(blobS,blobS,1);
  blobAO.material.opacity=.55*blobS;
  if(rimShaders.length){const bd=new THREE.Vector3(0,4.6,-5.5).sub(player.position).normalize()
    .transformDirection(camera.matrixWorldInverse);
@@ -1531,90 +1333,24 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  /* ambient */
  if(!popitOpen){motes.rotation.y=t*.014;sparkles.rotation.y=-t*.008}sparkles.material.opacity=.55+Math.sin(t*2.4)*.25;if(props.planets){props.planets[0].rotation.y=t*.05;props.planets[0].position.y=3.05+Math.sin(t*.7)*.06;props.planets[1].rotation.y=-t*.04;props.planets[1].position.y=3.15+Math.cos(t*.6)*.05}
  if(props.controllerGlow)props.controllerGlow.material.color.setHSL((t*.08)%1,.85,.72);
- warm.intensity=S.lamp?17+Math.sin(t*7.3)*.7:0;
- /* CAMERA: fixed pod framing, gentle pan to keep him in shot, slight
-    push-in for Popit. Rotation only changes on drag-orbit (joystick
-    untouched) or the Popit home ease — never while steering. */
- if(camHome&&!joyActive){
-   let dy=((0-camYaw+Math.PI*3)%(Math.PI*2))-Math.PI;
-   camYaw+=dy*Math.min(1,dt*2.2);camPitch+=(.30-camPitch)*Math.min(1,dt*2.2);
-   camDist+=(6.1-camDist)*Math.min(1,dt*2.2);
-   if(Math.abs(dy)<.01&&Math.abs(camDist-6.1)<.05)camHome=false;
- }
- if(popitOpen){player.position.x+=(-0.55-player.position.x)*Math.min(1,dt*3.2);player.position.z+=(.95-player.position.z)*Math.min(1,dt*3.2)}
- const panX=clamp(player.position.x*.62,-2.9,2.9)+ease*1.15,panZ=clamp(player.position.z*.3,-1.2,1.2);
- const look=new THREE.Vector3(panX,1.12+player.position.y*.5+ease*-0.32,panZ-.3);
- const cx=panX+Math.sin(camYaw)*Math.cos(camPitch)*camDist,
-       cy=1.12+Math.sin(camPitch)*camDist,
-       cz=panZ-.3+Math.cos(camYaw)*Math.cos(camPitch)*camDist;
- camera.position.lerp(new THREE.Vector3(cx,cy,cz),Math.min(1,dt*5));
- camera.lookAt(look);
- if(moving||emoteT>0||!grounded||(stringTick++%4)===0)renderer.shadowMap.needsUpdate=true;
+ warm.intensity=Play.lampOn()?17+Math.sin(t*7.3)*.7:0;
+ Play.frameCamera(dt);
+ if(Play.busy||(stringTick++%4)===0)renderer.shadowMap.needsUpdate=true;
  renderFrame();
 }
-resize();renderPanel();animate();
-const _open=new URLSearchParams(location.search).get('open');if(_open){openPanel();if(_open!=='main')showView(_open)}
-const _shot=new URLSearchParams(location.search).get('shot');
-if(_shot==='close'){camDist=4.7;camPitch=.06;camYaw=0;player.position.set(0,0,2.2)}
-if(_shot==='popit'||_shot==='popitmain'){openPanel()}
-if(_shot==='costumes'){openPanel();showView('costumes')}
-if(_shot==='materials'){openPanel();showView('materials')}
-if(_shot==='customize'){openPanel();showView('custom')}
-if(_shot==='launch'){setTimeout(()=>{applyCostume(COSTUMES.find(c=>c[0]==='Launch Day Shirt'));openPanel();showView('costumes')},2500)}
-if(_shot==='walk'){joyVec.y=-1}
-if(_shot==='walkright'){joyVec.x=1}
-const _emote=new URLSearchParams(location.search).get('emote');
-if(_emote){player.position.set(0,0,1.2);camDist=6.4;camPitch=.12;setInterval(()=>emote(_emote),1700);emote(_emote)}
-if(_shot==='stickers'){placing={kind:'star',color:'#ffcf5c'};showBanner('Tap a wall, floor, or Sackboy to place')}
-if(_shot==='wide'){camDist=12.5;camPitch=.22;camYaw=0;player.position.set(-1.6,0,.4)}
-window.__POD__={S,player,tier:TIER,get bloomOn(){return bloomOn},buildSackboy,refreshStickers,emote,openPanel,closePanel,get camYaw(){return camYaw},set camYaw(v){camYaw=v},get camDist(){return camDist},set camDist(v){camDist=v},get heading(){return heading},get popitPose(){return popitPose},get popitOpen(){return popitOpen},showView,get popitView(){return popitView},applyCostume,COSTUMES,MATERIAL_DEFS,renderPanel,get joyActive(){return joyActive},joyVec,keys,popitGroup,P,get placing(){return placing},set placing(v){placing=v},handleTap,scene,camera,renderer,computePose,applyPose,handClearance,HEAD_CLEAR};
-
-if(new URLSearchParams(location.search).has('selftest')){(function waitReady(){if(!P.ready)return setTimeout(waitReady,200);setTimeout(()=>{const R=[];
- try{let minClear=99;
- for(const em of [null,'wave','dance','spin','bow','cheer','jump'])
-  for(let i=0;i<60;i++){const tt=i/60*3;
-   applyPose(computePose({t:tt,moving:em===null&&i%2===0,walkPhase:tt*7,grounded:em!=='jump',
-     emoteKind:em,emoteT:em?1.6-(i/60)*1.6:0,ease:0}));
-   minClear=Math.min(minClear,handClearance())}
- for(let i=0;i<=20;i++){applyPose(computePose({t:i/10,moving:false,walkPhase:0,grounded:true,
-   emoteKind:null,emoteT:0,ease:i/20}));minClear=Math.min(minClear,handClearance())}
- R.push('hands:'+(minClear>=HEAD_CLEAR)+'('+minClear.toFixed(2)+')');
- openPanel();R.push('panel:'+(popitOpen&&popitView==='main'&&document.querySelectorAll('.cat').length===9));
- document.querySelector('[data-cat="custom"]').click();
- R.push('customtap:'+(popitView==='custom'&&document.querySelector('#panel').classList.contains('open')&&!!document.querySelector('[data-set="hat"]')));
- document.querySelector('[data-set="body"][data-val="#3498db"]').click();R.push('color:'+(S.body==='#3498db'));R.push('model:'+P.ready);
- document.querySelector('[data-set="hat"][data-val="crown"]').click();R.push('hat:'+(S.hat==='crown'));R.push('eyes:'+(!!P.eyeGroup&&P.eyeGroup.parent===P.bones.head_1&&P.eyesMesh.visible===false));R.push('pod:'+(surfaces.length>=6&&!!props.controller));
- showView('materials');document.querySelector('[data-mat="plaid"]').click();
- R.push('material:'+(S.matPattern==='plaid'));
- showView('costumes');document.querySelector('[data-cos="1"]').click();
- R.push('costume:'+(S.costumeName==='Plaid Punk'&&S.hat==='cap'));
- document.querySelector('[data-fav="Plaid Punk"]').click();
- R.push('fav:'+(S.favorites.includes('Plaid Punk')));
- saveCurrentCostume();R.push('savecos:'+(S.customCostumes.length>=1));
- closePanel();
- const before=S.stickers.length;placing={kind:'star',color:'#ffcf5c'};
- handleTap({clientX:innerWidth/2,clientY:innerHeight*.42});R.push('sticker:'+(S.stickers.length===before+1));
- const saved=JSON.parse(localStorage.getItem(SAVE_KEY));R.push('persist:'+(saved.costumeName===S.costumeName&&saved.stickers.length===S.stickers.length));
- if(selectedSticker){S.stickers=S.stickers.filter(x=>x!==selectedSticker);selectedSticker=null;save();refreshStickers()}
- R.push('delete:'+(S.stickers.length===before));
- const px=player.position.x;keys['d']=true;
- setTimeout(()=>{keys['d']=false;R.push('move:'+(Math.abs(player.position.x-px)>.05));
-  emote('wave');R.push('emote:ok');
-   const yaw0=camYaw,pz0=player.position.z;keys['w']=true;
-   setTimeout(()=>{keys['w']=false;
-    R.push('camstatic:'+(Math.abs(camYaw-yaw0)<.001)+' moved:'+(player.position.z<pz0-.2));
-    openPanel();
-    (function waitPose(n){if(popitPose<.92&&n<80)return setTimeout(()=>waitPose(n+1),400);
-     R.push('string:'+(popitPose>.3&&stringTube&&stringTube.visible)+'('+popitPose.toFixed(2)+')');
-     R.push('armsup:'+(Math.abs(P.bones.l_arm_1.rotation.z-.8)<.25&&Math.abs(P.bones.r_arm_1.rotation.z+.8)<.25&&handClearance()>=HEAD_CLEAR));
-     closePanel();
-     (function waitClose(n){if(popitPose>.2&&n<80)return setTimeout(()=>waitClose(n+1),400);
-      R.push('stringclose:'+(popitPose<.25));
-      window.__TEST__=R.join(' ');document.title='SELFTEST '+R.join(' ');showBanner('SELFTEST '+R.join(' '))})(0);
-    })(0);
-   },1600);
-  showBanner('SELFTEST '+R.join(' '))},700);
- }catch(err){document.title='SELFTEST ERROR '+err.message;showBanner('SELFTEST ERROR '+err.message)}
-},900)})()}
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+resize();Play.init();renderPanel();animate();
+/* for checking the page: ?open=costumes opens a menu, ?selftest runs through the basics */
+const _query=new URLSearchParams(location.search),_open=_query.get('open');if(_open){openPanel();if(_open!=='main')showView(_open)}
+window.__POD__={S,player,P,Play,Body,scene,camera,renderer,keys,joyVec,tier:TIER,buildSackboy,refreshStickers,emote,openPanel,closePanel,showView,renderPanel,applyCostume,COSTUMES,MATERIAL_DEFS,resize,
+ get bloomOn(){return bloomOn},get popitOpen(){return popitOpen},get popitView(){return popitView},get popitPose(){return popitPose},get camYaw(){return camYaw},set camYaw(v){camYaw=v},get camPitch(){return camPitch},set camPitch(v){camPitch=v},get heading(){return heading},get joyActive(){return joyActive}};
+if(_query.has('selftest'))(function ready(){if(!P.ready)return setTimeout(ready,200);const R=[],ok=(n,v)=>R.push(n+':'+(v?'ok':'FAIL'));
+ try{let m=99;for(const mood of Play.MOODS)for(const move of [null,...Play.MOVES.map(q=>q[0])])for(let i=0;i<24;i++){const t=i*.23;Body.apply(P,Body.target({t,v:move?0:(i%3)/2,walk:t*8,air:move==='jump',vy:3-i*.3,move,mt:i*.1,mood:mood[0],ease:0}));m=Math.min(m,Body.clearance(P))}
+  ok('hands('+m.toFixed(2)+')',m>=Body.HEAD_CLEAR-.01);openPanel();ok('menu',popitOpen&&document.querySelectorAll('.cat').length===9);
+  document.querySelector('[data-cat="custom"]').click();ok('one tap opens',popitView==='custom');const was=S.hat;document.querySelector('[data-set="hat"][data-val="crown"]').click();ok('hat',S.hat==='crown');Play.undo();ok('undo',S.hat===was);
+  showView('materials');document.querySelector('[data-mat="plaid"]').click();ok('material',S.matPattern==='plaid');showView('costumes');{const n=allCostumes()[1][0];document.querySelector('[data-cos="1"]').click();ok('costume',S.costumeName===n)}Play.undo();Play.undo();
+  for(const v of ['stickers','pod','emotes','planet']){showView(v);ok(v,$('#panelBody').children.length>3)}closePanel();ok('closes',!popitOpen);
+ }catch(e){R.push('ERROR '+e.message)}window.__TEST__=R.join(' ');document.title='SELFTEST '+window.__TEST__;showBanner(window.__TEST__)})();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+ navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='which version?'&&e.ports[0])e.ports[0].postMessage('sackboy-pod-v12')});
+ navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{})}
 </script></body></html>
