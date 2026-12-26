@@ -1223,7 +1223,7 @@ K.shop=function(B,o){
   if(k==='tires'){
     [-w*0.33,-w*0.07].forEach(function(u){ F.door(u,3.0,2.95,3,0xc9ced2,{trim:0x3a3d42}); F.box('iron',3.3,0.10,0.5,u,0.02,0.2,0x3a3d42); F.lamp(u,3.35); lamps.push(F.p(u,0.42)); [-1,1].forEach(function(s){ F.box('iron',0.16,0.9,0.16,u+s*1.72,0.45,0.35,0xd8a01e); }); });
     F.storefront(w*0.29,4.3,0.05,2.75,3,0,0x24272b,0x3a2f28); F.door(w*0.29+2.75,0.0001,0.0001,1,0xffffff); F.lamp(w*0.29,3.2); lamps.push(F.p(w*0.29,0.42));
-    for(i=0;i<4;i++) for(var q=0;q<4+(i%2);q++){ var tp=F.p(w*0.135+(i%2)*0.02,0.55+0*i), a=F.p(-w*0.47+(i>1?0.72:0),0.5+(i%2)*0.72); B.cyl('iron',0.33,0.33,0.21,a[0],0.11+q*0.22,a[1],16,0x17181a); }
+    for(i=0;i<4;i++) for(var q=0;q<4+(i%2);q++){ var tp=F.p(w*0.135+(i%2)*0.02,0.55+0*i), a=F.p(-w*0.47+(i>1?0.72:0),0.5+(i%2)*0.72); (K.tyreSpots=K.tyreSpots||[]).push([a[0],0.122+q*0.242,a[1],1,q*1.3+i]); }
   } else if(k==='market'){
     F.storefront(-w*0.26,5.2,0.05,2.75,3,1,0x2c4a38,0x24382c); F.storefront(w*0.29,4.4,0.05,2.75,3,1,0x2c4a38,0x24382c); F.door(w*0.05,1.15,2.5,1,0x2f5a42,{trim:0x24382c}); F.lamp(w*0.05,2.95); lamps.push(F.p(w*0.05,0.42));
     F.awning(-w*0.26,5.4,3.30,1.35,0x2f6a48,0xeee8d8); F.awning(w*0.29,4.6,3.30,1.35,0x2f6a48,0xeee8d8);
@@ -1537,6 +1537,7 @@ function fuseMat(m){
   m.customProgramCacheKey=function(){ return 'rkFuse1'; };
   return m;
 }
+K.fuse=fuse; K.fuseMat=fuseMat;
 var TRIM={plastic:{c:0x101113,r:0.62,m:0.05},dark:{c:0x0b0c0d,r:0.7,m:0.3},chrome:{c:0xc9ced4,r:0.18,m:1},white:{c:0xe9ebee,r:0.34,m:0.1},plate:{r:0.5}};
 function carParts(kind){
   if(carCache[kind]) return carCache[kind];

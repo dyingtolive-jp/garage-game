@@ -6,14 +6,14 @@
    file changing at all triggers a fresh worker that purges old
    caches. Bump CACHE when assets change in a way revalidation
    can't catch. */
-var CACHE = 'auto-dream-cache-5';
+var CACHE = 'auto-dream-cache-6';
 var CORE = [
   /* shell only — precaching every model would double-download on
      first load; the fetch handler runtime-caches each asset as
      the game itself loads it, so the cache fills for free */
   './', './index.html',
   'assets/three.min.js', 'assets/postprocessing.min.js',
-  'assets/remaster-kit.js', 'assets/title-tall.webp', 'assets/title-wide.webp',
+  'assets/remaster-kit.js', 'assets/remaster-props.js', 'assets/title-tall.webp', 'assets/title-wide.webp',
   'assets/fonts/barlow-condensed-latin-500-normal.woff2', 'assets/fonts/barlow-condensed-latin-600-normal.woff2',
   'assets/fonts/barlow-condensed-latin-700-normal.woff2', 'assets/fonts/barlow-condensed-latin-800-normal.woff2',
   'assets/meshopt_decoder.js', 'assets/vehicle-generator.js',
