@@ -6,7 +6,7 @@
    file changing at all triggers a fresh worker that purges old
    caches. Bump CACHE when assets change in a way revalidation
    can't catch. */
-var CACHE = 'auto-dream-cache-3';
+var CACHE = 'auto-dream-cache-4';
 var CORE = [
   /* shell only — precaching every model would double-download on
      first load; the fetch handler runtime-caches each asset as
