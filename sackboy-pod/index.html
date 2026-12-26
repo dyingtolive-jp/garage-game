@@ -4,48 +4,57 @@
 <meta name="theme-color" content="#1b2340"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden;background:#11162e;font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden;background:#11162e;font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,-apple-system,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .hud{position:fixed;z-index:5}
 #title{top:calc(10px + env(safe-area-inset-top));left:14px;text-shadow:0 2px 10px #0009;pointer-events:none}
 #title b{font-size:22px;letter-spacing:.5px}#title div{font-size:12px;opacity:.85}
-.btn{border:3px solid #fff8;background:linear-gradient(180deg,#ffcf5c,#f39c2c);color:#442b00;font-weight:900;border-radius:999px;padding:13px 18px;box-shadow:0 6px 0 #9a5a00,0 10px 24px #0008;cursor:pointer;font-size:16px}
-.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #9a5a00}
-#popitBtn{right:16px;bottom:calc(18px + env(safe-area-inset-bottom));width:92px;height:92px;border-radius:50%;font-size:17px;line-height:1.05}
-#photoBtn{right:20px;bottom:calc(122px + env(safe-area-inset-bottom));padding:9px 13px;font-size:13px;background:linear-gradient(180deg,#bfe9ff,#62b6e8);color:#07344d;box-shadow:0 5px 0 #2b6d91,0 8px 20px #0008}
-#joy{left:20px;bottom:calc(24px + env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;background:#ffffff22;border:3px solid #fff6;backdrop-filter:blur(4px)}
-#knob{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#c9d4ff 55%,#7d8fd0);box-shadow:0 5px 14px #0009}
-#jumpBtn{right:122px;bottom:calc(28px + env(safe-area-inset-bottom));width:68px;height:68px;border-radius:50%;padding:0}
-#banner{top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#000a;border:2px solid #ffcf5c;border-radius:999px;padding:9px 16px;font-weight:800;display:none;white-space:nowrap}
-#panel{position:fixed;z-index:10;left:50%;translate:-50% 0;bottom:calc(112px + env(safe-area-inset-bottom));width:min(520px,calc(100vw - 20px));max-height:min(27dvh,520px);overflow:auto;background:linear-gradient(180deg,#fff8ea,#ffe3b3);color:#3a2a12;border:5px solid #fff;border-radius:34px 34px 34px 12px;box-shadow:0 18px 50px #000b;padding:14px;display:none;transform-origin:50% 115%}
+.btn{border:3px solid #fff;background:linear-gradient(180deg,#7ed321,#4da626);color:#fff;font-weight:900;border-radius:999px;padding:13px 18px;box-shadow:0 5px 0 #2e6b16,0 10px 24px #0008;cursor:pointer;font-size:16px;text-shadow:0 1px 2px #0006}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #2e6b16}
+#popitBtn{right:16px;bottom:calc(18px + env(safe-area-inset-bottom));width:92px;height:92px;border-radius:50%;font-size:15px;line-height:1.05;background:radial-gradient(circle at 35% 28%,#a4e05a,#57b52e 55%,#3c8a1e);border:4px solid #fff;outline:3px dashed #ffffff88;outline-offset:-11px}
+#popitBtn svg{display:block;margin:0 auto 1px}
+#photoBtn{right:20px;bottom:calc(122px + env(safe-area-inset-bottom));padding:9px 13px;font-size:13px;background:linear-gradient(180deg,#4aa3df,#2471a3);box-shadow:0 5px 0 #174a6b,0 8px 20px #0008}
+#joy{left:20px;bottom:calc(24px + env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;background:radial-gradient(circle,#00000033,#00000055);border:3px dashed #ffffff99;box-shadow:inset 0 0 0 3px #00000022}
+#knob{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d8e6c8 55%,#8aa873);box-shadow:0 5px 14px #0009;border:2px solid #fff}
+#jumpBtn{right:122px;bottom:calc(28px + env(safe-area-inset-bottom));width:68px;height:68px;border-radius:50%;padding:0;font-size:26px;background:radial-gradient(circle at 35% 28%,#7fb7ff,#3a7bd5 60%,#2563a8);box-shadow:0 5px 0 #174a6b,0 8px 20px #0008}
+#banner{top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:linear-gradient(180deg,#6abe30,#4da626);border:3px solid #fff;border-radius:18px;padding:9px 16px;font-weight:800;display:none;max-width:92vw;text-align:center;box-shadow:0 6px 0 #2e6b16,0 10px 24px #0008}
+/* LBP2 Popit: green rounded-rectangle panel, blue backset layer behind,
+   flat vibrant tiles, white icons, white selection ring */
+#panel{position:fixed;z-index:10;left:50%;translate:-50% 0;bottom:calc(112px + env(safe-area-inset-bottom));width:min(520px,calc(100vw - 20px));max-height:min(30dvh,520px);overflow:auto;background:linear-gradient(180deg,#79c93f,#57ab2c 55%,#478f24);color:#fff;border:4px solid #fff;border-radius:28px;box-shadow:10px 12px 0 #2471a3,0 18px 50px #000b;padding:14px;display:none;transform-origin:50% 115%;scrollbar-width:none}
+#panel::-webkit-scrollbar{display:none}
 #panel.open{display:block;animation:popitIn .45s cubic-bezier(.2,1.6,.4,1)}
 @keyframes popitIn{0%{transform:scale(.08) translateY(46vh);opacity:0;border-radius:50%}60%{opacity:1}100%{transform:scale(1) translateY(0);opacity:1}}
 #panel::after{content:'';position:absolute;left:50%;bottom:-34px;width:3px;height:36px;background:repeating-linear-gradient(180deg,#fff 0 5px,transparent 5px 9px);transform:rotate(9deg);transform-origin:top;pointer-events:none}
-#panel h2{margin:2px 40px 10px 4px;font-size:24px}#close{position:absolute;right:12px;top:10px;width:38px;height:38px;border-radius:50%;border:0;background:#e74c3c;color:#fff;font-size:20px;font-weight:900}
+#panel h2{margin:2px 40px 10px 4px;font-size:24px;text-shadow:0 2px 0 #2e6b16}
+#close{position:absolute;right:12px;top:10px;width:38px;height:38px;border-radius:50%;border:3px solid #fff;background:#2471a3;color:#fff;font-size:20px;font-weight:900;box-shadow:0 3px 0 #174a6b}
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:12px}
-.tab{border:0;border-radius:15px;padding:11px 2px;font-weight:900;background:#eadfc9;color:#6a5326;cursor:pointer}.tab.on{background:#f39c2c;color:#fff;box-shadow:0 4px 0 #9a5a00}
-.sec{font-weight:900;margin:15px 2px 8px;font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:#8a6420}
+.tab{border:3px solid transparent;border-radius:18px;padding:8px 2px 6px;font-weight:900;background:#00000026;color:#eaf7dc;cursor:pointer;font-size:12px}
+.tab svg{display:block;margin:0 auto 2px}
+.tab.on{background:#2471a3;border-color:#fff;color:#fff;box-shadow:0 4px 0 #174a6b;transform:scale(1.05)}
+.sec{font-weight:900;margin:15px 2px 8px;font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:#fff;text-shadow:0 1px 0 #2e6b16}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.pick{border:3px solid #0002;background:#fff;border-radius:16px;padding:10px 4px;font-weight:800;cursor:pointer;color:#3a2a12;min-height:48px}.pick.on{border-color:#f39c2c;background:#fff0cf}
-.swatch{height:42px;border-radius:14px;border:3px solid #fff;box-shadow:inset 0 0 0 2px #0002,0 3px 8px #0003;cursor:pointer}.swatch.on{outline:4px solid #f39c2c}
-.stick{font-size:30px;line-height:1;padding:8px 2px}
-input[type=range]{width:100%;accent-color:#f39c2c;height:34px}
+.pick{border:3px solid #ffffff55;background:#ffffff2b;border-radius:16px;padding:10px 4px;font-weight:800;cursor:pointer;color:#fff;min-height:48px;text-shadow:0 1px 2px #0005}
+.pick.on{border-color:#fff;background:#2471a3;box-shadow:0 0 0 3px #ffffff88,0 4px 0 #174a6b}
+.swatch{aspect-ratio:1;height:auto;max-height:56px;justify-self:center;width:min(56px,100%);border-radius:50%;border:3px solid #fff;box-shadow:inset 0 -6px 10px #0003,0 3px 8px #0003;cursor:pointer}
+.swatch.on{outline:4px solid #fff;box-shadow:0 0 0 7px #2471a3}
+.stick{font-size:30px;line-height:1;padding:8px 2px;background:#fff;text-shadow:none}
+input[type=range]{width:100%;accent-color:#2471a3;height:34px}
 .row{display:flex;gap:8px}.row>*{flex:1}
-.small{font-size:12px;opacity:.75;line-height:1.4}
-#toast{left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000c;padding:9px 15px;border-radius:999px;font-weight:800;display:none;z-index:20}
+.small{font-size:12px;opacity:.9;line-height:1.4}
+#toast{left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2471a3;border:3px solid #fff;padding:9px 15px;border-radius:18px;font-weight:800;display:none;z-index:20;box-shadow:0 5px 0 #174a6b}
 @media(max-width:560px){#title b{font-size:18px}#popitBtn{width:82px;height:82px}#jumpBtn{right:108px}}
 </style></head><body>
 <canvas id="c"></canvas>
 <div class="hud" id="title"><b>SACKBOY POD</b><div>chill • customize • sticker everything</div></div>
 <div class="hud" id="banner"></div><div class="hud" id="toast"></div>
 <div class="hud" id="joy"><div id="knob"></div></div>
-<button class="hud btn" id="jumpBtn">JUMP</button>
-<button class="hud btn" id="photoBtn">📸 Photo</button>
-<button class="hud btn" id="popitBtn">POPIT<br>✦</button>
+<button class="hud btn" id="jumpBtn" aria-label="Jump">✕</button>
+<button class="hud btn" id="photoBtn">◎ Photo</button>
+<button class="hud btn" id="popitBtn"><svg width="34" height="30" viewBox="0 0 34 30"><circle cx="13" cy="13" r="10" fill="#fff"/><path d="M20 18 Q30 22 31 29 Q24 27 18 22Z" fill="#fff"/><circle cx="10" cy="10" r="3" fill="#3c8a1e"/></svg>POPIT</button>
 <div id="panel"><button id="close">×</button><h2>Popit</h2>
 <div class="tabs">
-<button class="tab on" data-tab="custom">Sackboy</button><button class="tab" data-tab="stickers">Stickers</button>
-<button class="tab" data-tab="pod">Pod</button><button class="tab" data-tab="emotes">Emotes</button></div>
+<button class="tab on" data-tab="custom"><svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="12" r="8" fill="none" stroke="#fff" stroke-width="3"/><circle cx="12" cy="11" r="1.8" fill="#fff"/><circle cx="18" cy="11" r="1.8" fill="#fff"/><path d="M11 16 Q15 19 19 16" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M8 27 Q15 21 22 27" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>Sackboy</button><button class="tab" data-tab="stickers"><svg width="30" height="30" viewBox="0 0 30 30"><path d="M6 4 h13 l5 5 v17 h-18Z" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M19 4 v6 h5" fill="none" stroke="#fff" stroke-width="3"/><path d="M15 11 l1.8 3.8 4.2.6-3 3 .7 4.1-3.7-2-3.7 2 .7-4.1-3-3 4.2-.6Z" fill="#fff"/></svg>Stickers</button>
+<button class="tab" data-tab="pod"><svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="14" r="7" fill="none" stroke="#fff" stroke-width="3"/><ellipse cx="15" cy="17" rx="13" ry="4" fill="none" stroke="#fff" stroke-width="2.6" transform="rotate(-14 15 17)"/></svg>Pod</button><button class="tab" data-tab="emotes"><svg width="30" height="30" viewBox="0 0 30 30"><path d="M15 25 C5 18 4 9 9 6 C12.5 4 15 7 15 9 C15 7 17.5 4 21 6 C26 9 25 18 15 25Z" fill="#fff"/></svg>Emotes</button></div>
 <div id="tab-custom"></div><div id="tab-stickers" hidden></div><div id="tab-pod" hidden></div><div id="tab-emotes" hidden></div>
 <p class="small">Everything saves on this device automatically.</p></div>
 <script src="assets/three.min.js"></script><script src="assets/meshopt_decoder.js"></script>
@@ -58,6 +67,21 @@ try{Object.assign(S,JSON.parse(localStorage.getItem(SAVE_KEY)||'{}'))}catch(e){}
 if(!S.podV2){if(S.wall==='#33406e'||S.wall==='#7d8a76')S.wall='#5f705f';if(S.floor==='#6b4a2f'||S.floor==='#7a8271')S.floor='#66705f';
  if(S.rug==='#c0392b'||S.rug==='#6d7763')S.rug='#5c6656';S.plant=false;S.bunting=false;S.podV2=true}
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
+
+/* tiny synthesized Popit sounds — original, no audio assets */
+let AC=null;
+function blip(f0,f1,dur=.12,type='sine',vol=.12){try{
+ AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+ if(AC.state==='suspended')AC.resume();
+ const o=AC.createOscillator(),g=AC.createGain(),t0=AC.currentTime;
+ o.type=type;o.frequency.setValueAtTime(f0,t0);
+ o.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t0+dur);
+ g.gain.setValueAtTime(vol,t0);g.gain.exponentialRampToValueAtTime(.001,t0+dur);
+ o.connect(g).connect(AC.destination);o.start(t0);o.stop(t0+dur+.02)}catch(e){}}
+const sfxOpen=()=>{blip(320,880,.16,'sine',.14);setTimeout(()=>blip(660,1320,.12,'triangle',.08),60)};
+const sfxClose=()=>blip(720,240,.14,'sine',.1);
+const sfxPick=()=>blip(880,1180,.07,'triangle',.07);
+const sfxPlace=()=>{blip(520,180,.1,'sine',.16);setTimeout(()=>blip(1040,1560,.09,'triangle',.07),50)};
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',1800)}
 
 /* renderer / scene */
@@ -300,8 +324,8 @@ mesh(new THREE.BoxGeometry(7.2,.34,.14),darkMat,0,.17,-4.62,pod);
 (()=>{const g=new THREE.Group();g.position.set(0,.62,-3.62);g.rotation.x=-.42;pod.add(g);props.controller=g;
  const black=new THREE.MeshStandardMaterial({color:0x14161c,roughness:.42,metalness:.15});
  const body=mesh(new THREE.SphereGeometry(.95,32,22),black,0,0,0,g);body.scale.set(1.58,.6,.5);
- [-1,1].forEach(s=>{const grip=mesh(new THREE.CapsuleGeometry(.29,.5,8,16),black,s*1.32,-.52,-.08,g);
-  grip.rotation.z=s*.58;grip.scale.set(1,1,.72)});
+ [-1,1].forEach(s=>{const grip=mesh(new THREE.CapsuleGeometry(.27,.34,8,16),black,s*1.28,-.44,-.08,g);
+  grip.rotation.z=s*.72;grip.scale.set(1,1,.72)});
  /* d-pad */
  const dpad=mat(0x23262e,.5);
  mesh(new THREE.BoxGeometry(.42,.14,.08),dpad,-.82,.22,.44,g);
@@ -426,7 +450,7 @@ function buildSackboy(){
   root.remove(accessories);accessories=new THREE.Group();root.add(accessories);P.follow=[];
   if(P.ready&&P.knit){
     const base=new THREE.Color('#c79a6b'),want=new THREE.Color(S.body),m=MATS[S.material]||MATS.sack;
-    P.knit.color.setRGB(Math.min(2.2,want.r/base.r*1.45),Math.min(2.2,want.g/base.g*1.45),Math.min(2.2,want.b/base.b*1.45));
+    P.knit.color.setRGB(Math.min(2.6,want.r/base.r*2.0),Math.min(2.6,want.g/base.g*2.0),Math.min(2.6,want.b/base.b*2.0));
     P.knit.roughness=m.rough;P.knit.metalness=m.metal||0;
     if(P.knit.emissive){P.knit.emissive.set(S.material==='glow'?S.body:'#000000');
       P.knit.emissiveIntensity=S.material==='glow'?.55:0}
@@ -576,19 +600,34 @@ refreshStickers();
 let popitOpen=false,popitPose=0; /* 0 held-in, 1 balloon out */
 const popitGroup=new THREE.Group();scene.add(popitGroup);
 const balloonTex=canvasTex(512,512,(g,w,h)=>{const gr=g.createRadialGradient(190,170,40,256,256,300);
- gr.addColorStop(0,'#ffe9b0');gr.addColorStop(.45,'#ffb03a');gr.addColorStop(1,'#e07b12');g.fillStyle=gr;g.fillRect(0,0,w,h);
- g.fillStyle='rgba(255,255,255,.92)';g.beginPath();g.arc(256,238,104,0,7);g.fill();
- g.fillStyle='#e07b12';g.font='900 118px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('✦',256,246);
- g.fillStyle='rgba(120,55,0,.85)';g.font='900 44px system-ui';g.fillText('POPIT',256,392)});
-const balloon=mesh(new THREE.SphereGeometry(.4,36,28),new THREE.MeshStandardMaterial({map:balloonTex,roughness:.38,emissive:0xcc6a00,emissiveIntensity:.18}),0,0,0,popitGroup);
+ gr.addColorStop(0,'#a4e05a');gr.addColorStop(.5,'#63b832');gr.addColorStop(1,'#3c8a1e');g.fillStyle=gr;g.fillRect(0,0,w,h);
+ g.fillStyle='#2471a3';g.beginPath();g.arc(272,254,112,0,7);g.fill();
+ g.fillStyle='#ffffff';g.beginPath();g.arc(256,238,112,0,7);g.fill();
+ /* popit tadpole cursor, drawn original */
+ g.fillStyle='#57ab2c';g.beginPath();g.arc(238,226,58,0,7);g.fill();
+ g.beginPath();g.moveTo(282,258);g.quadraticCurveTo(330,286,338,344);g.quadraticCurveTo(306,314,266,284);g.closePath();g.fill();
+ g.fillStyle='#fff';g.beginPath();g.arc(218,206,17,0,7);g.fill();
+ g.fillStyle='#2e6b16';g.font='900 46px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('POPIT',256,404)});
+const balloon=mesh(new THREE.SphereGeometry(.4,36,28),new THREE.MeshStandardMaterial({map:balloonTex,roughness:.38,emissive:0x2e6b16,emissiveIntensity:.18}),0,0,0,popitGroup);
 balloon.scale.set(1,1.12,1);balloon.rotation.y=-Math.PI/2;
-const balloonKnot=mesh(new THREE.ConeGeometry(.09,.16,14),mat(0xe07b12,.6),0,-.62,0,popitGroup);balloonKnot.rotation.x=Math.PI;
+const balloonKnot=mesh(new THREE.ConeGeometry(.09,.16,14),mat(0x3c8a1e,.6),0,-.62,0,popitGroup);balloonKnot.rotation.x=Math.PI;
 const stringGeo=new THREE.BufferGeometry().setFromPoints(new Array(20).fill(0).map(()=>new THREE.Vector3()));
 const popitString=new THREE.Line(stringGeo,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.9}));
 scene.add(popitString);popitGroup.visible=false;popitString.visible=false;
 /* sticker cursor ring */
-const cursorRing=mesh(new THREE.TorusGeometry(.34,.028,8,36),new THREE.MeshBasicMaterial({color:0xffb03a}),0,-5,0,scene);
+const cursorRing=mesh(new THREE.TorusGeometry(.34,.028,8,36),new THREE.MeshBasicMaterial({color:0x63b832}),0,-5,0,scene);
 cursorRing.castShadow=false;cursorRing.visible=false;
+
+
+/* Popit tadpole cursor shown while placing stickers */
+const tadpoleCursor=new THREE.Group();scene.add(tadpoleCursor);tadpoleCursor.visible=false;
+(()=>{const white=new THREE.MeshBasicMaterial({color:0xffffff});
+ const green=new THREE.MeshBasicMaterial({color:0x57ab2c});
+ const outline=mesh(new THREE.SphereGeometry(.17,22,16),white,0,0,-.012,tadpoleCursor);outline.castShadow=false;
+ const head=mesh(new THREE.SphereGeometry(.15,22,16),green,0,0,0,tadpoleCursor);head.castShadow=false;
+ const tail=mesh(new THREE.ConeGeometry(.09,.34,14),green,.16,-.2,-.01,tadpoleCursor);
+ tail.rotation.z=2.25;tail.scale.z=.45;tail.castShadow=false;
+ const eye=mesh(new THREE.CircleGeometry(.038,14),white,-.05,.05,.145,tadpoleCursor);eye.castShadow=false})();
 
 /* ---------- POPIT UI ---------- */
 const COLORS=['#b98a5e','#c79a6b','#8a6544','#5b4632','#e8dcc8','#e74c3c','#e67e22','#f2c14e','#57b84f','#2fa39a','#3498db','#5b5bd6','#9b59b6','#ff8fc7','#34495e','#f5f5f5'];
@@ -609,7 +648,7 @@ function renderPanel(){
   <div class="sec">Gloves</div>${picks('gloves',[['none','None'],['gloves','Gloves']])}${swatches('gloveColor',COLORS)}`;
  $('#tab-stickers').innerHTML=`
   <div class="sec">Pick a sticker, then tap a wall, floor, or Sackboy</div>
-  <div class="grid">${STICKER_DEFS.map((d,i)=>`<button class="pick stick" data-sticker="${i}" style="color:${d[1]}">${{star:'★',heart:'♥',bolt:'⚡',moon:'☾',flower:'✿',smile:'☺',crown:'♛',rocket:'▲',note:'♪',planet:'●',leaf:'❧',fire:'♨',gem:'◆',paw:'🐾',rainbow:'🌈',ghost:'👻'}[d[0]]||'★'}</button>`).join('')}</div>
+  <div class="grid">${STICKER_DEFS.map((d,i)=>`<button class="pick stick" data-sticker="${i}" style="color:${d[1]}">${{star:'★',heart:'♥',bolt:'⚡',moon:'☾',flower:'✿',smile:'☺',crown:'♛',rocket:'▲',note:'♪',planet:'●',leaf:'❧',fire:'♨',gem:'◆',paw:'✿',rainbow:'◠',ghost:'☁'}[d[0]]||'★'}</button>`).join('')}</div>
   <div class="sec">Sticker color</div><div class="grid" id="stickCols">${COLORS.map(c=>`<button class="swatch" data-stickcol="${c}" style="background:${c}"></button>`).join('')}</div>
   <div class="sec">Selected sticker</div>
   <label class="small">Size</label><input type="range" id="stScale" min="0.35" max="2.6" step="0.05" value="1">
@@ -626,13 +665,13 @@ function renderPanel(){
    <button class="pick ${S.plant?'on':''}" data-toggle="plant">Plant</button>
    <button class="pick ${S.bunting?'on':''}" data-toggle="bunting">Bunting</button></div>`;
  $('#tab-emotes').innerHTML=`<div class="sec">Emotes</div><div class="grid3">
-  ${[['wave','👋 Wave'],['dance','🕺 Dance'],['jump','⬆ Jump'],['spin','🌀 Spin'],['bow','🙇 Bow'],['cheer','🎉 Cheer']].map(e=>`<button class="pick" data-emote="${e[0]}">${e[1]}</button>`).join('')}</div>
+  ${[['wave','Wave'],['dance','Dance'],['jump','Jump'],['spin','Spin'],['bow','Bow'],['cheer','Cheer']].map(e=>`<button class="pick" data-emote="${e[0]}">${e[1]}</button>`).join('')}</div>
   <p class="small">Keys: WASD/arrows move, Space jump, Q wave, E dance, Tab or P Popit, drag to look around the pod, scroll to zoom. Camera stays put while you steer.</p>`;
  bindPanel();
 }
 let stickColor=null;
 function bindPanel(){
- document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{S[b.dataset.set]=b.dataset.val;
+ document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{sfxPick();S[b.dataset.set]=b.dataset.val;
    save();buildSackboy();refreshStickers();renderPanel()});
  document.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>{S[b.dataset.toggle]=!S[b.dataset.toggle];save();applyPodTheme();renderPanel()});
  document.querySelectorAll('[data-sticker]').forEach(b=>b.onclick=()=>{const d=STICKER_DEFS[+b.dataset.sticker];
@@ -649,9 +688,9 @@ function bindPanel(){
 function reselect(){/* keep reference; sliders already set */}
 function showBanner(t){const b=$('#banner');b.textContent=t;b.style.display='block'}
 function hideBanner(){$('#banner').style.display='none'}
-$('#banner').onclick=()=>{placing=null;cursorRing.visible=false;hideBanner()};
-function openPanel(){popitOpen=true;camHome=true;const pn=$('#panel');pn.classList.remove('open');void pn.offsetWidth;pn.classList.add('open');renderPanel()}
-function closePanel(){popitOpen=false;$('#panel').classList.remove('open')}
+$('#banner').onclick=()=>{placing=null;cursorRing.visible=false;tadpoleCursor.visible=false;hideBanner()};
+function openPanel(){if(!popitOpen)sfxOpen();popitOpen=true;camHome=true;const pn=$('#panel');pn.classList.remove('open');void pn.offsetWidth;pn.classList.add('open');renderPanel()}
+function closePanel(){if(popitOpen)sfxClose();popitOpen=false;$('#panel').classList.remove('open')}
 $('#popitBtn').onclick=()=>{popitOpen?closePanel():openPanel()};
 $('#close').onclick=closePanel;
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));
@@ -692,14 +731,16 @@ cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id||joyActive
  drag={x:e.clientX,y:e.clientY,id:e.pointerId}});
 cv.addEventListener('pointerup',e=>{const quick=performance.now()-downAt<350&&downPos&&Math.hypot(e.clientX-downPos.x,e.clientY-downPos.y)<9;
  drag=null;if(quick)handleTap(e)});
-cv.addEventListener('pointermove',e=>{if(!placing){cursorRing.visible=false;return}
+cv.addEventListener('pointermove',e=>{if(!placing){cursorRing.visible=false;tadpoleCursor.visible=false;return}
  const ndc=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ndc,camera);
  const hits=ray.intersectObjects([...surfaces,P.body,P.headMesh].filter(Boolean),false);
  if(hits.length){const h=hits[0];let n=h.face?h.face.normal.clone().transformDirection(h.object.matrixWorld):new THREE.Vector3(0,0,1);
    if(h.object===floor||h.object===rug)n.set(0,1,0);
    cursorRing.position.copy(h.point).add(n.multiplyScalar(.05));
-   cursorRing.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);cursorRing.visible=true}
- else cursorRing.visible=false});
+   cursorRing.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);cursorRing.visible=true;
+   tadpoleCursor.position.copy(cursorRing.position).add(n.clone().multiplyScalar(.12));
+   tadpoleCursor.quaternion.copy(cursorRing.quaternion);tadpoleCursor.visible=true}
+ else{cursorRing.visible=false;tadpoleCursor.visible=false}});
 cv.addEventListener('wheel',e=>{camHome=false;camDist=clamp(camDist+e.deltaY*.01,5.5,14)},{passive:true});
 function handleTap(e){
  const ndc=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
@@ -721,14 +762,91 @@ function handleTap(e){
    if(onPlayer){const local=player.worldToLocal(pos.clone());def.p=[local.x,local.y,local.z];
      const pq=player.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q);def.q=[pq.x,pq.y,pq.z,pq.w]}
    else{def.p=[pos.x,pos.y,pos.z];def.q=[q.x,q.y,q.z,q.w]}
-   S.stickers.push(def);selectedSticker=def;placing=null;cursorRing.visible=false;hideBanner();save();refreshStickers();
-   toast('Sticker placed! Open Popit > Stickers to resize');return;
+   S.stickers.push(def);selectedSticker=def;placing=null;cursorRing.visible=false;tadpoleCursor.visible=false;hideBanner();save();refreshStickers();
+   sfxPlace();toast('Sticker placed! Open Popit > Stickers to resize');return;
  }
  const hits=ray.intersectObjects(stickerMeshes,false);
  if(hits.length){selectedSticker=hits[0].object.userData.def;openPanel();
    document.querySelector('[data-tab="stickers"]').click();
    const sc=$('#stScale'),rt=$('#stRot');if(sc)sc.value=selectedSticker.scale||1;if(rt)rt.value=selectedSticker.rot||0;
    toast('Sticker selected')}
+}
+
+
+/* ---------- POSES (hands never enter the head) ----------
+   Measured on the real rig: head center ~(0,1.42,0) r~0.43 in root
+   space. Arm raise |z|>=1.25 puts wrists inside the head sphere
+   (old wave/cheer used 2.55, dance up to 2.6 — that was the bug).
+   Safe raised poses keep |z|<=1.0 (hands beside the head, LBP style),
+   and enforceHeadClearance() is the hard backstop every frame. */
+function computePose(o){
+ const t=o.t,ease=o.ease||0;
+ let squash=1+Math.sin(t*2.1)*.014,
+     bob=o.moving?Math.abs(Math.sin(o.walkPhase))*.055:Math.sin(t*2.1)*.012;
+ if(!o.grounded)squash=1.05;
+ const swing=o.moving?Math.sin(o.walkPhase)*.62:Math.sin(t*2.1)*.05;
+ /* arm [x,y,z]: left dropped z=-1.12, raised z>0; right mirrored */
+ let aL=[swing,0,-1.12+Math.sin(t*1.7)*.04],aR=[-swing,0,1.12-Math.sin(t*1.7)*.04];
+ let elb=-.35,headX=o.moving?.06:Math.sin(t*.9)*.03,headZ=Math.sin(t*1.4)*.04,
+     headY=o.moving?Math.sin(o.walkPhase*.5)*.07:Math.sin(t*.6)*.08;
+ let rootRotX=0,rootRotY=0,rootY=bob;
+ const legSwing=o.moving?swing*.85:0,
+       kneeL=o.moving?Math.max(0,-Math.sin(o.walkPhase))*.55:0,
+       kneeR=o.moving?Math.max(0,Math.sin(o.walkPhase))*.55:0;
+ if(o.emoteT>0){const k=o.emoteT;
+   if(o.emoteKind==='wave'){aR=[Math.sin(t*14)*.38,0,-.8]} /* hand beside head, waving */
+   else if(o.emoteKind==='dance'){rootRotY=Math.sin(t*7)*.5;
+     rootY=Math.abs(Math.sin(t*7))*.15;
+     aL=[0,0,.62+Math.sin(t*7)*.34];aR=[0,0,-.62+Math.sin(t*7)*.34];headZ=Math.sin(t*7)*.18}
+   else if(o.emoteKind==='spin'){rootRotY=(1.6-k)*7;aL=[0,0,-.55];aR=[0,0,.55]}
+   else if(o.emoteKind==='bow'){rootRotX=Math.sin(Math.min(1,(1.6-k)/1.6)*Math.PI)*.5;aL=[.4,0,-1.3];aR=[.4,0,1.3]}
+   else if(o.emoteKind==='cheer'){aL=[0,0,.85];aR=[0,0,-.85];rootY=Math.abs(Math.sin(t*9))*.18}}
+ /* popit: both hands up in front of chest holding the string,
+    clear of the chin (measured wrist ~(.29,.98,.28), dist .60) */
+ if(ease>0){aL=[lerp(aL[0],.2,ease),lerp(aL[1],-1.2,ease),lerp(aL[2],.8,ease)];
+   aR=[lerp(aR[0],.2,ease),lerp(aR[1],1.2,ease),lerp(aR[2],-.8,ease)];
+   elb=lerp(elb,-.12,ease);headX=lerp(headX,-.55,ease);headY=lerp(headY,0,ease);headZ=lerp(headZ,0,ease)}
+ return {aL,aR,elb,headX,headY,headZ,rootRotX,rootRotY,rootY,squash,legSwing,kneeL,kneeR};
+}
+const HEAD_CENTER=new THREE.Vector3(0,1.42,0),HEAD_CLEAR=.52;
+function handClearance(){
+ if(!P.ready)return 99;
+ player.updateMatrixWorld(true);
+ const hc=P.root.localToWorld(HEAD_CENTER.clone());
+ const wl=new THREE.Vector3(),wr=new THREE.Vector3();
+ P.bones.l_wrist_1.getWorldPosition(wl);P.bones.r_wrist_1.getWorldPosition(wr);
+ return Math.min(wl.distanceTo(hc),wr.distanceTo(hc));
+}
+function enforceHeadClearance(){
+ /* hard constraint: if a wrist is inside the head sphere, rotate that
+    arm outward (toward dropped) until it clears. Runs every frame,
+    including transitions, so no pose can put hands in his head. */
+ if(!P.ready)return;
+ const hc=P.root.localToWorld(HEAD_CENTER.clone());
+ [['l_arm_1','l_wrist_1',-1],['r_arm_1','r_wrist_1',1]].forEach(cfg=>{
+   const arm=P.bones[cfg[0]],wrist=P.bones[cfg[1]];if(!arm||!wrist)return;
+   const w=new THREE.Vector3();
+   for(let i=0;i<28;i++){player.updateMatrixWorld(true);wrist.getWorldPosition(w);
+     if(w.distanceTo(hc)>=HEAD_CLEAR)break;
+     arm.rotation.z+=cfg[2]*.06}});
+}
+function applyPose(p,dt){
+ const B=P.bones;if(!P.ready)return;
+ P.root.scale.set(1/Math.sqrt(p.squash),p.squash,1);
+ P.root.position.y=p.rootY;P.root.rotation.set(p.rootRotX,p.rootRotY,0);
+ if(B.l_leg_1){B.l_leg_1.rotation.set(-p.legSwing,0,0);B.r_leg_1.rotation.set(p.legSwing,0,0);
+   B.l_knee_1.rotation.set(p.kneeL,0,0);B.r_knee_1.rotation.set(p.kneeR,0,0)}
+ if(B.l_arm_1){B.l_arm_1.rotation.order='XYZ';B.r_arm_1.rotation.order='XYZ';
+   B.l_arm_1.rotation.set(p.aL[0],p.aL[1],p.aL[2]);B.r_arm_1.rotation.set(p.aR[0],p.aR[1],p.aR[2]);
+   B.l_elbow_1.rotation.set(p.elb,0,0);B.r_elbow_1.rotation.set(p.elb,0,0)}
+ if(B.head_1)B.head_1.rotation.set(p.headX,p.headY,p.headZ);
+ enforceHeadClearance();
+ if(P.follow.length){player.updateMatrixWorld(true);
+   const v=new THREE.Vector3();
+   P.follow.forEach(f=>{const bone=B[f.bone];if(!bone)return;
+     bone.getWorldPosition(v);v.add(f.off.clone().applyQuaternion(player.quaternion));
+     f.obj.position.copy(P.root.worldToLocal(v.clone()));
+     f.obj.quaternion.copy(player.quaternion).invert()})}
 }
 
 /* ---------- LOOP ---------- */
@@ -770,53 +888,15 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  popitPose+=clamp((popitOpen?1:0)-popitPose,-dt*2.4,dt*2.4);
  const pp=popitPose,ease=pp*pp*(3-2*pp);
  /* procedural bone animation on the real rig */
- const B=P.bones;
- if(P.ready){
-   const breathe=Math.sin(t*2.1)*.014;
-   let squash=1+breathe,bob=moving?Math.abs(Math.sin(walkPhase))*.055:Math.sin(t*2.1)*.012;
-   if(!grounded)squash=1.05;
-   P.root.scale.set(1/Math.sqrt(squash),squash,1);P.root.position.y=bob;
-   P.root.rotation.set(0,0,0);
-   const swing=moving?Math.sin(walkPhase)*.62:Math.sin(t*2.1)*.05;
-   /* arm targets [x,z]: T-pose z=0, dropped to sides |z|=1.12 */
-   let aL=[swing,-1.12+Math.sin(t*1.7)*.04],aR=[-swing,1.12-Math.sin(t*1.7)*.04];
-   let elb=-.35,headX=moving?.06:Math.sin(t*.9)*.03,headZ=Math.sin(t*1.4)*.04,
-       headY=moving?Math.sin(walkPhase*.5)*.07:Math.sin(t*.6)*.08;
-   if(B.l_leg_1){B.l_leg_1.rotation.set(moving?-swing*.85:0,0,0);
-     B.r_leg_1.rotation.set(moving?swing*.85:0,0,0);
-     B.l_knee_1.rotation.set(moving?Math.max(0,-Math.sin(walkPhase))*.55:0,0,0);
-     B.r_knee_1.rotation.set(moving?Math.max(0,Math.sin(walkPhase))*.55:0,0,0)}
-   if(emoteT>0){emoteT-=dt;const k=emoteT;
-     if(emoteKind==='wave'){aR=[Math.sin(t*14)*.4,-2.55]}
-     else if(emoteKind==='dance'){P.root.rotation.y=Math.sin(t*7)*.5;
-       P.root.position.y=Math.abs(Math.sin(t*7))*.15;
-       aL=[0,1.9+Math.sin(t*7)*.7];aR=[0,-1.9+Math.sin(t*7)*.7];headZ=Math.sin(t*7)*.18}
-     else if(emoteKind==='spin'){P.root.rotation.y=(1.6-k)*7}
-     else if(emoteKind==='bow'){P.root.rotation.x=Math.sin(Math.min(1,(1.6-k)/1.6)*Math.PI)*.5;aL=[.4,-1.3];aR=[.4,1.3]}
-     else if(emoteKind==='cheer'){aL=[0,2.55];aR=[0,-2.55];P.root.position.y=Math.abs(Math.sin(t*9))*.18}}
-   /* popit: both arms up-forward-in, hands together on the string */
-   if(ease>0){aL=[lerp(aL[0],.45,ease),lerp(aL[1],1.5,ease)];
-     aR=[lerp(aR[0],.45,ease),lerp(aR[1],-1.5,ease)];
-     elb=lerp(elb,-.12,ease);headX=lerp(headX,-.4,ease);headY=lerp(headY,0,ease);headZ=lerp(headZ,0,ease)}
-   if(B.l_arm_1){B.l_arm_1.rotation.order='XYZ';B.r_arm_1.rotation.order='XYZ';
-     B.l_arm_1.rotation.set(aL[0],0,aL[1]);B.r_arm_1.rotation.set(aR[0],0,aR[1]);
-     B.l_elbow_1.rotation.set(elb,0,0);B.r_elbow_1.rotation.set(elb,0,0)}
-   if(B.head_1)B.head_1.rotation.set(headX,headY,headZ);
-   /* gloves/shoes follow bones */
-   if(P.follow.length){player.updateMatrixWorld(true);
-     const v=new THREE.Vector3();
-     P.follow.forEach(f=>{const bone=B[f.bone];if(!bone)return;
-       bone.getWorldPosition(v);v.add(f.off.clone().applyQuaternion(player.quaternion));
-       f.obj.position.copy(root.worldToLocal(v.clone()));
-       f.obj.quaternion.copy(player.quaternion).invert()})}
- }
+ if(P.ready)applyPose(computePose({t,moving,walkPhase,grounded,emoteKind,emoteT:Math.max(0,emoteT),ease}),dt);
+ if(emoteT>0)emoteT-=dt;
  const showBalloon=pp>.02;
  popitGroup.visible=showBalloon;popitString.visible=showBalloon;
  if(showBalloon){
    const fwd=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
    /* string anchor = midpoint of his actual wrists */
    let hands;
-   if(P.ready&&B.l_wrist_1){player.updateMatrixWorld(true);
+   if(P.ready&&P.bones.l_wrist_1){player.updateMatrixWorld(true);const B=P.bones;
      const wl=new THREE.Vector3(),wr=new THREE.Vector3();
      B.l_wrist_1.getWorldPosition(wl);B.r_wrist_1.getWorldPosition(wr);
      hands=wl.add(wr).multiplyScalar(.5).add(fwd.clone().multiplyScalar(.1))}
@@ -864,11 +944,23 @@ if(_shot==='close'){camDist=4.7;camPitch=.06;camYaw=0;player.position.set(0,0,2.
 if(_shot==='popit'){openPanel()}
 if(_shot==='walk'){joyVec.y=-1}
 if(_shot==='walkright'){joyVec.x=1}
+const _emote=new URLSearchParams(location.search).get('emote');
+if(_emote){player.position.set(0,0,1.2);camDist=6.4;camPitch=.12;setInterval(()=>emote(_emote),1700);emote(_emote)}
+if(_shot==='stickers'){placing={kind:'star',color:'#ffcf5c'};showBanner('Tap a wall, floor, or Sackboy to place')}
 if(_shot==='wide'){camDist=12.5;camPitch=.22;camYaw=0;player.position.set(-1.6,0,.4)}
-window.__POD__={S,player,buildSackboy,refreshStickers,emote,openPanel,closePanel,get camYaw(){return camYaw},set camYaw(v){camYaw=v},get camDist(){return camDist},set camDist(v){camDist=v},get heading(){return heading},get popitPose(){return popitPose},get popitOpen(){return popitOpen},get joyActive(){return joyActive},joyVec,keys,popitGroup,P,get placing(){return placing},set placing(v){placing=v},handleTap,scene,camera,renderer};
+window.__POD__={S,player,buildSackboy,refreshStickers,emote,openPanel,closePanel,get camYaw(){return camYaw},set camYaw(v){camYaw=v},get camDist(){return camDist},set camDist(v){camDist=v},get heading(){return heading},get popitPose(){return popitPose},get popitOpen(){return popitOpen},get joyActive(){return joyActive},joyVec,keys,popitGroup,P,get placing(){return placing},set placing(v){placing=v},handleTap,scene,camera,renderer,computePose,applyPose,handClearance,HEAD_CLEAR};
 
 if(new URLSearchParams(location.search).has('selftest')){(function waitReady(){if(!P.ready)return setTimeout(waitReady,200);setTimeout(()=>{const R=[];
- try{openPanel();R.push('panel:'+(popitOpen));
+ try{let minClear=99;
+ for(const em of [null,'wave','dance','spin','bow','cheer','jump'])
+  for(let i=0;i<60;i++){const tt=i/60*3;
+   applyPose(computePose({t:tt,moving:em===null&&i%2===0,walkPhase:tt*7,grounded:em!=='jump',
+     emoteKind:em,emoteT:em?1.6-(i/60)*1.6:0,ease:0}));
+   minClear=Math.min(minClear,handClearance())}
+ for(let i=0;i<=20;i++){applyPose(computePose({t:i/10,moving:false,walkPhase:0,grounded:true,
+   emoteKind:null,emoteT:0,ease:i/20}));minClear=Math.min(minClear,handClearance())}
+ R.push('hands:'+(minClear>=HEAD_CLEAR)+'('+minClear.toFixed(2)+')');
+ openPanel();R.push('panel:'+(popitOpen));
  document.querySelector('[data-set="body"][data-val="#3498db"]').click();R.push('color:'+(S.body==='#3498db'));R.push('model:'+P.ready);
  document.querySelector('[data-set="hat"][data-val="crown"]').click();R.push('hat:'+(S.hat==='crown'));R.push('eyes:'+(!!P.eyeGroup&&P.eyeGroup.parent===P.bones.head_1&&P.eyesMesh.visible===false));R.push('pod:'+(surfaces.length>=6&&!!props.controller));
  closePanel();
@@ -886,7 +978,7 @@ if(new URLSearchParams(location.search).has('selftest')){(function waitReady(){i
     openPanel();
     (function waitPose(n){if(popitPose<.92&&n<80)return setTimeout(()=>waitPose(n+1),400);
      R.push('balloon:'+(popitPose>.3&&popitGroup.visible)+'('+popitPose.toFixed(2)+')');
-     R.push('armsup:'+(P.bones.l_arm_1.rotation.z>1.2&&P.bones.r_arm_1.rotation.z<-1.2));
+     R.push('armsup:'+(Math.abs(P.bones.l_arm_1.rotation.z-.8)<.25&&Math.abs(P.bones.r_arm_1.rotation.z+.8)<.25&&handClearance()>=HEAD_CLEAR));
      closePanel();
      (function waitClose(n){if(popitPose>.2&&n<80)return setTimeout(()=>waitClose(n+1),400);
       R.push('balloonclose:'+(popitPose<.25));
