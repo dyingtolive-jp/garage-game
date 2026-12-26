@@ -34,7 +34,8 @@ self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(keys.map(function (k) {
-        return k === CACHE ? null : caches.delete(k);
+        /* only our own old caches: Sackboy Pod shares this origin */
+        return k !== CACHE && k.indexOf('auto-dream-cache-') === 0 ? caches.delete(k) : null;
       }));
     }).then(function () { return self.clients.claim(); })
   );
@@ -44,14 +45,18 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  /* the pod has its own worker; never store its page as ours */
+  if (url.pathname.indexOf(new URL('sackboy-pod/', self.registration.scope).pathname) === 0) return;
   var isPage = req.mode === 'navigate' ||
     url.pathname.endsWith('/') || url.pathname.endsWith('index.html');
   if (isPage) {
     /* network-first: new deploys land immediately; cache = offline */
     e.respondWith(
       fetch(req).then(function (res) {
-        var copy = res.clone();
-        caches.open(CACHE).then(function (c) { c.put('./index.html', copy); });
+        if (res.ok) { /* never let an error page become the offline copy */
+          var copy = res.clone();
+          caches.open(CACHE).then(function (c) { c.put('./index.html', copy); });
+        }
         return res;
       }).catch(function () {
         return caches.match('./index.html', { ignoreSearch: true });
