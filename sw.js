@@ -8,17 +8,17 @@
    can't catch - and give a changed script or picture a new file
    name too: on the first open after an update the previous worker
    is still in charge, and it hands out the bytes it has by name. */
-var CACHE = 'auto-dream-cache-7';
+var CACHE = 'auto-dream-cache-8';
 var CORE = [
   /* shell only — precaching every model would double-download on
      first load; the fetch handler runtime-caches each asset as
      the game itself loads it, so the cache fills for free */
   './', './index.html',
   'assets/three.min.js', 'assets/postprocessing.min.js',
-  'assets/aero-kit.js', 'assets/remaster-kit-7.js', 'assets/remaster-props-7.js',
+  'assets/aero-kit-8.js', 'assets/remaster-kit-8.js', 'assets/remaster-props-8.js',
   'assets/aero/title-tall.webp', 'assets/aero/title-wide.webp', 'assets/aero/sky-clouds.webp',
   'assets/fonts/noto-sans-latin-var.woff2', 'assets/fonts/noto-sans-condensed-latin-var.woff2',
-  'assets/meshopt_decoder.js', 'assets/vehicle-generator.js',
+  'assets/meshopt_decoder.js', 'assets/vehicle-generator-2.js',
   'assets/manifest.webmanifest', 'assets/icon-192.png',
   'assets/apple-touch-icon.png'
 ];

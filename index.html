@@ -74,8 +74,8 @@ try{
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/noto-sans-condensed-latin-var.woff2" crossorigin />
 <link rel="preload" as="script" href="assets/three.min.js" />
 <link rel="preload" as="script" href="assets/postprocessing.min.js" />
-<link rel="preload" as="script" href="assets/aero-kit.js" />
-<link rel="preload" as="script" href="assets/remaster-kit-7.js" />
+<link rel="preload" as="script" href="assets/aero-kit-8.js" />
+<link rel="preload" as="script" href="assets/remaster-kit-8.js" />
 <link rel="preload" as="image" type="image/webp" href="assets/aero/title-tall.webp" media="not all and (min-aspect-ratio:31/50)" />
 <link rel="preload" as="image" type="image/webp" href="assets/aero/title-wide.webp" media="(min-aspect-ratio:33/20)" />
 <title>Auto Dream</title>
@@ -161,10 +161,29 @@ try{
       --sar:max(env(safe-area-inset-right,0px),44px);
     }
   }
+  /* newer iOS starts a home-screen page BELOW the status bar and paints the
+     strip above it in the page's own colour. Nothing lies over the page
+     then, so the floors above would only push the HUD down a second time.
+     "inset" is set by syncStandalone(), which measures it. */
+  html.inset.standalone,html.inset body.standalone{--sat:env(safe-area-inset-top,0px);}
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
-  html,body{margin:0;height:100%;height:100dvh;overflow:hidden;background:#8fdcf8;font-family:var(--body);color:var(--ink);
+  html,body{margin:0;height:100%;height:100dvh;overflow:hidden;background:var(--strip,#8fdcf8);font-family:var(--body);color:var(--ink);
     touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;}
   #scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;}
+  /* ... and the picture melts into that strip instead of starting with an edge */
+  #topFade{position:fixed;left:0;right:0;top:0;height:20px;z-index:1;pointer-events:none;display:none;background:linear-gradient(var(--strip,#8fdcf8),transparent);}
+  html.inset body.playing #topFade{display:block;}
+  html.inset body{transition:background-color .9s linear;}
+  html.inset #consoleUI::after{content:"";position:absolute;left:0;right:0;top:0;height:46px;z-index:9;pointer-events:none;background:linear-gradient(var(--strip,#8fdcf8),transparent);}
+  /* a pane of glass while the graphics chip is being filled again */
+  #gfxVeil{position:fixed;inset:0;z-index:25;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+    background:radial-gradient(circle at 82% 10%,#fff 0,rgba(255,255,255,.7) 5%,rgba(255,255,255,0) 40%),radial-gradient(110vmax 30vmax at 30% 106%,#b8ec4a 0,#6cc21e 56%,#3f9a1e 98%,transparent 99%),linear-gradient(180deg,#1f93e6 0%,#8fdcf8 62%,#d8f6ff 100%);
+    font-family:var(--body);font-size:15px;font-weight:700;color:#fff;text-shadow:var(--txt);}
+  #gfxVeil.on{display:flex;}
+  #gfxVeil i{width:46px;height:46px;border-radius:50%;border:5px solid rgba(255,255,255,.45);border-top-color:#fff;box-shadow:0 2px 10px rgba(3,48,96,.35),inset 0 1px 4px rgba(3,48,96,.25);animation:veilTurn .9s linear infinite;}
+  @keyframes veilTurn{to{transform:rotate(360deg);}}
+  #gfxVeil button{display:none;padding:10px 26px 12px;border-radius:26px;background:var(--limeGel);border:1px solid var(--limeLine);color:#fff;text-shadow:0 1px 2px rgba(36,84,0,.85);font-size:16px;font-weight:700;box-shadow:var(--gelIn);}
+  #gfxVeil.stuck i{display:none;} #gfxVeil.stuck button{display:block;}
   #touchUI,#touchUI *{touch-action:none;}
   button{font-family:inherit;cursor:pointer;}
   .noselect{user-select:none;-webkit-user-select:none;}
@@ -191,6 +210,10 @@ try{
   @media (orientation:portrait){ body.touch #carPlate{top:calc(162px + var(--sat));max-height:calc(100dvh - 182px - var(--sat));} }
   body.panelOpen #carPlate{visibility:hidden;}
   body.panelOpen #hint{display:none!important;}
+  #loopHud,#gtaHud,#muteBtn,#minimap{transition:opacity .16s;}
+  body.panelOpen #loopHud,body.panelOpen #gtaHud,body.panelOpen #muteBtn,body.panelOpen #minimap,body.panelOpen #speedo{opacity:0;pointer-events:none;}
+  body.panelOpen #loopHud *{pointer-events:none;}
+  body.panelOpen #hud::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,84,170,.42),rgba(60,170,232,.30) 60%,rgba(150,224,250,.34));}
   /* every window closes with the same red gel button */
   #plateClose,#loopClose,#phoneClose,#errClose{display:flex;align-items:center;justify-content:center;width:34px;height:26px;padding:0 0 2px;border-radius:9px;
     background:var(--redGel);border:1px solid var(--redLine);color:#fff;font-size:20px;font-weight:700;line-height:1;text-shadow:0 1px 2px rgba(110,16,0,.8);box-shadow:var(--gelIn);}
@@ -233,6 +256,10 @@ try{
   /* the alert itself: one quiet line or two, never a billboard */
   #toast{padding:6px 15px 6px;font-size:14.5px;font-weight:600;line-height:1.28;
     text-align:center;max-width:min(440px,92vw);overflow-wrap:break-word;}
+  /* over an open window it sits above its title bar, on solid white: on clear
+     glass its words ran into the window's own */
+  body.panelOpen #topHud{top:calc(18px + var(--sat));}
+  body.panelOpen #toast{background:linear-gradient(180deg,#ffffff,#e4f4fd);}
   /* interact hint — the same small chip, E key and all */
   #topHud>#hint.show{display:flex;align-items:center;gap:8px;}
   #hint{padding:5px 13px 5px 6px;max-width:min(440px,92vw);}
@@ -286,15 +313,17 @@ try{
   /* ---------- shop / mod panel ---------- */
   #loopPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - var(--sal) - var(--sar) - 16px));
     max-height:min(82dvh,calc(100dvh - 28px - var(--sat) - var(--sab)));
+    top:round(down,50%,1px);max-height:round(down,min(82dvh,calc(100dvh - 28px - var(--sat) - var(--sab))),2px); /* on whole pixels, or a sliver of the page shows under the scroll hint */
     overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
     scrollbar-width:thin;scrollbar-color:var(--aqua) rgba(6,80,130,.10);
     background:var(--glassSolid);border:1px solid #fff;
-    border-radius:18px;padding:0 18px 18px;display:none;pointer-events:auto;z-index:8;box-shadow:var(--big);}
+    border-radius:18px;padding:0 18px;display:none;pointer-events:auto;z-index:8;box-shadow:var(--big);}
+  #loopBody{padding-bottom:18px;}
   #loopPanel::-webkit-scrollbar{width:9px;}
   #loopPanel::-webkit-scrollbar-thumb{background:linear-gradient(90deg,#9fe2fd,#1a90e4);border-radius:5px;}
   #loopPanel::-webkit-scrollbar-track{background:rgba(6,80,130,.08);}
-  #loopScrollCue{position:sticky;bottom:-18px;display:none;margin:10px -18px -18px;padding:9px;
-    text-align:center;font-family:var(--cond);font-size:13px;font-weight:700;color:var(--azure);background:linear-gradient(rgba(214,238,250,0),rgba(214,238,250,.98) 45%);}
+  #loopScrollCue{position:sticky;bottom:0;display:none;margin:-48px -18px 0;padding:21px 9px 9px;pointer-events:none;
+    text-align:center;font-family:var(--cond);font-size:13px;font-weight:700;line-height:18px;color:var(--azure);background:linear-gradient(rgba(210,236,250,0),rgb(208,235,250) 48%);border-radius:0 0 17px 17px;}
   #loopScrollCue.show{display:block;}
   body.panelOpen #touchUI{display:none!important;}
   #loopPanel.open{display:block;}
@@ -365,10 +394,13 @@ try{
   .phRow.solo{border-radius:13px;margin-top:10px;border-bottom:0;}
   #phoneRadioBtn{width:100%;min-height:48px;margin-top:10px;background:var(--limeGel);color:#fff;text-shadow:0 1px 2px rgba(36,84,0,.85);
     border:1px solid var(--limeLine);border-radius:14px;font-family:var(--cond);font-size:15px;font-weight:700;box-shadow:var(--gelIn);}
+  #phonePicBtn{width:100%;min-height:44px;margin-top:8px;background:var(--gel);color:#fff;text-shadow:var(--txt);
+    border:1px solid var(--gelLine);border-radius:14px;font-family:var(--cond);font-size:15px;font-weight:700;box-shadow:var(--gelIn);}
+  #phonePicBtn:active,#phoneRadioBtn:active{filter:brightness(1.1);}
   .phFoot{margin-top:11px;font-size:12px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(16,66,0,.85);line-height:1.45;text-align:center;}
 
   /* high effect wash (HighSystem) */
-  #highFx{position:absolute;inset:-5%;pointer-events:none;opacity:0;display:none;will-change:transform,opacity;}
+  #highFx{position:fixed;inset:-5%;z-index:1;pointer-events:none;opacity:0;display:none;will-change:transform,opacity;}
   #highFx .hfWarm{position:absolute;inset:0;
     background:radial-gradient(ellipse at 50% 46%,rgba(190,255,190,.10) 0%,rgba(120,240,220,.16) 55%,rgba(90,190,255,.22) 82%,rgba(150,130,255,.30) 100%);}
   #highFx .hfVig{position:absolute;inset:0;
@@ -385,28 +417,41 @@ try{
   #stickKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;
     background:radial-gradient(70% 42% at 50% 22%,rgba(255,255,255,.95),rgba(255,255,255,.25) 88%,transparent 90%),radial-gradient(circle at 50% 92%,#b8f1ff,#2aa3ee 46%,#0b62b8 92%);
     border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(6,90,150,.5),0 4px 10px rgba(3,48,96,.42);}
+  .ic{width:1em;height:1em;fill:currentColor;vertical-align:-.14em;pointer-events:none;overflow:visible;}
+  .tbtn .ic{display:block;margin:0 auto;filter:drop-shadow(0 1px 1.5px rgba(2,40,92,.85));}
+  .fb .ic,.ctlRow .ic{width:.92em;height:.92em;}
+  #plateClose .ic,#loopClose .ic,#phoneClose .ic,#errClose .ic{width:17px;height:17px;margin-top:2px;filter:drop-shadow(0 1px 1px rgba(110,16,0,.8));}
+  #gtaStars .ic{width:12.5px;height:12.5px;margin-left:2px;}
+  /* the plain colour under each gradient is a safety net: a bubble keeps
+     its tint even if the phone fails to paint the shine */
   .tbtn{position:absolute;pointer-events:auto;touch-action:none;border:1.5px solid rgba(255,255,255,.95);
-    background:radial-gradient(82% 44% at 50% 22%,rgba(255,255,255,.85),rgba(255,255,255,.16) 90%,transparent 92%),radial-gradient(circle at 50% 100%,rgba(190,244,255,.90),rgba(80,184,240,.62) 48%,rgba(18,112,200,.62) 100%);
+    background:radial-gradient(82% 38% at 50% 18%,rgba(255,255,255,.86),rgba(255,255,255,.14) 92%,transparent 94%),radial-gradient(circle at 50% 100%,rgba(190,244,255,.90),rgba(80,184,240,.66) 48%,rgba(18,112,200,.66) 100%),rgba(60,160,226,.16);
     color:#fff;text-shadow:0 1px 3px rgba(2,40,92,.95),0 0 2px rgba(2,40,92,.7);font-family:var(--cond);font-weight:700;
     box-shadow:0 0 0 1px rgba(6,90,150,.45),0 4px 12px rgba(3,48,96,.34);}
   .tbtn:active{filter:brightness(1.14);}
-  .tbtn.held,.tbtn.on{background:radial-gradient(82% 44% at 50% 22%,rgba(255,255,255,.95),rgba(255,255,255,.25) 90%,transparent 92%),radial-gradient(circle at 50% 100%,#f0ffb8,#9bd92c 50%,#5ba30c 100%);
+  .tbtn.held,.tbtn.on{background:radial-gradient(82% 38% at 50% 18%,rgba(255,255,255,.95),rgba(255,255,255,.22) 92%,transparent 94%),radial-gradient(circle at 50% 100%,#f0ffb8,#9bd92c 50%,#5ba30c 100%),#86c81e;
     text-shadow:0 1px 3px rgba(36,84,0,.95);box-shadow:0 0 0 1px var(--limeLine),0 4px 14px rgba(60,120,0,.40);}
   #btnInteract{right:calc(18px + var(--sar));bottom:calc(24px + var(--sab));width:104px;height:104px;border-radius:50%;
     font-size:14px;line-height:1.15;padding:10px;overflow-wrap:break-word;}
-  #btnInteract small{display:block;font-size:11px;color:#eaffc0;margin-bottom:2px;font-weight:700;}
-  #btnInteract.idle{opacity:.55;}
-  #btnTurnL{right:calc(132px + var(--sar));bottom:calc(30px + var(--sab));width:52px;height:52px;border-radius:50%;font-size:20px;}
-  #btnTurnR{right:calc(132px + var(--sar));bottom:calc(94px + var(--sab));width:52px;height:52px;border-radius:50%;font-size:20px;}
+  /* something to do here: a full azure drop. Nothing: a clear one */
+  #btnInteract:not(.idle):not(.held){background:radial-gradient(80% 32% at 50% 15%,rgba(255,255,255,.90),rgba(255,255,255,.12) 93%,transparent 95%),radial-gradient(circle at 50% 104%,rgba(158,240,255,.97),rgba(40,150,232,.90) 46%,rgba(10,92,184,.90) 100%),rgba(24,124,212,.60);
+    box-shadow:0 0 0 1px rgba(6,90,150,.55),0 5px 16px rgba(3,48,96,.40);}
+  #btnInteract small{display:block;font-size:11.5px;color:#fff;margin-bottom:2px;font-weight:700;}
+  #btnInteract small:empty{display:none;}
+  #btnInteract.idle{opacity:.80;color:#fff;text-shadow:0 0 2px rgba(7,72,134,.95),0 1px 4px rgba(7,72,134,.85);} /* readable over a white road as well */
+  #btnTurnL{right:calc(132px + var(--sar));bottom:calc(30px + var(--sab));width:52px;height:52px;border-radius:50%;font-size:25px;}
+  #btnTurnR{right:calc(132px + var(--sar));bottom:calc(94px + var(--sab));width:52px;height:52px;border-radius:50%;font-size:25px;}
   #btnRun{left:calc(158px + var(--sal));bottom:calc(30px + var(--sab));width:52px;height:52px;border-radius:50%;font-size:13px;}
   #btnGun{right:calc(132px + var(--sar));bottom:calc(158px + var(--sab));width:64px;height:64px;border-radius:50%;font-size:14px;display:none;
-    background:radial-gradient(82% 44% at 50% 22%,rgba(255,255,255,.85),rgba(255,255,255,.16) 90%,transparent 92%),radial-gradient(circle at 50% 100%,rgba(255,206,160,.92),rgba(246,120,60,.72) 50%,rgba(196,60,16,.70) 100%);}
+    text-shadow:0 1px 3px rgba(110,30,0,.95),0 0 2px rgba(110,30,0,.7);box-shadow:0 0 0 1px rgba(150,60,10,.50),0 4px 12px rgba(3,48,96,.34);
+    background:radial-gradient(82% 38% at 50% 18%,rgba(255,255,255,.86),rgba(255,255,255,.14) 92%,transparent 94%),radial-gradient(circle at 50% 100%,rgba(255,214,160,.95),rgba(246,120,60,.80) 50%,rgba(204,66,18,.80) 100%),rgba(236,110,50,.45);}
   body.playing.gunOwned:not(.driving) #btnGun{display:block;}
-  #btnGun.on{background:radial-gradient(82% 44% at 50% 22%,rgba(255,255,255,.95),rgba(255,255,255,.25) 90%,transparent 92%),radial-gradient(circle at 50% 100%,#ffd0c0,#f05a38 50%,#b8260a 100%);box-shadow:0 0 0 1px var(--redLine),0 4px 14px rgba(120,20,0,.40);}
+  #btnGun.on{background:radial-gradient(82% 38% at 50% 18%,rgba(255,255,255,.95),rgba(255,255,255,.22) 92%,transparent 94%),radial-gradient(circle at 50% 100%,#ffd0c0,#f05a38 50%,#b8260a 100%),#d8401c;box-shadow:0 0 0 1px var(--redLine),0 4px 14px rgba(120,20,0,.40);}
   #gunHud{position:absolute;left:50%;bottom:calc(34px + var(--sab));transform:translateX(-50%);
     display:none;pointer-events:none;text-align:center;font-family:var(--cond);
     background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:5px 16px;box-shadow:var(--shadow);}
   body.playing.gunOut:not(.driving) #gunHud{display:block;}
+  @media (orientation:portrait){ body.touch #gunHud{left:calc(18px + var(--sal));bottom:calc(158px + var(--sab));transform:none;width:124px;padding:5px 6px;} }
   #gunHud b{font-size:17px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;}
   #gunHud small{display:block;font-size:11px;font-weight:700;color:var(--red);}
   #gunTap{position:fixed;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid #fff;box-shadow:0 0 0 1px rgba(6,90,150,.7),inset 0 0 0 1px rgba(6,90,150,.5);
@@ -424,8 +469,8 @@ try{
   body.touch.driving #btnInteract{width:72px;height:72px;right:calc(18px + var(--sar));
     bottom:calc(150px + var(--sab));font-size:12px;padding:6px 4px;}
   body.touch.driving #btnInteract small{font-size:10px;white-space:nowrap;}
-  #btnSteerL{left:calc(18px + var(--sal));bottom:calc(24px + var(--sab));width:76px;height:76px;border-radius:50%;font-size:27px;}
-  #btnSteerR{left:calc(106px + var(--sal));bottom:calc(24px + var(--sab));width:76px;height:76px;border-radius:50%;font-size:27px;}
+  #btnSteerL{left:calc(18px + var(--sal));bottom:calc(24px + var(--sab));width:76px;height:76px;border-radius:50%;font-size:35px;}
+  #btnSteerR{left:calc(106px + var(--sal));bottom:calc(24px + var(--sab));width:76px;height:76px;border-radius:50%;font-size:35px;}
   /* pedals: gel slabs, a shade see-through so the road shows */
   #btnGas,#btnBrake,#btnDrift,#btnBoost{border:1.5px solid rgba(255,255,255,.95);border-radius:20px;font-weight:700;}
   #btnGas{right:calc(18px + var(--sar));bottom:calc(24px + var(--sab));width:84px;height:112px;font-size:19px;text-shadow:0 1px 3px rgba(36,84,0,.95);
@@ -482,7 +527,8 @@ try{
     background:linear-gradient(180deg,#7fdcff,#18a0ee 50%,#0b7fd4 52%,#5fd6ff);}
   #btnBoost::after{content:"";position:absolute;left:8px;right:8px;top:3px;height:44%;border-radius:20px;z-index:-1;background:linear-gradient(rgba(255,255,255,.88),rgba(255,255,255,.12));}
   #btnBoost.full{box-shadow:0 0 0 1px #0a8fdc,0 0 20px rgba(110,228,255,.95);}
-  #btnRadio{left:calc(184px + var(--sal));top:calc(8px + var(--sat));width:min(124px,calc(100vw - 286px));height:40px;border-radius:20px;padding:0 8px;
+  /* sits in the middle of the gap between the rep panel (at its widest) and the sound button */
+  #btnRadio{--rw:min(124px,calc(100vw - 284px));left:calc(min(207px,50vw + 54px - var(--rw)/2) + var(--sal));top:calc(8px + var(--sat));width:var(--rw);height:40px;border-radius:20px;padding:0 8px;
     font-size:13px;line-height:1.12;font-weight:700;background:var(--glass);color:var(--azure);text-shadow:none;border:1px solid var(--line);box-shadow:var(--shadow);white-space:nowrap;overflow:hidden;}
   #btnRadio small{display:block;font-size:10px;color:var(--dim);font-weight:600;overflow:hidden;text-overflow:ellipsis;}
   #btnBoost.held{background:linear-gradient(180deg,#f0fdff,#8fe6ff);box-shadow:0 0 0 1px #0a8fdc,0 0 24px rgba(130,236,255,1);}
@@ -506,7 +552,7 @@ try{
   #speedo small{display:block;font-size:11px;font-weight:700;color:var(--dim);margin-top:2px;white-space:nowrap;}
   #speedoGear{display:inline-block;min-width:16px;color:#fff;background:var(--gel);border:1px solid var(--gelLine);text-shadow:var(--txt);font-weight:800;padding:0 3px;margin-right:3px;border-radius:5px;}
   #speedoHb{display:none;color:var(--red);font-weight:800;}
-  #speedo.hb #speedoHb{display:block;position:absolute;left:0;right:0;top:-15px;font-size:10px;}
+  #speedo.hb #speedoHb{display:block;position:absolute;left:50%;transform:translateX(-50%);top:-15px;font-size:10px;line-height:13px;padding:0 4px;border-radius:6px;background:#fbfdff;} /* its own white, so no tick runs through the word */
   #speedo.hb{border-color:#ff9c82;}
   #speedGauges{position:absolute;left:51%;bottom:8px;width:49%;transform:translateX(-50%);}
   #speedGauges .gPct{display:none;}
@@ -533,7 +579,7 @@ try{
   #fillNums{font-family:var(--body);font-size:18px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums;}
   #fillSub{font-size:12px;font-weight:600;color:var(--dim);}
   #fillWrap{height:12px;border-radius:7px;margin-top:6px;position:relative;box-shadow:inset 0 1px 3px rgba(3,48,96,.4),0 0 0 1px rgba(6,80,130,.2);}
-  #fillBar{height:100%;width:0%;border-radius:6px;background:linear-gradient(180deg,#e6fa9c,#8fd424 48%,#6bb50e 52%,#c2f050);transform-origin:left center;}
+  #fillBar{height:100%;width:100%;transform:scaleX(0);border-radius:6px;background:linear-gradient(180deg,#e6fa9c,#8fd424 48%,#6bb50e 52%,#c2f050);transform-origin:left center;}
   #fillHud.repair #fillBar{background:linear-gradient(180deg,#ffe2ae,#ffb040 48%,#f48a0c 52%,#ffd47a);}
 
   /* desktop hints */
@@ -544,7 +590,6 @@ try{
   #keysHint b{color:var(--azure);font-weight:800;}
 
   /* ---------- front door: boot / title / loading / menu / character ---------- */
-  #vignette{display:none;}
   #consoleUI{position:fixed;inset:0;z-index:30;background:transparent;color:var(--ink);font-family:var(--body);overflow:hidden;}
   body.playing #consoleUI{display:none;}
   #consoleUI .hidden{display:none!important;}
@@ -642,7 +687,7 @@ try{
   #menuList li.disabled .mNote{color:#7f9dac;}
   #menuList li.disabled.sel{color:#587686;text-shadow:0 1px 0 #fff;background:linear-gradient(180deg,#f6fafc,#dde9ef);border-color:#a9c0cc;box-shadow:0 0 0 2px rgba(255,255,255,.8),0 3px 9px rgba(3,48,96,.20);}
   #menuList li.disabled.sel .mNote{color:#587686;}
-  #menuPanel{flex:1;max-width:760px;overflow-y:auto;font-size:14.5px;line-height:1.55;color:var(--ink);
+  #menuPanel{flex:0 1 auto;min-height:0;max-width:760px;overflow-y:auto;font-size:14.5px;line-height:1.55;color:var(--ink);
     background:var(--glass);border:1px solid #fff;border-radius:18px;
     padding:0 20px 16px;margin-top:12px;box-shadow:var(--big);animation:panelIn .45s ease .05s both;}
   #menuPanel.panelSwap{animation:panelSwap .22s ease;}
@@ -661,10 +706,13 @@ try{
   #menuPanel .optRow.sel .optVal{color:#fff;}
   #menuPanel .ctlRow{display:flex;gap:14px;padding:6px 2px;border-bottom:1px solid var(--hair);}
   #menuPanel .ctlRow b{min-width:118px;color:var(--azure);font-weight:700;}
+  #menuPanel .ctlRow b.kk{min-width:0;}
   #menuPanel .credits{font-size:11.5px;line-height:1.65;color:var(--dim);}
   .menuFoot{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:13px;font-weight:600;color:var(--ink);padding-top:13px;}
   .menuFoot .fb,#charFoot .fb{display:inline-block;background:var(--clearGel);color:var(--azure);font-weight:800;
     border:1px solid var(--clearLine);border-radius:9px;padding:1px 9px;margin-right:4px;box-shadow:inset 0 1px 0 #fff,0 1px 4px rgba(3,48,96,.2);}
+  body.touch .menuFoot>span:not(#menuStatus){display:none;}
+  body.touch #charFoot .pad,body:not(.touch) #charFoot .tap{display:none;}
   #menuStatus{margin-left:auto;color:var(--leaf);font-weight:700;white-space:nowrap;}
   /* character select */
   #charScr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
@@ -697,6 +745,7 @@ try{
     body.touch #loopHud #loopBtns{margin-top:0;}
     body.touch #loopHud #loopJob{order:3;flex:1 1 100%;max-width:none;margin-top:0;}
     body.touch.driving #btnRadio{left:calc(250px + var(--sal));width:102px;}
+    body.touch.driving:not(.panelOpen) #topHud{top:calc(56px + var(--sat));} /* messages under the radio button, not on it */
     body.touch.driving #speedo{left:calc(40px + var(--sal));bottom:calc(172px + var(--sab));width:122px;height:122px;}
     body.touch.driving #speedGauges{width:45%;left:52%;}
     #titleScr:not(.noArt) #pressStart{font-size:19px;}
@@ -715,6 +764,17 @@ try{
 </head>
 <body class="noselect">
 <canvas id="scene"></canvas>
+<!-- every arrow and key symbol is drawn here once: as letters, iOS swaps
+     them for grey emoji tiles -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="iL" viewBox="0 0 24 24"><path d="M17.4 4.9v14.2a1.5 1.5 0 0 1-2.4 1.2l-9.4-7.1a1.5 1.5 0 0 1 0-2.4L15 3.7a1.5 1.5 0 0 1 2.4 1.2z"/></symbol>
+  <symbol id="iR" viewBox="0 0 24 24"><path d="M6.6 4.9v14.2a1.5 1.5 0 0 0 2.4 1.2l9.4-7.1a1.5 1.5 0 0 0 0-2.4L9 3.7a1.5 1.5 0 0 0-2.4 1.2z"/></symbol>
+  <symbol id="iU" viewBox="0 0 24 24"><path d="M4.9 17.4h14.2a1.5 1.5 0 0 0 1.2-2.4l-7.1-9.4a1.5 1.5 0 0 0-2.4 0L3.7 15a1.5 1.5 0 0 0 1.2 2.4z"/></symbol>
+  <symbol id="iD" viewBox="0 0 24 24"><path d="M4.9 6.6h14.2a1.5 1.5 0 0 1 1.2 2.4l-7.1 9.4a1.5 1.5 0 0 1-2.4 0L3.7 9a1.5 1.5 0 0 1 1.2-2.4z"/></symbol>
+  <symbol id="iX" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></symbol>
+  <symbol id="iO" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.6" fill="none" stroke="currentColor" stroke-width="3.2"/></symbol>
+  <symbol id="iS" viewBox="0 0 24 24"><path d="M12 2.2l2.9 6.2 6.7.8-5 4.6 1.3 6.7-5.9-3.3-5.9 3.3 1.3-6.7-5-4.6 6.7-.8z"/></symbol>
+</defs></svg>
 <!-- the high's wave warp used to live here as an SVG filter
      applied to the canvas via CSS filter:url(). That never
      rendered on iOS Safari (the player's phone): the hit
@@ -722,13 +782,14 @@ try{
      warp now lives in the WebGL pipeline itself — see
      WaveSystem below — so it works on every browser and
      every quality tier. -->
-<div id="vignette"></div>
+<!-- the wash sits under the controls and the HUD, on its own -->
+<div id="highFx"><div class="hfWarm"></div><div class="hfVig"></div></div>
+<div id="topFade"></div>
 
 <div id="hud">
-  <div id="highFx"><div class="hfWarm"></div><div class="hfVig"></div></div>
   <div id="crosshair"></div>
   <div id="carPlate">
-    <button id="plateClose" type="button" aria-label="Close car info">&times;</button>
+    <button id="plateClose" type="button" aria-label="Close car info"><svg class="ic"><use href="#iX"/></svg></button>
     <div class="bay" id="plateBay">Bay 3</div>
     <h2 id="plateName">Honda Civic</h2>
     <div class="spec" id="plateSpec"></div>
@@ -753,13 +814,13 @@ try{
   <div id="gunTap"></div>
   <div id="nitroHud"><div class="nLabel">Nitro</div><div id="nitroWrap"><div id="nitroBar"></div></div></div>
   <div id="speedo"><svg id="dial" viewBox="0 0 148 148" aria-hidden="true"><defs><linearGradient id="dialG" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#12a3f0"/><stop offset=".48" stop-color="#8fd424"/><stop offset=".78" stop-color="#ffb21a"/><stop offset="1" stop-color="#f4491e"/></linearGradient></defs>
-      <path class="dTrack" d="M31.6 116.4A60 60 0 1 1 116.4 116.4"/><path class="dRed" d="M133.8 69.7A60 60 0 0 1 116.4 116.4"/><path id="dialArc" d="M31.6 116.4A60 60 0 1 1 116.4 116.4"/><path class="dMin" d="M30.3 102.1L32.8 100.5M22.5 81.4L25.5 81.0M24.1 59.3L27.0 60.2M34.7 39.9L37.0 41.9M52.4 26.7L53.6 29.4M74.0 22.0L74.0 25.0M95.6 26.7L94.4 29.4M113.3 39.9L111.0 41.9M123.9 59.3L121.0 60.2M125.5 81.4L122.5 81.0M117.7 102.1L115.2 100.5"/><path class="dMaj" d="M37.2 110.8L41.8 106.2M25.3 92.2L31.4 89.9M22.1 70.3L28.6 70.8M28.4 49.1L34.1 52.2M42.8 32.4L46.7 37.6M62.9 23.2L64.3 29.5M85.1 23.2L83.7 29.5M105.2 32.4L101.3 37.6M119.6 49.1L113.9 52.2M125.9 70.3L119.4 70.8M122.7 92.2L116.6 89.9M110.8 110.8L106.2 106.2"/></svg><div id="speedMain"><span id="speedoNum">0</span><small><span id="speedoGear">N</span> km/h<span id="speedoHb">Handbrake</span></small></div>
+      <path class="dTrack" d="M31.6 116.4A60 60 0 1 1 116.4 116.4"/><path class="dRed" d="M133.8 69.7A60 60 0 0 1 116.4 116.4"/><path id="dialArc" d="M31.6 116.4A60 60 0 1 1 116.4 116.4"/><path class="dMin" d="M22.5 81.4L25.5 81.0M24.1 59.3L27.0 60.2M34.7 39.9L37.0 41.9M52.4 26.7L53.6 29.4M74.0 22.0L74.0 25.0M95.6 26.7L94.4 29.4M113.3 39.9L111.0 41.9M123.9 59.3L121.0 60.2M125.5 81.4L122.5 81.0"/><path class="dMaj" d="M25.3 92.2L31.4 89.9M22.1 70.3L28.6 70.8M28.4 49.1L34.1 52.2M42.8 32.4L46.7 37.6M62.9 23.2L64.3 29.5M85.1 23.2L83.7 29.5M105.2 32.4L101.3 37.6M119.6 49.1L113.9 52.2M125.9 70.3L119.4 70.8M122.7 92.2L116.6 89.9"/></svg><div id="speedMain"><span id="speedoNum">0</span><small><span id="speedoGear">N</span> km/h<span id="speedoHb">Handbrake</span></small></div>
     <div id="speedGauges">
     <div class="gaugeRow" id="engRow"><span class="gLabel">Eng</span><div class="gaugeWrap"><div class="gaugeBar" id="engBar"></div></div><span class="gPct" id="engPct">100%</span></div>
     <div class="gaugeRow" id="gasRow"><span class="gLabel">Gas</span><div class="gaugeWrap"><div class="gaugeBar" id="gasBar"></div></div><span class="gPct" id="gasPct">100%</span></div>
     </div>
   </div>
-  <div id="gtaHud"><div id="gtaClock">10:20</div><div id="gtaStars"><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span><span>&#9733;</span></div><div id="gtaMoney">$200</div></div>
+  <div id="gtaHud"><div id="gtaClock">10:20</div><div id="gtaStars"><span><svg class="ic"><use href="#iS"/></svg></span><span><svg class="ic"><use href="#iS"/></svg></span><span><svg class="ic"><use href="#iS"/></svg></span><span><svg class="ic"><use href="#iS"/></svg></span><span><svg class="ic"><use href="#iS"/></svg></span></div><div id="gtaMoney">$200</div></div>
   <canvas id="minimap" width="296" height="296"></canvas>
   <!-- purpose loop HUD (rep / shop). No task list: money work
        is discovered by walking up to it, never prompted. -->
@@ -769,7 +830,7 @@ try{
     <div id="loopBtns"><button id="loopShopBtn" type="button">Shop</button><button id="loopPhoneBtn" type="button">Phone</button></div>
   </div>
   <div id="phonePanel">
-    <button id="phoneClose" type="button" aria-label="Close phone">&times;</button>
+    <button id="phoneClose" type="button" aria-label="Close phone"><svg class="ic"><use href="#iX"/></svg></button>
     <div class="phHead">Auto Dream <span>Phone</span></div>
     <div class="phClock" id="phoneClock">10:20</div>
     <div class="phRow"><span>Cash</span><b id="phoneCash">$0</b></div>
@@ -778,16 +839,17 @@ try{
     <div class="phRow"><span>Driver</span><b id="phoneChar">Sackboy</b></div>
     <div class="phRow end"><span>Record</span><b id="phoneJobs">0 jobs</b></div>
     <button id="phoneRadioBtn" type="button">Radio · <span id="phoneRadio">Dreamwave FM</span></button>
+    <button id="phonePicBtn" type="button">Picture · <span id="phonePic">Auto</span></button>
     <div class="phRow solo"><span>Inventory</span><b id="phoneInv">Empty</b></div>
     <button id="phoneGunBtn" type="button" style="display:none">Pistol · <span id="phoneGunState">Put away</span></button>
     <div class="phFoot">Garage is safe. Northside is open all night.</div>
   </div>
   <div id="loopPanel">
-    <button id="loopClose" type="button" aria-label="Close">&times;</button>
+    <button id="loopClose" type="button" aria-label="Close"><svg class="ic"><use href="#iX"/></svg></button>
     <h2 id="loopPanelTitle">Modification <span>Shop</span></h2>
     <div class="lpSub" id="loopPanelSub"></div>
     <div id="loopBody"></div>
-    <div id="loopScrollCue">&#9662; Scroll</div>
+    <div id="loopScrollCue"><svg class="ic"><use href="#iD"/></svg> More below</div>
   </div>
 </div>
 
@@ -795,11 +857,11 @@ try{
   <div id="stick"><div id="stickKnob"></div></div>
   <button class="tbtn" id="btnRun" aria-pressed="false">Run</button>
   <button class="tbtn" id="btnGun" aria-pressed="false">Gun</button>
-  <button class="tbtn" id="btnTurnL" aria-label="Turn left">&#9664;</button>
-  <button class="tbtn" id="btnTurnR" aria-label="Turn right">&#9654;</button>
-  <button class="tbtn idle" id="btnInteract"><small id="btnInteractSmall">Interact</small><span id="btnInteractTxt">&mdash;</span></button>
-  <button class="tbtn driveBtn" id="btnSteerL" aria-label="Steer left">&#9664;</button>
-  <button class="tbtn driveBtn" id="btnSteerR" aria-label="Steer right">&#9654;</button>
+  <button class="tbtn" id="btnTurnL" aria-label="Turn left"><svg class="ic"><use href="#iL"/></svg></button>
+  <button class="tbtn" id="btnTurnR" aria-label="Turn right"><svg class="ic"><use href="#iR"/></svg></button>
+  <button class="tbtn idle" id="btnInteract"><small id="btnInteractSmall"></small><span id="btnInteractTxt">Interact</span></button>
+  <button class="tbtn driveBtn" id="btnSteerL" aria-label="Steer left"><svg class="ic"><use href="#iL"/></svg></button>
+  <button class="tbtn driveBtn" id="btnSteerR" aria-label="Steer right"><svg class="ic"><use href="#iR"/></svg></button>
   <button class="tbtn driveBtn" id="btnBrake">Brake</button>
   <button class="tbtn driveBtn" id="btnDrift">Drift</button>
   <button class="tbtn driveBtn" id="btnGas">Gas</button>
@@ -851,7 +913,7 @@ try{
       </ul>
       <div id="menuPanel"></div>
     </div>
-    <div class="menuFoot"><span><span class="fb">&#9650;&#9660;</span> Move</span><span><span class="fb">&#10005;</span> Select</span><span><span class="fb">&#9719;</span> Back</span><span id="menuStatus">Warming up…</span></div>
+    <div class="menuFoot"><span><span class="fb"><svg class="ic"><use href="#iU"/></svg><svg class="ic"><use href="#iD"/></svg></span> Move</span><span><span class="fb"><svg class="ic"><use href="#iX"/></svg></span> Select</span><span><span class="fb"><svg class="ic"><use href="#iO"/></svg></span> Back</span><span id="menuStatus">Warming up…</span></div>
   </div>
   <div id="charScr" class="hidden">
     <div class="charHead">Choose your <span>character</span></div>
@@ -860,17 +922,18 @@ try{
       <button class="charCard sel" data-char="sack" type="button"><span class="cName">Sackboy</span><span class="cTag">Knit · Button eyes · Stitched smile</span></button>
       <button class="charCard" data-char="pika" type="button"><span class="cName">Pikachu</span><span class="cTag">Electric · Red cheeks · Big energy</span></button>
     </div>
-    <div id="charFoot"><span class="fb">&#9664;&#9654;</span> Choose &nbsp;<span class="fb">&#10005;</span> Play</div>
+    <div id="charFoot"><span class="pad"><span class="fb"><svg class="ic"><use href="#iL"/></svg><svg class="ic"><use href="#iR"/></svg></span> Choose &nbsp;<span class="fb"><svg class="ic"><use href="#iX"/></svg></span> Play</span><span class="tap">Tap one to play</span></div>
   </div>
 </div>
 
-<div id="errBox"><span id="errMsg"></span><button id="errClose" type="button" aria-label="Dismiss">&times;</button></div>
+<div id="gfxVeil" role="status"><i></i><span>Bringing the picture back</span><button type="button">Start it again</button></div>
+<div id="errBox"><span id="errMsg"></span><button id="errClose" type="button" aria-label="Dismiss"><svg class="ic"><use href="#iX"/></svg></button></div>
 
 <script src="assets/three.min.js"></script>
-<script src="assets/aero-kit.js"></script>
-<script src="assets/remaster-kit-7.js"></script>
-<script src="assets/remaster-props-7.js"></script>
-<script src="assets/vehicle-generator.js"></script>
+<script src="assets/aero-kit-8.js"></script>
+<script src="assets/remaster-kit-8.js"></script>
+<script src="assets/remaster-props-8.js"></script>
+<script src="assets/vehicle-generator-2.js"></script>
 <script src="assets/meshopt_decoder.js"></script>
 <script src="assets/postprocessing.min.js"></script>
 <script>
@@ -933,7 +996,7 @@ window.addEventListener('unhandledrejection',function(e){ ErrorGuard.report(e.re
 var AssetSystem=(function(){
   var MAXC=(('ontouchstart' in window)||navigator.maxTouchPoints>0)?2:3;
   var active=0, queue=[], cache={}, pending={}, done=0, failed=0, deduped=0, capsApplied=0, installed=false, rawLoad=null;
-  function capFor(url){ return /decor\.glb/.test(url)?512:1024; }
+  function capFor(url){ return /decor\.glb|prius\.glb/.test(url)?512:1024; }
   function resizeTex(tex,cap,seen){
     var img=tex&&tex.image; if(!img||!img.width||!img.height) return;
     if(Math.max(img.width,img.height)<=cap){ if(tex.anisotropy>4) tex.anisotropy=4; return; }
@@ -954,7 +1017,7 @@ var AssetSystem=(function(){
     root.traverse(function(o){
       if(!o.material) return;
       (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){
-        for(var k in m){ var v=m[k]; if(v&&v.isTexture) resizeTex(v,cap,seen); }
+        for(var k in m){ var v=m[k]; if(v&&v.isTexture) resizeTex(v,/^bolt$/.test(m.name)?256:cap,seen); } // wheel nuts came with a picture as big as the car's
       });
     });
   }
@@ -989,6 +1052,53 @@ var AssetSystem=(function(){
       g.computeBoundingBox(); g.computeBoundingSphere(); o.boundingBox=null; o.boundingSphere=null; o.skeleton=a;
     });
   }
+  /* ...and once all parts hang on one skeleton in one space, they can be one
+     mesh: Pikachu was seventeen trips to the graphics chip, twice that with
+     a second one on the pavement. His eleven tiny pictures (8 to 64 pixels)
+     go side by side onto one, each with its edge repeated as far as the part
+     reaches past it, so every pixel lands where it did. */
+  function fuseSkins(root){
+    var L=[], ref=null; root.traverse(function(o){ if(o.isSkinnedMesh) L.push(o); });
+    L=L.filter(function(o){ var m=o.material, g=o.geometry; if(!ref) ref=o;
+      return o.skeleton===ref.skeleton&&o.parent===ref.parent&&o.matrix.equals(ref.matrix)&&o.bindMatrix.equals(ref.bindMatrix)&&!Array.isArray(m)&&m.type==='MeshStandardMaterial'&&!m.transparent&&!m.alphaTest&&!m.normalMap&&!m.emissiveMap&&!m.roughnessMap&&
+        !m.metalnessMap&&!m.aoMap&&!m.vertexColors&&m.roughness===ref.material.roughness&&m.metalness===ref.material.metalness&&m.emissive.getHex()===0&&g.attributes.normal&&g.attributes.uv&&!Object.keys(g.morphAttributes||{}).length&&
+        (!m.map||(m.map.image&&m.map.image.width<=128&&m.map.image.height<=128&&!m.map.flipY&&m.map.wrapS===THREE.ClampToEdgeWrapping&&m.map.wrapT===THREE.ClampToEdgeWrapping&&m.map.magFilter===THREE.NearestFilter)); });
+    if(L.length<4) return 0;
+    var SZ=256, x=0, y=0, rowH=0, page=new Uint8Array(SZ*SZ*4), nv=0, ni=0, cv=document.createElement('canvas'), cg=cv.getContext('2d',{willReadFrequently:true}), tiles;
+    tiles=L.map(function(o){
+      var m=o.material, u=o.geometry.attributes.uv, W=1, H=1, src=null, u0=0, u1=1, v0=0, v1=1, i;
+      if(m.map){ W=m.map.image.width; H=m.map.image.height; cv.width=W; cv.height=H; cg.drawImage(m.map.image,0,0); src=cg.getImageData(0,0,W,H).data;
+        u0=v0=1e9; u1=v1=-1e9; for(i=0;i<u.count;i++){ u0=Math.min(u0,u.getX(i)); u1=Math.max(u1,u.getX(i)); v0=Math.min(v0,u.getY(i)); v1=Math.max(v1,u.getY(i)); } }
+      return {o:o,W:W,H:H,src:src,x0:Math.floor(u0*W)-1,x1:Math.ceil(u1*W)+1,y0:Math.floor(v0*H)-1,y1:Math.ceil(v1*H)+1,flat:!src};
+    }).sort(function(a,b){ return (b.y1-b.y0)-(a.y1-a.y0); });
+    for(var k=0;k<tiles.length;k++){
+      var t=tiles[k], w=t.x1-t.x0, h=t.y1-t.y0; if(w>SZ||h>SZ) return 0;
+      if(x+w>SZ){ x=0; y+=rowH; rowH=0; } if(y+h>SZ) return 0; t.x=x; t.y=y; x+=w; rowH=Math.max(rowH,h);
+      var c=t.o.material.color.clone().convertLinearToSRGB(), cc=[Math.round(c.r*255),Math.round(c.g*255),Math.round(c.b*255)];
+      for(var py=0;py<h;py++) for(var px=0;px<w;px++){ var d=((t.y+py)*SZ+t.x+px)*4;
+        if(t.flat){ page[d]=cc[0]; page[d+1]=cc[1]; page[d+2]=cc[2]; }
+        else{ var s=(Math.min(t.H-1,Math.max(0,t.y0+py))*t.W+Math.min(t.W-1,Math.max(0,t.x0+px)))*4; page[d]=t.src[s]; page[d+1]=t.src[s+1]; page[d+2]=t.src[s+2]; }
+        page[d+3]=255; }
+      var g=t.o.geometry; nv+=g.attributes.position.count*(t.o.material.side===THREE.DoubleSide?2:1); ni+=(g.index?g.index.count:g.attributes.position.count)*(t.o.material.side===THREE.DoubleSide?2:1);
+    }
+    var PO=new Float32Array(nv*3), NO=new Float32Array(nv*3), UV=new Float32Array(nv*2), SI=new Uint8Array(nv*4), SW=new Float32Array(nv*4), IX=new Uint16Array(ni), vo=0, io=0, v=new THREE.Vector3(), q=new THREE.Vector4();
+    if(nv>65535||ref.skeleton.bones.length>255) return 0;
+    tiles.forEach(function(t){ // a part with two faces goes in twice, the second time inside out
+      (t.o.material.side===THREE.DoubleSide?[1,-1]:[1]).forEach(function(face){
+        var g=t.o.geometry, a=g.attributes, n=a.position.count, ix=g.index, cnt=ix?ix.count:n, i, j;
+        for(i=0;i<n;i++){ j=vo+i; v.fromBufferAttribute(a.position,i); PO[j*3]=v.x; PO[j*3+1]=v.y; PO[j*3+2]=v.z; v.fromBufferAttribute(a.normal,i).multiplyScalar(face); NO[j*3]=v.x; NO[j*3+1]=v.y; NO[j*3+2]=v.z;
+          UV[j*2]=(t.x+(t.flat?1.5:a.uv.getX(i)*t.W-t.x0))/SZ; UV[j*2+1]=(t.y+(t.flat?1.5:a.uv.getY(i)*t.H-t.y0))/SZ;
+          q.fromBufferAttribute(a.skinIndex,i); SI[j*4]=q.x; SI[j*4+1]=q.y; SI[j*4+2]=q.z; SI[j*4+3]=q.w; q.fromBufferAttribute(a.skinWeight,i); SW[j*4]=q.x; SW[j*4+1]=q.y; SW[j*4+2]=q.z; SW[j*4+3]=q.w; }
+        for(i=0;i<cnt;i+=3){ var i0=ix?ix.getX(i):i, i1=ix?ix.getX(i+1):i+1, i2=ix?ix.getX(i+2):i+2; IX[io++]=i0+vo; IX[io++]=(face>0?i1:i2)+vo; IX[io++]=(face>0?i2:i1)+vo; }
+        vo+=n;
+      });
+    });
+    var G=new THREE.BufferGeometry(); G.setAttribute('position',new THREE.BufferAttribute(PO,3)); G.setAttribute('normal',new THREE.BufferAttribute(NO,3)); G.setAttribute('uv',new THREE.BufferAttribute(UV,2)); G.setAttribute('skinIndex',new THREE.BufferAttribute(SI,4)); G.setAttribute('skinWeight',new THREE.BufferAttribute(SW,4)); G.setIndex(new THREE.BufferAttribute(IX,1)); G.computeBoundingSphere(); G.computeBoundingBox();
+    var tex=new THREE.DataTexture(page,SZ,SZ,THREE.RGBAFormat,THREE.UnsignedByteType); tex.colorSpace=THREE.SRGBColorSpace; tex.magFilter=tex.minFilter=THREE.NearestFilter; tex.needsUpdate=true;
+    var M=ref.material.clone(); M.map=tex; M.color.setRGB(1,1,1); M.side=THREE.FrontSide; M.name='figure'; M.needsUpdate=true;
+    var out=new THREE.SkinnedMesh(G,M); out.name='figure'; out.position.copy(ref.position); out.quaternion.copy(ref.quaternion); out.scale.copy(ref.scale); out.bindMode=ref.bindMode; out.bind(ref.skeleton,ref.bindMatrix); ref.parent.add(out);
+    L.forEach(function(o){ o.parent.remove(o); }); return L.length;
+  }
   function shareSkeletons(root){
     var kept=[];
     root.traverse(function(o){
@@ -1010,6 +1120,31 @@ var AssetSystem=(function(){
       return {scene:scene,animations:gltf.animations||[],asset:gltf.asset,cameras:gltf.cameras||[],scenes:gltf.scenes||[],userData:gltf.userData||{}};
     }catch(e){ return gltf; }
   }
+  /* Pictures inside a model file used to arrive as ImageBitmaps. An iPhone
+     keeps those in its graphics process, so whenever iOS takes the graphics
+     memory back (another app, a locked screen) they come back empty and
+     every textured part turns black: a black S15, a Pikachu without a face.
+     A plain <img> keeps its own small file in the page and can be drawn
+     again at any time. It is decoded before the model is handed over, so
+     the first frame that needs it does not stop to do it. */
+  function plainPictures(){
+    var parse=THREE.GLTFLoader.prototype.parse;
+    THREE.GLTFLoader.prototype.parse=function(){
+      if(!this._plainPictures){ this._plainPictures=true;
+        this.register(function(parser){
+          var tl=new THREE.TextureLoader(parser.options.manager); tl.setCrossOrigin(parser.options.crossOrigin||'anonymous');
+          parser.textureLoader={load:function(url,ok,progress,bad){
+            return tl.load(url,function(t){
+              var im=t.image, went=false, go=function(){ if(went) return; went=true; ok(t); };
+              if(im&&im.decode){ im.decode().then(go,go); setTimeout(go,1500); } else go();
+            },progress,bad);
+          }};
+          return {name:'AUTO_DREAM_plain_pictures'};
+        });
+      }
+      return parse.apply(this,arguments);
+    };
+  }
   function finish(){ active--; pump(); }
   function succeed(group,gltf){
     /* cache a PRISTINE clone, never the delivered original:
@@ -1019,7 +1154,8 @@ var AssetSystem=(function(){
        arrived wheel-less — Collin's cop cars with no wheels
        (2026-12-24). First caller keeps the original; everyone
        else clones the untouched copy. */
-    try{ if(hasSkin(gltf.scene)) unifySkins(gltf.scene); }catch(e){ /* the figure still works with its own copies */ }
+    try{ if(hasSkin(gltf.scene)){ unifySkins(gltf.scene); fuseSkins(gltf.scene); } }catch(e){ ErrorGuard.report(e,'figure'); /* it still works in parts */ }
+    try{ RemasterKit.tidy(gltf.scene); }catch(e){}
     var pristine=clone(gltf);
     cache[group.url]=pristine; delete pending[group.url]; done+=group.jobs.length;
     var outs=group.jobs.map(function(job,i){ return i===0?gltf:clone(pristine); });
@@ -1075,6 +1211,7 @@ var AssetSystem=(function(){
       // three's signature is load(url, onLoad, onProgress, onError) — every
       // caller in the game uses it, so the patch preserves it exactly
       THREE.GLTFLoader.prototype.load=function(url,onLoad,onProgress,onError){ enqueue(this,url,onLoad,onError,onProgress); };
+      plainPictures();
     },
     evict:function(url){ if(cache[url]){ delete cache[url]; return true; } return false; },
     isCached:function(url){ return !!cache[url]; },
@@ -1102,12 +1239,12 @@ var WorldSystem=(function(){
       for(var i=0;i<scene.children.length;i++){
         var o=scene.children[i];
         if(o.userData&&o.userData.keepHidden){ if(o.visible) o.visible=false; continue; }
-        if(o.isAmbientLight||o.isHemisphereLight||(o.userData&&o.userData.zone==='global')){ if(!o.visible) o.visible=true; continue; }
-        var oz=(o.position&&o.position.z<-20)?'apartment':'garage';
-        /* lamps in this zone belong to the light pool. Switching them all
+        /* lamps belong to the light pool (LowEndSystem). Switching them
            back on here twice a second had the pool and the zone rule
            rebuilding shaders at each other */
-        if(o.isPointLight){ if(oz!==zone&&o.visible) o.visible=false; continue; }
+        if(o.isPointLight) continue;
+        if(o.isAmbientLight||o.isHemisphereLight||(o.userData&&o.userData.zone==='global')){ if(!o.visible) o.visible=true; continue; }
+        var oz=(o.position&&o.position.z<-20)?'apartment':'garage';
         var vis=(oz===zone);
         if(o.visible!==vis) o.visible=vis;
       }
@@ -1160,20 +1297,23 @@ var SimulationSystem=(function(){
 })();
 
 /* ---- PerfSystem: rolling frame metrics with no per-frame
-   allocation. Windows are 1.5 s; QualitySystem consumes them. */
+   allocation. Windows are 1.5 s; QualitySystem consumes them.
+   A window also says whether its frames came in an even beat of
+   1/30 s: that is what a phone in Low Power Mode does, and no
+   smaller picture will make it go any faster. ---- */
 var PerfSystem=(function(){
-  var frames=0,total=0,worst=0,long50=0,long100=0,lastFps=0,winStart=0,winFrames=0,winLong=0;
+  var frames=0,total=0,worst=0,long50=0,long100=0,lastFps=0,winStart=0,winFrames=0,winLong=0,winThird=0;
   return {
-    begin:function(now){ winStart=now; winFrames=0; winLong=0; },
+    begin:function(now){ winStart=now; winFrames=0; winLong=0; winThird=0; },
     frame:function(now,dtMs){
       frames++; total+=dtMs; if(dtMs>worst) worst=dtMs;
       if(dtMs>50) long50++; if(dtMs>100) long100++;
-      winFrames++; if(dtMs>50) winLong++;
+      winFrames++; if(dtMs>50) winLong++; if(dtMs>29&&dtMs<38) winThird++;
     },
     window:function(now){
       var el=now-winStart; if(el<1500) return null;
-      var r={fps:winFrames/(el/1000),longRatio:winFrames?winLong/winFrames:0,frames:winFrames};
-      winStart=now; winFrames=0; winLong=0; lastFps=r.fps; return r;
+      var r={fps:winFrames/(el/1000),longRatio:winFrames?winLong/winFrames:0,frames:winFrames,evenThirty:winFrames>20&&winThird/winFrames>0.86};
+      winStart=now; winFrames=0; winLong=0; winThird=0; lastFps=r.fps; return r;
     },
     stats:function(){ return {frames:frames,avgMs:frames?Math.round(total/frames*10)/10:0,worstMs:Math.round(worst),long50:long50,long100:long100,fps:Math.round(lastFps*10)/10}; }
   };
@@ -1184,14 +1324,29 @@ var PerfSystem=(function(){
    render module at the bottom of boot, so this system never
    touches game content. Steps down fast (one bad window, two
    tiers under 14 fps), back up only after four consecutive
-   stable windows, with a cooldown after every change. */
+   stable windows, with a cooldown after every change. A tier
+   that was tried and did not hold is left alone for a while,
+   so the picture never see-saws between two of them. A phone
+   whose screen itself runs at 30 (Low Power Mode) is judged
+   against 30: see DynRes, which finds that out. */
 var QualitySystem={
   tier:'balanced',
   rank:{minimal:0,lean:1,balanced:2,full:3},
   order:['minimal','lean','balanced','full'],
-  cooldownUntil:0, goodWindows:0, applyFn:null, batteryCap:null, changes:0,
+  cooldownUntil:0, goodWindows:0, applyFn:null, batteryCap:null, changes:0, cap30:false,
+  _roseAt:-1e9, _bans:{}, _banFor:60000, pin:null, choice:'Auto', CHOICES:{Auto:null,High:'full',Balanced:'balanced',Low:'lean'},
+  /* the player's own choice, kept between visits: the tier then stays put
+     and only the sharpness still follows the frame rate */
+  choose:function(name){
+    if(!(name in this.CHOICES)) name='Auto';
+    this.choice=name; this.pin=this.CHOICES[name]; this._bans={};
+    try{ localStorage.setItem('autodream-picture',name); }catch(e){}
+    if(this.pin) this.setTier(this.pin,'menu'); else this.rest(2000);
+  },
+  recall:function(){ try{ var n=localStorage.getItem('autodream-picture'); if(n&&n in this.CHOICES){ this.choice=n; this.pin=this.CHOICES[n]; } }catch(e){} },
+  next:function(){ var l=Object.keys(this.CHOICES); this.choose(l[(l.indexOf(this.choice)+1)%l.length]); return this.choice; },
   setApply:function(fn){ this.applyFn=fn; },
-  applyCurrent:function(){ if(this.applyFn){ try{ this.applyFn(this.tier,'boot'); }catch(e){ ErrorGuard.report(e,'quality'); } } },
+  applyCurrent:function(reason){ if(this.applyFn){ try{ this.applyFn(this.tier,reason||'boot'); }catch(e){ ErrorGuard.report(e,'quality'); } } },
   setTier:function(name,reason){
     if(!this.rank.hasOwnProperty(name)||name===this.tier) return false;
     this.tier=name; this.changes++;
@@ -1199,20 +1354,23 @@ var QualitySystem={
     if(this.applyFn){ try{ this.applyFn(name,reason||''); }catch(e){ ErrorGuard.report(e,'quality'); } }
     return true;
   },
+  rest:function(ms){ this.cooldownUntil=Math.max(this.cooldownUntil,performance.now()+ms); this.goodWindows=0; },
   stepDown:function(reason){
-    var r=this.rank[this.tier];
+    var r=this.rank[this.tier], now=performance.now();
+    if(now-this._roseAt<30000){ this._bans[this.tier]=now+this._banFor; this._banFor=Math.min(600000,this._banFor*2); }
     if(r>0) this.setTier(this.order[r-1],reason||'step-down');
   },
   stepUp:function(reason){
-    var r=this.rank[this.tier], cap=this.batteryCap?this.rank[this.batteryCap]:3;
-    if(r<3&&r<cap) this.setTier(this.order[r+1],reason||'step-up');
+    var r=this.rank[this.tier], cap=this.batteryCap?this.rank[this.batteryCap]:3, now=performance.now();
+    if(r<3&&r<cap&&!(this._bans[this.order[r+1]]>now)){ this._roseAt=now; this.setTier(this.order[r+1],reason||'step-up'); }
   },
   evaluate:function(win,now){
     if(!win) return;
     if(now<this.cooldownUntil){ if(win.fps<20) this.goodWindows=0; return; }
+    if(this.pin&&win.fps>8) return;
     if(win.fps<14){ this.goodWindows=0; this.stepDown('fps<14'); this.stepDown('fps<14'); return; }
-    if(win.fps<26||win.longRatio>0.18){ this.goodWindows=0; this.stepDown('fps<26'); return; }
-    if(win.fps>52&&win.longRatio<0.03){ this.goodWindows++; if(this.goodWindows>=4) this.stepUp('stable>52fps'); }
+    if(win.fps<(this.cap30?21:26)||win.longRatio>0.18){ this.goodWindows=0; this.stepDown('fps<26'); return; }
+    if(win.fps>(this.cap30?28.5:52)&&win.longRatio<0.03){ this.goodWindows++; if(this.goodWindows>=4) this.stepUp('stable>52fps'); }
     else this.goodWindows=0;
   }
 };
@@ -1266,11 +1424,13 @@ window.__GARAGE_PERF__={ snapshot:function(){ return MemorySystem.snapshot(null)
    (1) LIGHT POOL — the city carries ~25 point lights and three
        evaluates every visible one for every fragment, even the
        ones 150 m away whose distance cutoff already zeroes
-       them. Only the nearest N stay visible (N by tier, full
-       tier = all of them, untouched). A light beyond its own
-       distance contributes exactly 0, so hiding it is visually
-       identical; the kept count is constant per tier so the
-       shader never recompiles mid-drive.
+       them. Only the nearest eight stay visible. A light beyond
+       its own distance contributes exactly 0, so hiding it is
+       visually identical. The count is part of every shader, so
+       it is the same eight on every tier and in every room (unlit
+       stand-ins make up the number where there are fewer): nothing
+       is rebuilt mid-drive, at the apartment door or when the
+       quality changes.
    (2) DISTANCE CULL — static groups beyond a tier radius stop
        drawing (full tier radius sits past the camera far plane,
        so full quality is pixel-identical). Hysteresis on the
@@ -1285,14 +1445,19 @@ window.__GARAGE_PERF__={ snapshot:function(){ return MemorySystem.snapshot(null)
    and the menu HIGH/BALANCED/LOW choice overrides all of it. */
 var LowEndSystem=(function(){
   var detected=false, reasons=[];
+  /* every iPhone and iPad reports four cores, the newest ones too (Safari
+     hides the real number), so there the count says nothing: the measured
+     frame rate decides alone. Counting it used to start a brand-new phone
+     in the blurry tiers meant for the weakest ones. */
   try{
+    var apple=/iP(hone|od|ad)/.test(navigator.userAgent)||(/Mac/.test(navigator.platform||'')&&navigator.maxTouchPoints>1);
     if(navigator.deviceMemory&&navigator.deviceMemory<=3){ detected=true; reasons.push('deviceMemory='+navigator.deviceMemory); }
-    if(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4){ detected=true; reasons.push('cores='+navigator.hardwareConcurrency); }
+    if(!apple&&navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4){ detected=true; reasons.push('cores='+navigator.hardwareConcurrency); }
   }catch(e){}
   /* the top tier used to keep ALL of them (31): each one is maths in
      every lit pixel on screen, and past its own reach a light adds
-     exactly nothing. Twelve covers every light that can reach you. */
-  var LIGHT_CAP={full:12,balanced:10,lean:8,minimal:6};
+     exactly nothing. Eight covers every light that can reach you. */
+  var LIGHT_CAP=8, spare=[];
   var CULL_R={full:185,balanced:160,lean:135,minimal:105};
   var lights=[], keptLights={}, lightTotal=0, lastLightScan=0, lastPool=0, lastZone='';
   var cands=[], candSet=(typeof WeakSet!=='undefined')?new WeakSet():null;
@@ -1303,8 +1468,18 @@ var LowEndSystem=(function(){
   function ready(){ return !!(scene&&camera&&window.THREE); }
   function scanLights(now){
     lastLightScan=now; lights=[];
-    scene.traverse(function(o){ if(o.isPointLight) lights.push(o); });
+    scene.traverse(function(o){ if(o.isPointLight&&!o.userData.spare) lights.push(o); });
     lightTotal=lights.length;
+  }
+  /* right before every picture: exactly eight lamps, lit or not */
+  function level(){
+    if(!ready()) return;
+    if(!lights.length) poolLights(performance.now());
+    var n=0, i, o;
+    for(i=0;i<lights.length;i++){ o=lights[i].userData.always; if(o&&!lights[i].visible&&(typeof o!=='function'||o())){ lastPool=-1e9; poolLights(performance.now()); break; } } // a muzzle flash cannot wait its turn
+    for(i=0;i<lights.length;i++){ for(o=lights[i];o&&o.visible;o=o.parent); if(!o) n++; }
+    while(spare.length<LIGHT_CAP){ o=new THREE.PointLight(0xffffff,0,0.01); o.position.set(0,-60,0); o.userData.spare=true; o.userData.zone='global'; scene.add(o); spare.push(o); }
+    for(i=0;i<LIGHT_CAP;i++) if(spare[i].visible!==(i<LIGHT_CAP-n)) spare[i].visible=i<LIGHT_CAP-n;
   }
   function poolLights(now){
     if(!ready()) return;
@@ -1313,13 +1488,14 @@ var LowEndSystem=(function(){
     if(now-lastPool<450&&zone===lastZone) return; // a new room gets its lights at once
     lastPool=now; lastZone=zone;
     if(!_v) _v=new THREE.Vector3();
-    var cap=LIGHT_CAP[tier()]||14;
+    var cap=LIGHT_CAP;
     var scored=[];
     for(var i=0;i<lights.length;i++){
       var L=lights[i];
       L.getWorldPosition(_v);
       var lz=_v.z<-20?'apartment':'garage';
-      if(lz!==zone){ continue; } // WorldSystem owns the other zone
+      var first=L.userData.always; if(typeof first==='function') first=first();
+      if(lz!==zone&&!first){ if(L.visible) L.visible=false; continue; }
       var dx=_v.x-camera.position.x, dy=_v.y-camera.position.y, dz=_v.z-camera.position.z;
       var d=Math.sqrt(dx*dx+dy*dy+dz*dz);
       /* score: how much this light can matter here. Inside its
@@ -1328,7 +1504,7 @@ var LowEndSystem=(function(){
       var reach=L.distance>0?L.distance:60;
       /* a lamp that is off gives its place to one that is on; the flash
          of a gunshot keeps a place of its own */
-      var score=L.userData.always?-9:d/reach-(keptLights[L.uuid]?0.18:0)+(L.intensity<=0?6:0);
+      var score=first?-9:d/reach-(keptLights[L.uuid]?0.18:0)+(L.intensity<=0?6:0);
       scored.push({L:L,score:score});
     }
     scored.sort(function(a,b){ return a.score-b.score; });
@@ -1353,13 +1529,17 @@ var LowEndSystem=(function(){
         if(n.isSkinnedMesh||n.isPointLight||n.isSpotLight) bad=true;
       });
       if(bad||!meshes) return;
-      try{ _box.setFromObject(o,true); }catch(e){ return; }
+      /* measured once, by its parts' boxes. This used to go through every
+         corner of the biggest pieces of town again every eight seconds,
+         because those were turned away without being remembered: a hitch
+         you could set a clock by */
+      try{ _box.setFromObject(o); }catch(e){ return; }
       if(!isFinite(_box.min.x)||_box.isEmpty()) return;
+      if(candSet) candSet.add(o);
       _box.getCenter(_c);
       var size=_box.getSize(new THREE.Vector3());
       var radius=Math.sqrt(size.x*size.x+size.z*size.z)/2;
       if(radius>55) return; // city-spanning group: instanced/merged already, frustum owns it
-      if(candSet) candSet.add(o);
       cands.push({o:o,cx:_c.x,cz:_c.z,r:radius,px:o.position.x,pz:o.position.z,
         moved:false,hidden:false,top:o.parent===scene});
     }
@@ -1433,6 +1613,7 @@ var LowEndSystem=(function(){
     detected:function(){ return detected; },
     noteGpu:function(maxTex){ if(maxTex&&maxTex<=4096){ detected=true; reasons.push('maxTexture='+maxTex); } },
     cosmeticHalfRate:function(){ var t=tier(); return t==='lean'||t==='minimal'; },
+    level:level,
     update:function(now){ try{ poolLights(now); cull(now); shadowGate(now); }catch(e){ this._err=String(e&&e.message||e); } },
     visibleStats:function(){
       var meshes=0,tris=0,lightsOn=0;
@@ -2210,7 +2391,7 @@ var BootReady={
     var went=false, go=function(){ if(went) return; went=true; self._warmed(); };
     try{
       if(!softwareGL&&renderer&&scene&&camera&&renderer.compileAsync){
-        renderer.compileAsync(scene,camera).then(go,go);
+        shadersReady().then(go,go);
         setTimeout(go,9000);
       } else go();
     }catch(e){ ErrorGuard.report(e,'warmup'); go(); }
@@ -2222,7 +2403,7 @@ var BootReady={
       if(typeof ShopView!=='undefined'&&ShopView) ShopView.release();
       /* A few real frames through the pipeline so the first
          compiled programs are actually exercised. */
-      if(!softwareGL&&renderer.render){ renderer.render(scene,camera); renderer.render(scene,camera); }
+      if(!softwareGL&&renderer.render){ WaveSystem.render(performance.now()/1000); WaveSystem.render(performance.now()/1000); }
     }catch(e){ ErrorGuard.report(e,'warmup'); }
     this.warmupDone=true;
     this.phase='probe';
@@ -2258,7 +2439,7 @@ var BootReady={
     var tier;
     if(softwareGL) tier='minimal';
     else if(fps>=50) tier='full';
-    else if(fps>=30) tier='balanced';
+    else if(fps>=27) tier='balanced'; // a phone in Low Power Mode never shows more than 30, however easy the work
     else if(fps>=20) tier='lean';
     else tier='minimal';
     /* Never pick above the battery ceiling, and never force a
@@ -2266,14 +2447,12 @@ var BootReady={
     try{
       var cap=QualitySystem.batteryCap?QualitySystem.rank[QualitySystem.batteryCap]:3;
       if(QualitySystem.rank[tier]>cap) tier=QualitySystem.order[cap];
+      if(QualitySystem.pin) tier=QualitySystem.pin;
       QualitySystem.setTier(tier,'boot-probe');
     }catch(e){ ErrorGuard.report(e,'boot-probe'); }
     this.phase='ready'; this.gameReady=true;
     setTimeout(function(){ /* the top tier draws through the post chain, which needs its own set of shaders */
-      if(softwareGL||!renderer.compile) return;
-      var old=renderer.getRenderTarget();
-      try{ if(composer&&composer.inputBuffer) renderer.setRenderTarget(composer.inputBuffer); renderer.compile(scene,camera); }catch(e){ ErrorGuard.report(e,'warmup-tier'); }
-      renderer.setRenderTarget(old);
+      if(!GfxGuard.busy()) shadersReady();
     },700);
   },
   /* Safety net: if the probe never completes (hidden tab, throttled
@@ -2304,7 +2483,7 @@ setTimeout(function(){ if(!BootReady.gameReady){ BootReady.phase='ready'; BootRe
 
 /* ================= THREE SETUP ================= */
 var canvas=document.getElementById('scene');
-var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true,powerPreference:'high-performance'});
+var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:false,powerPreference:'high-performance'}); // edges are smoothed in the pictures the scene is really drawn into (WaveSystem, buildComposer); the screen's own smoothing cost a phone 50 MB for nothing
 var touchDev=(('ontouchstart' in window)||navigator.maxTouchPoints>0);
 renderer.setPixelRatio(touchDev?1:Math.min(window.devicePixelRatio||1,1.25));
 renderer.shadowMap.enabled=true;
@@ -2341,6 +2520,12 @@ scene.fog=new THREE.Fog(0x9aa5ae,9e3,1e4); // parked out of sight: only foggy we
    town alike; distance now reads from the sky dome, the
    skyline tints and the background slate alone. */
 
+/* Puffs, sparks, tracers and the like live in here. As loose pieces of the
+   scene, the zone switch kept waking all hundred and fifty of them twice a
+   second: drawn as nothing at best, and as an orange ball under the Civic on
+   the character screen. In a group of their own only their owners decide. */
+var FX=new THREE.Group(); FX.name='fx'; FX.userData.zone='global'; scene.add(FX);
+
 var camera=new THREE.PerspectiveCamera(72,1,0.05,80);
 LowEndSystem.bind(scene,camera,renderer);
 
@@ -2370,7 +2555,7 @@ var amb=new THREE.AmbientLight(0xf4fbff,0.15); scene.add(amb);
    the cars keep their shine from the HDRI reflections, which do
    not depend on this light at all. */
 var keySpot=new THREE.SpotLight(0xf6fcff,22,32,0.95,0.55,1.6);
-keySpot.position.set(0,5.08,2.5); keySpot.castShadow=true; // below the roof slab, which casts the sun's shadow
+keySpot.position.set(0,5.08,2.5); keySpot.castShadow=true; keySpot.shadow.autoUpdate=false; // below the roof slab, which casts the sun's shadow
 /* Shadow pass tuned after the Civic's "weird shadows" report: the old
    1024px map spread over the whole 26 m garage put ~4 cm texels on the
    cars, so shadow edges crawled and acne-patched as the camera moved.
@@ -2381,6 +2566,7 @@ keySpot.position.set(0,5.08,2.5); keySpot.castShadow=true; // below the roof sla
 keySpot.shadow.mapSize.set(2048,2048); keySpot.shadow.bias=-0.00015; keySpot.shadow.normalBias=0.055;
 keySpot.shadow.camera.near=1.5; keySpot.shadow.camera.far=22;
 keySpot.target.position.set(0,0,-2); scene.add(keySpot); scene.add(keySpot.target);
+keySpot.userData.zone='global'; // dark in the apartment (see aimSun), but still there: the number of lamps is part of every shader
 [-5,5].forEach(function(x){
   // 85 -> 55 in v14 pass 3: these hang ~4.5 m over the bays — at
   // 85 they were the last source still blowing highlights out over
@@ -2404,12 +2590,14 @@ function buildComposer(){
     var PP=window.POSTPROCESSING;
     var c=new PP.EffectComposer(renderer,{frameBufferType:THREE.HalfFloatType,multisampling:0});
     c.addPass(new PP.RenderPass(scene,camera));
-    c.addPass(new PP.EffectPass(camera,
+    var swell=WaveSystem.fx=new PP.Effect('SwellEffect','uniform float uAmp,uSwell;\n'+SWELL_GLSL+'\nvoid mainUv(inout vec2 uv){ uv=swell(uv,uAmp,uSwell); }',
+      {uniforms:new Map([['uAmp',new THREE.Uniform(0)],['uSwell',new THREE.Uniform(0)]])});
+    c.addPass(new PP.EffectPass(camera, swell,
       // threshold raised 0.85 -> 0.92: skin highlights under the old
       // threshold bloomed into white glow; the neon signs and tubes
       // sit far above 0.92 and still bloom
-      new PP.BloomEffect({mipmapBlur:true,intensity:0.42,luminanceThreshold:1.35,luminanceSmoothing:0.35,radius:0.74}), // white walls in full sun sit just under this
-      new PP.HueSaturationEffect({saturation:0.08}),
+      new PP.BloomEffect({mipmapBlur:true,levels:6,intensity:0.42,luminanceThreshold:1.35,luminanceSmoothing:0.35,radius:0.74}), // white walls in full sun sit just under this
+      new PP.Effect('GradeEffect',GRADE_GLSL+'\nvoid mainImage(const in vec4 inputColor,const in vec2 uv,out vec4 outputColor){ outputColor=vec4(grade(inputColor.rgb),inputColor.a); }'),
       new PP.ToneMappingEffect({mode:PP.ToneMappingMode.NEUTRAL}),
       new PP.VignetteEffect({offset:0.30,darkness:0.14})
     ));
@@ -2557,7 +2745,7 @@ var glowTex=makeTex(128,128,function(g,w,h){
    the moon builds its own sprite in buildAtmosphere. */
 function glowSprite(color,scale,opacity){
   var m=new THREE.SpriteMaterial({map:glowTex,color:color,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
-  var s=new THREE.Sprite(m); s.scale.set(scale,scale,1); s.visible=false; return s;
+  var s=new THREE.Sprite(m); s.scale.set(scale,scale,1); s.visible=false; s.userData.keepHidden=true; return s; // the zone switch wakes whatever is only "not visible"
 }
 /* a soft pool of coloured light lying on the concrete — reads as
    the sign's reflection in the polished floor */
@@ -2565,7 +2753,7 @@ function floorGlow(x,z,sx,sz,color,opacity){
   /* off with the rest of the ambient glow (see glowSprite) */
   var m=new THREE.Mesh(new THREE.PlaneGeometry(sx,sz),
     new THREE.MeshBasicMaterial({map:glowTex,color:color,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
-  m.rotation.x=-Math.PI/2; m.position.set(x,0.018,z); m.renderOrder=3; m.visible=false; scene.add(m); return m;
+  m.rotation.x=-Math.PI/2; m.position.set(x,0.018,z); m.renderOrder=3; m.visible=false; m.userData.keepHidden=true; scene.add(m); return m;
 }
 var photoLoader=new THREE.TextureLoader();
 var photoCache={};
@@ -2792,12 +2980,23 @@ function addCollider(cx,cz,hw,hd){
   colliders.push({minX:nx,maxX:xx,minZ:nz,maxZ:xz});
 }
 
+/* gloss without the hot spots: a surface still mirrors the bright room, but
+   a bare lamp no longer burns a white dot into the middle of a sign, a
+   poster's title or the floor in front of you */
+function calm(m,k,d){ // k: how much of a lamp's reflection stays; d: how much of its light (a ceiling right above a lamp burns out)
+  k=(k===undefined?0.06:k).toFixed(2); d=(d===undefined?1:d).toFixed(2);
+  m.onBeforeCompile=function(sh){ sh.fragmentShader=sh.fragmentShader
+      /* the lamps are long tubes, not bulbs: what they leave on a glossy surface is a soft sheen, never a hard little dot */
+      .replace('#include <lights_fragment_begin>','float ownRough=material.roughness; material.roughness=max(ownRough,0.42);\n#include <lights_fragment_begin>\nmaterial.roughness=ownRough;')
+      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n reflectedLight.directSpecular*='+k+';'+(d==='1.00'?'':' reflectedLight.directDiffuse*='+d+';')); };
+  m.customProgramCacheKey=function(){ return 'calm'+k+(d==='1.00'?'':'|'+d); }; return m;
+}
 var floor=new THREE.Mesh(new THREE.PlaneGeometry(GAR.W,GAR.D),
-  new THREE.MeshStandardMaterial({map:floorTex,color:0xc8dfe9,roughnessMap:floorRoughTex,roughness:0.9,metalness:0.0,envMapIntensity:1.0}));
+  calm(new THREE.MeshStandardMaterial({map:floorTex,color:0xc8dfe9,roughnessMap:floorRoughTex,roughness:0.9,metalness:0.0,envMapIntensity:1.0})));
 floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; scene.add(floor);
 
-var wallMat=new THREE.MeshStandardMaterial({map:wallTex,roughness:0.34,envMapIntensity:0.5});
-var wallMatLow=new THREE.MeshStandardMaterial({color:0x6fd2f4,roughness:0.12,envMapIntensity:0.8});
+var wallMat=calm(new THREE.MeshStandardMaterial({map:wallTex,roughness:0.34,envMapIntensity:0.5}),0.2);
+var wallMatLow=calm(new THREE.MeshStandardMaterial({color:0x6fd2f4,roughness:0.12,envMapIntensity:0.8}),0.2);
 function wall(wd,x,z,ry){
   var grp=new THREE.Group();
   var up=new THREE.Mesh(new THREE.PlaneGeometry(wd,GAR.H-1.1),wallMat); up.position.y=1.1+(GAR.H-1.1)/2; grp.add(up);
@@ -2805,7 +3004,7 @@ function wall(wd,x,z,ry){
   var stripe=new THREE.Mesh(new THREE.BoxGeometry(wd,0.09,0.03),
     new THREE.MeshStandardMaterial({color:0xa6e22e,roughness:0.2}));
   stripe.position.set(0,1.12,0.012); grp.add(stripe);
-  grp.position.set(x,0,z); grp.rotation.y=ry; scene.add(grp); return grp;
+  grp.position.set(x,0,z); grp.rotation.y=ry; grp.userData.fixed=true; grp.userData.room='shop'; scene.add(grp); return grp;
 }
 wall(GAR.W,0,-GAR.D/2,0);            // back
 wall(GAR.D,-GAR.W/2,0, Math.PI/2);   // left
@@ -2826,7 +3025,7 @@ wall(0.7, 7.5, GAR.D/2,Math.PI);
 wall(0.85, 12.575, GAR.D/2,Math.PI);
 [-10,-5,0,5,10].forEach(function(hx){
   var hd=new THREE.Mesh(new THREE.PlaneGeometry(4.3,1.3),wallMat);
-  hd.position.set(hx,4.55,GAR.D/2); hd.rotation.y=Math.PI; scene.add(hd);
+  hd.position.set(hx,4.55,GAR.D/2); hd.rotation.y=Math.PI; hd.userData.fixed=true; hd.userData.room='shop'; scene.add(hd);
 });
 addCollider(0,-GAR.D/2,13.2,0.25);            // back wall
 addCollider(-GAR.W/2,0,0.25,10.2);            // left wall
@@ -2839,10 +3038,10 @@ addCollider( 7.5,GAR.D/2,0.35,0.25);
 addCollider( 12.575,GAR.D/2,0.425,0.25);
 var bayDoors=[]; // the five working roll-up doors, filled in by the door builder below
 var ceil=new THREE.Mesh(new THREE.PlaneGeometry(GAR.W,GAR.D),
-  new THREE.MeshStandardMaterial({color:0xf2f8fb,roughness:0.6,emissive:0xdff0f8,emissiveIntensity:0.22}));
+  calm(new THREE.MeshStandardMaterial({color:0xf2f8fb,roughness:0.6,emissive:0xe2f2f9,emissiveIntensity:0.36}),0.2,0.55));
 ceil.rotation.x=Math.PI/2; ceil.position.y=GAR.H; scene.add(ceil);
 // ceiling beams + light fixtures over each bay
-var garWhite=new THREE.MeshStandardMaterial({color:0xe2edf3,roughness:0.25,metalness:0.1});
+var garWhite=calm(new THREE.MeshStandardMaterial({color:0xeaf3f8,roughness:0.25,metalness:0.1,emissive:0xdcecf5,emissiveIntensity:0.20}),0.2,0.7);
 for(var bx=-12;bx<=12;bx+=4){
   var beam=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.3,GAR.D),garWhite);
   beam.position.set(bx,GAR.H-0.15,0); scene.add(beam);
@@ -2864,12 +3063,20 @@ for(var bx=-12;bx<=12;bx+=4){
 // the panel up into the header like a real roll-up door. All
 // five bay doors register in bayDoors with a collider that
 // DriveSystem swaps in and out as they open and close.
-var bayGroove=new THREE.MeshStandardMaterial({color:0x9fc4d6,roughness:0.4}), bayGlass=new THREE.MeshStandardMaterial({color:0x8fdcf6,emissive:0x5cc8f0,emissiveIntensity:0.35,roughness:0.06});
+/* seen from inside: white panels with a soft shine, and panes that show
+   the sky of the hour (WeatherSystem dims them after dark) */
+var bayGroove=new THREE.MeshStandardMaterial({color:0x9fc4d6,roughness:0.4});
+var bayPanel=new THREE.MeshStandardMaterial({color:0xf8fcfe,roughness:0.24,emissive:0xdff0f8,emissiveIntensity:0.17});
+var bayPaneTex=AeroKit.canvasTex(256,136,function(g,w,h){
+  AeroKit.scene(g,w,h,{hz:1.5,top:'#1f86e0',mid:'#5cc0f4',low:'#d2f4ff',sun:0,clouds:4,hills:0,seed:19});
+  g.fillStyle='rgba(255,255,255,0.34)'; g.beginPath(); g.moveTo(w*0.10,0); g.lineTo(w*0.42,0); g.lineTo(w*0.20,h); g.lineTo(-w*0.12,h); g.fill(); g.beginPath(); g.moveTo(w*0.50,0); g.lineTo(w*0.58,0); g.lineTo(w*0.36,h); g.lineTo(w*0.28,h); g.fill();
+  g.strokeStyle='#ffffff'; g.lineWidth=12; g.strokeRect(6,6,w-12,h-12); g.strokeStyle='rgba(20,90,140,0.35)'; g.lineWidth=2; g.strokeRect(12,12,w-24,h-24);
+},{text:false});
+var bayGlass=calm(new THREE.MeshStandardMaterial({map:bayPaneTex,color:0x8a8a8a,emissive:0xffffff,emissiveMap:bayPaneTex,emissiveIntensity:0.62,roughness:0.08}));
 for(var di=0;di<5;di++){
   var dx=-10+di*5;
   var dg=new THREE.Group(); dg.position.set(dx,3.9,GAR.D/2-0.07); scene.add(dg);
-  var door=new THREE.Mesh(new THREE.BoxGeometry(4.3,3.9,0.1),
-    new THREE.MeshStandardMaterial({color:0xf4f9fc,roughness:0.24}));
+  var door=new THREE.Mesh(new THREE.BoxGeometry(4.3,3.9,0.1),bayPanel);
   door.position.set(0,-1.95,0); dg.add(door); door.castShadow=true;
   var face=new THREE.Mesh(new THREE.PlaneGeometry(4.3,3.9),RemasterKit.rollDoor()); face.position.set(0,-1.95,0.054); face.receiveShadow=true; dg.add(face);
   for(var r=1;r<5;r++){
@@ -2877,23 +3084,24 @@ for(var di=0;di<5;di++){
     groove.position.set(0,r*0.78-3.9,-0.06); dg.add(groove);
   }
   for(var wn=0;wn<4;wn++){
-    var win=new THREE.Mesh(new THREE.BoxGeometry(0.8,0.42,0.02),bayGlass);
+    var win=new THREE.Mesh(new THREE.BoxGeometry(0.86,0.46,0.02),bayGlass);
     win.position.set(-1.5+wn*1.0,3.25-3.9,-0.06); dg.add(win);
   }
   var dcol={minX:dx-2.15,maxX:dx+2.15,minZ:9.68,maxZ:10.32};
   colliders.push(dcol);
   bayDoors.push({x:dx,group:dg,t:0,blocked:true,col:dcol});
+  RemasterKit.fuseRigid(dg); // ten pieces a door, four draws
 }
 (window.__NIGHT_EMISSIVE__=window.__NIGHT_EMISSIVE__||[]).push(RemasterKit.rollDoor());
 // neon sign on back wall
 var neon=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.2),
-  new THREE.MeshStandardMaterial({map:neonTex,emissive:0xffffff,emissiveMap:neonTex,emissiveIntensity:0.62,color:0x9a9a9a,roughness:0.12}));
+  calm(new THREE.MeshStandardMaterial({map:neonTex,emissive:0xffffff,emissiveMap:neonTex,emissiveIntensity:0.62,color:0x9a9a9a,roughness:0.12})));
 neon.position.set(0,3.6,-GAR.D/2+0.06); scene.add(neon);
-var neonLight=new THREE.PointLight(0x9fe4ff,8.5,11,1.8); neonLight.position.set(0,3.4,-8.6); scene.add(neonLight);
+var neonLight=new THREE.PointLight(0xc8f0ff,6.5,11,1.8); neonLight.position.set(0,2.9,-8.2); scene.add(neonLight);
 // halo plane behind the sign's tubes — flickers with the sign in the loop
 var neonGlowMat=new THREE.MeshBasicMaterial({map:glowTex,color:0xff7a3a,transparent:true,opacity:0.3,depthWrite:false,blending:THREE.AdditiveBlending});
 var neonGlow=new THREE.Mesh(new THREE.PlaneGeometry(8.4,2.7),neonGlowMat);
-neonGlow.position.set(0,3.6,-GAR.D/2+0.14); neonGlow.visible=false; scene.add(neonGlow); // halo off with the rest of the ambient glow
+neonGlow.position.set(0,3.6,-GAR.D/2+0.14); neonGlow.visible=false; neonGlow.userData.keepHidden=true; scene.add(neonGlow); // halo off with the rest of the ambient glow
 // posters — full photo prints in black frames + two canvas prints
 function photoPoster(path,w,h){
   var grp=new THREE.Group();
@@ -2901,9 +3109,9 @@ function photoPoster(path,w,h){
     new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.14}));
   grp.add(frame);
   var img=new THREE.Mesh(new THREE.PlaneGeometry(w,h),
-    new THREE.MeshStandardMaterial({map:photoTex(path),roughness:0.12,envMapIntensity:0.7}));
+    calm(new THREE.MeshStandardMaterial({map:photoTex(path),roughness:0.12,envMapIntensity:0.7})));
   img.position.z=0.026; grp.add(img);
-  scene.add(grp); return grp;
+  grp.userData.fixed=true; scene.add(grp); return grp;
 }
 /* the right wall: a glass-fronted aquarium, fish and all, in one draw */
 var ppHero=(function(){ var grp=new THREE.Group(), fr=new THREE.Mesh(RemasterProps.rbox(4.66,3.20,0.14,0.05,2),new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.12})); grp.add(fr);
@@ -2944,20 +3152,24 @@ ppGal.position.set(4.6,2.85,-GAR.D/2+0.06);
     ['CAMBER GANG','ALIGNMENT','#123524','#ffe28a','ring']
   ];
   var GEL=[0x1e9be9,0xffa41c,0x5db81f,0xff7a2a,0x8e6be8,0x17b3a6,0x3fc6f2,0x2a6fe0,0xff8a1e,0x7cc82a,0x1fa6e0,0xe8552a,0x4f5fe0,0x5db81f,0x17a8d8], ICON={num:'bolt',moon:'star',stripe:'flag',snail:'wheel',ring:'wheel'};
-  function bannerTex(b,i){ return AeroKit.signTex(512,144,AeroKit.title(b[0]),{c:GEL[i],sub:AeroKit.title(b[1]),icon:ICON[b[4]],bubbles:0}); }
   var spots=[];
   [-10.5,-7,-3.5,0,3.5,7,10.5].forEach(function(x){ spots.push([x,4.55,-GAR.D/2+0.07,0]); });
   [-7,-3.5,0,3.5,7].forEach(function(z){ spots.push([-GAR.W/2+0.07,4.3,z,Math.PI/2]); });
   [-7.5,-4,-0.5].forEach(function(z){ spots.push([GAR.W/2-0.07,4.3,z,-Math.PI/2]); });
-  BRANDS.forEach(function(b,i){
-    var sp=spots[i]; if(!sp) return;
-    var tex=bannerTex(b,i);
-    var m=new THREE.Mesh(new THREE.PlaneGeometry(3.1,0.87),
-      new THREE.MeshStandardMaterial({map:tex,roughness:0.16,
-        emissive:0xffffff,emissiveMap:tex,emissiveIntensity:0.22}));
-    m.position.set(sp[0],sp[1],sp[2]); m.rotation.y=sp[3];
-    m.name='tuning-banner'; scene.add(m);
+  /* all of them on one sheet and in one mesh: fifteen trips to the
+     graphics chip became one */
+  var W=512, H=144, COLS=2, ROWS=Math.ceil(BRANDS.length/COLS), P=[], N=[], U=[], I=[], c=new THREE.Vector3(), q=new THREE.Vector3();
+  var tex=AeroKit.canvasTex(W*COLS,H*ROWS,function(g){
+    BRANDS.forEach(function(b,i){ g.save(); g.translate((i%COLS)*W,((i/COLS)|0)*H); g.beginPath(); g.rect(0,0,W,H); g.clip(); AeroKit.drawSign(g,W,H,AeroKit.title(b[0]),{c:GEL[i],sub:AeroKit.title(b[1]),icon:ICON[b[4]],bubbles:0}); g.restore(); });
   });
+  BRANDS.forEach(function(b,i){
+    var sp=spots[i]; if(!sp) return; var ch=Math.cos(sp[3]), sh=Math.sin(sp[3]), u=(i%COLS)/COLS, v=1-((((i/COLS)|0)+1)/ROWS), o=P.length/3;
+    [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(k){ P.push(sp[0]+k[0]*1.55*ch,sp[1]+k[1]*0.435,sp[2]-k[0]*1.55*sh); N.push(sh,0,ch); U.push(u+(k[0]+1)/2/COLS,v+(k[1]+1)/2/ROWS); });
+    I.push(o,o+1,o+2,o,o+2,o+3);
+  });
+  var geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); geo.setAttribute('normal',new THREE.Float32BufferAttribute(N,3)); geo.setAttribute('uv',new THREE.Float32BufferAttribute(U,2)); geo.setIndex(I);
+  var m=new THREE.Mesh(geo,calm(new THREE.MeshStandardMaterial({map:tex,roughness:0.16,emissive:0xffffff,emissiveMap:tex,emissiveIntensity:0.22})));
+  m.name='tuning-banner'; scene.add(m);
   window.__BANNERS__=BRANDS.length; // headless verification hook
 })();
 /* ---- a NEON SIGN on the right wall: a pink tube ring around
@@ -2991,8 +3203,8 @@ var neonSignMat=null, neonSignGlowMat=null, neonSignLight=null;
 /* the badge again, set into the floor of the aisle */
 var roundelTex=AeroKit.canvasTex(1024,1024,function(g,w,h){ AeroKit.emblem(g,w/2,h/2,w*0.455); },{text:false,an:8});
 var floorRoundel=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),
-  new THREE.MeshStandardMaterial({map:roundelTex,transparent:true,roughness:0.10,metalness:0.0,
-    envMapIntensity:0.7,polygonOffset:true,polygonOffsetFactor:-2}));
+  calm(new THREE.MeshStandardMaterial({map:roundelTex,transparent:true,depthWrite:false,roughness:0.10,metalness:0.0, // written into the depth, its clear corners cut the characters' shadows in half
+    envMapIntensity:0.7,polygonOffset:true,polygonOffsetFactor:-2})));
 floorRoundel.rotation.x=-Math.PI/2; floorRoundel.position.set(0,0.015,5.6); floorRoundel.receiveShadow=true; scene.add(floorRoundel);
 
 /* ---- props: REAL GLB shop gear (Sketchfab, CC BY) replaces the old
@@ -4048,7 +4260,7 @@ function buildGLBCar(spec){
 }
 
 /* ---- Bay 5 pilot: the vehicle-generator hero coupe ----
-   The generator (assets/vehicle-generator.js, MIT, vendored
+   The generator (assets/vehicle-generator-2.js, MIT, vendored
    coupe-only) builds the whole car from a spec: panel gaps,
    cut wheel arches, interior, rigged doors/hood/wheels, and
    mods placed against the body's own curves. A mod change is
@@ -4147,6 +4359,7 @@ var HeroCarSystem=(function(){
     var spin=car._vgRig?car._vgRig.getWheelSpin():0;
     var steer=car._vgRig?car._vgRig.getSteer():0;
     if(car._vg){ car.group.remove(car._vg.group); car._vg.dispose(); }
+    (car._vgFused||[]).forEach(function(q){ q.dispose(); }); car._vgFused=[];
     car._vg=veh; car._vgRig=veh.rig; car._vgMats=veh.materials;
     car._vgSig=geoSig(m);
     veh.group.traverse(function(o){
@@ -4155,6 +4368,14 @@ var HeroCarSystem=(function(){
       if(o.name.indexOf('_glass')>=0||o.name.indexOf('_lens')>=0) o.castShadow=false;
     });
     car.group.add(veh.group);
+    /* seventy meshes, a third of that to draw: what never moves on its own is
+       joined, colours and all; doors, wheels and calipers stay loose */
+    try{ if(!softwareGL) veh.group.traverse(function(o){
+      if(!/^LOD\d/.test(o.name)) return; var loose=o.children.filter(function(k){ return /^(door|wheel)/.test(k.name); });
+      RemasterKit.fuseRigid(o,loose,true); loose.forEach(function(k){ if(/^door/.test(k.name)) RemasterKit.fuseRigid(k,null,true); });
+      o.traverse(function(k){ if(/_spin/.test(k.name)) RemasterKit.fuseRigid(k,null,true); });
+      o.traverse(function(k){ if(k.name==='batch'){ k.receiveShadow=false; car._vgFused.push(k.geometry); } });
+    }); RemasterKit.tidy(veh.group); }catch(e){ ErrorGuard.report(e,'hero-fuse'); }
     veh.rig.setWheelSpin(spin); veh.rig.setSteer(steer);
     car.headMat=veh.materials.lightHead;
     car.tailMat=veh.materials.lightTail;
@@ -4264,8 +4485,11 @@ function buildPolish(){
   box(0.06,0.06,19,neonMat(PALETTE.amber,2.2),12.9,4.9,0,scene,false);
   neonStrip(25,0.06,PALETTE.duskBlue,0,4.9,9.85,scene);
   // coloured accent wash at the back of the shop
-  var a1=new THREE.PointLight(PALETTE.duskBlue,9,13,1.8); a1.position.set(-9.5,3.6,-6.5); scene.add(a1);
-  var a2=new THREE.PointLight(PALETTE.amber,9,13,1.8); a2.position.set(9.5,3.6,-6.5); scene.add(a2);
+  /* a breath of colour in the two back corners: pale, and low enough to
+     stay on the walls (up by the ceiling they left green stains on it and
+     turned the S15's black hood olive) */
+  var a1=new THREE.PointLight(0xe4f8cf,5,11,1.8); a1.position.set(-10.6,2.3,-8.4); scene.add(a1);
+  var a2=new THREE.PointLight(0xb4eafc,5,11,1.8); a2.position.set(10.6,2.3,-8.4); scene.add(a2);
   // (v16: the polish pass's dust Points cloud is gone with the
   // rest of the particle systems — fixtures, LED strips and accent
   // lights above all stay.)
@@ -4540,6 +4764,7 @@ function buildCitySkyline(){
   // foreground rooftops (world z about -35.5): low silhouettes
   // below eye level — the fastest-moving layer of all
   tower(-7,-2.5,6,5.5,3,-7.5,nearMat); tower(13,-2.5,7,6.5,3,-7.5,nearMat);
+  try{ RemasterKit.unstack(grp); RemasterKit.fuseRigid(grp); }catch(e){ ErrorGuard.report(e,'skyline'); } // twenty towers of six sides each were 120 draws behind one window
   return grp;
 }
 /* APARTMENT POLISH PASS (Collin: "a lot of things misplaced,
@@ -4571,7 +4796,7 @@ function buildCitySkyline(){
 function buildApartment(){
   var floorMat=new THREE.MeshStandardMaterial({map:woodTex,bumpMap:woodTex,bumpScale:0.25,roughness:0.5,metalness:0.05,envMapIntensity:0.85});
   var wallMat=new THREE.MeshStandardMaterial({map:aptWallTex,color:0xffffff,roughness:0.6});
-  var ceilMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.7,emissive:0xdff0f8,emissiveIntensity:0.20});
+  var ceilMat=calm(new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.7,emissive:0xe8f5fb,emissiveIntensity:0.50}),0,0.18);
   var trimMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.25});
   var fabric=new THREE.MeshStandardMaterial({map:fabricTex,color:0x80878f,roughness:1});
   var fabricLight=new THREE.MeshStandardMaterial({map:fabricTex,color:0x9ea5ac,roughness:1});
@@ -4630,7 +4855,7 @@ function buildApartment(){
   // it off with the rest of the apartment.
   var spill=new THREE.Mesh(new THREE.PlaneGeometry(3.4,2.4),
     new THREE.MeshBasicMaterial({map:glowTex,color:0x7d9fc9,transparent:true,opacity:0.10,depthWrite:false,blending:THREE.AdditiveBlending}));
-  spill.rotation.x=-Math.PI/2; spill.position.set(1.6,0.02,-31.4); spill.renderOrder=3; spill.visible=false; scene.add(spill); // glow pool off with the rest
+  spill.rotation.x=-Math.PI/2; spill.position.set(1.6,0.02,-31.4); spill.renderOrder=3; spill.visible=false; spill.userData.keepHidden=true; scene.add(spill); // glow pool off with the rest
   var winLight=new THREE.PointLight(0xbfeaff,4,6.5,1.8); winLight.position.set(1.6,1.8,-31.8); scene.add(winLight);
   // living area: rug, couch facing the TV on the east wall.
   // The whole set used to sit in the south-east, right in front
@@ -4748,7 +4973,7 @@ function buildApartment(){
   bedKnob.position.set(4.86,1.02,-30.155); scene.add(bedKnob); // back of the knob meets the slab's face — at -30.13 it hovered a centimetre off the door
   // the bedroom's own ceiling fixture + warm light, so the room
   // reads as its own space after dark, not a lit corner
-  var bedLight=new THREE.PointLight(0xf8fcff,2.6,8,1.8); bedLight.position.set(3.95,2.32,-31.55); scene.add(bedLight); // at the bedroom fan
+  var bedLight=new THREE.PointLight(0xf8fcff,1.5,8,1.8); bedLight.position.set(3.95,2.32,-31.55); scene.add(bedLight); // at the bedroom fan
   // nightstand between the bed and the window, with the lamp
   box(0.5,0.42,0.4,darkWood,3.18,0.21,-32.45); addCollider(3.18,-32.45,0.3,0.25);
   box(0.2,0.035,0.15,rust,3.03,0.438,-32.34); // a book, front-west corner, clear of the lamp
@@ -4782,7 +5007,7 @@ function buildApartment(){
   // frame centre -25.20, slab front -25.265, panels -25.27, sign
   // -25.26, knob -25.30 — all proud of the wall, all in the
   // apartment zone (z<-20) so zone culling keeps it rendered here.
-  var rDoor=new THREE.Group(); rDoor.position.set(0,0,-25.21); rDoor.rotation.y=Math.PI; scene.add(rDoor); // turned PI: local +z (panels, knob, sign) faces -z, into the room
+  var rDoor=new THREE.Group(); rDoor.position.set(0,0,-25.21); rDoor.rotation.y=Math.PI; rDoor.userData.fixed=true; scene.add(rDoor); // turned PI: local +z (panels, knob, sign) faces -z, into the room
   var panelWood=new THREE.MeshStandardMaterial({color:0x6b4a2f,roughness:0.5,envMapIntensity:0.85});
   RemasterProps.aptDoor().mesh(0,0,0,0,1,rDoor);
   var sign2=new THREE.Mesh(new THREE.PlaneGeometry(1.1,0.21),
@@ -4798,7 +5023,7 @@ function buildApartment(){
   var giltTrim=new THREE.MeshStandardMaterial({color:0xb08d4f,roughness:0.32,metalness:0.9,envMapIntensity:1.2});
   var matBoard=new THREE.MeshStandardMaterial({color:0xf2ebdb,roughness:0.92});
   function framedArt(path,x,y,z,ry,aw,ah){
-    var g2=new THREE.Group(); g2.position.set(x,y,z); g2.rotation.y=ry; scene.add(g2);
+    var g2=new THREE.Group(); g2.position.set(x,y,z); g2.rotation.y=ry; g2.userData.fixed=true; scene.add(g2);
     box(aw+0.17,ah+0.17,0.055,frameWood,0,0,0,g2,false);        // walnut frame
     box(aw+0.09,ah+0.09,0.06,giltTrim,0,0,0,g2,false);         // gilt trim, front proud of the frame
     var mat=new THREE.Mesh(new THREE.PlaneGeometry(aw+0.05,ah+0.05),matBoard);
@@ -4856,6 +5081,7 @@ function buildBong(bx,by,bz){
   APT.bongFlame=part(new THREE.SphereGeometry(0.011,8,6),
     new THREE.MeshBasicMaterial({color:0xffb03a,transparent:true,opacity:0.9,depthWrite:false}),0.062,0.152,0);
   APT.bongFlame.scale.set(0.7,1.7,0.7); APT.bongFlame.visible=false;
+  [APT.bongMilk,APT.bongFlame].concat(APT.bongBubbles).forEach(function(m){ m.userData.live=true; }); RemasterKit.fuseRigid(grp); // the glass in one piece, what moves on its own
   APT.bongGroup=grp;
   APT.bongMouth=new THREE.Vector3(bx,by+0.262,bz);
 }
@@ -5007,7 +5233,7 @@ buildPolish(); buildApartment();
   // living room: floor lamp by the couch's south arm, two
   // cushions at the couch ends (the middle seat stays clear —
   // that is where he sits), one folded throw, the soundbar
-  RemasterProps.floorLamp().mesh(-0.55,0,-30.55,0,1,scene);
+  APT.floorLamp=RemasterProps.floorLamp().mesh(-0.55,0,-30.55,0,1,scene); APT.floorLamp.userData.prop=false; // stays on its own: it steps aside when the camera would look straight into its shade
   addCollider(-0.55,-30.55,0.15,0.15);
   RemasterProps.throwAndPillows().mesh(0.35,0,-29,0,1,scene);
   box(0.14,0.06,1.35,new THREE.MeshStandardMaterial({color:0x0c0c0e,roughness:0.3,metalness:0.3}),5.16,0.455,-28.9,scene,false); // soundbar
@@ -5130,7 +5356,7 @@ var ApartmentLux=(function(){
      apartment, and frustum culling is off because the instances
      spread far beyond the unit geometry's bounds. */
   function inst(geo,mat,items){
-    var m=new THREE.InstancedMesh(geo,mat,items.length);
+    var m=new THREE.InstancedMesh(geo,mat,items.length); m.userData.fixed=true;
     var Mx=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),
         P=new THREE.Vector3(),S=new THREE.Vector3();
     items.forEach(function(it,i){
@@ -5142,8 +5368,9 @@ var ApartmentLux=(function(){
     m.position.set(0,0,-29); m.frustumCulled=false; m.receiveShadow=true;
     scene.add(m); return m;
   }
+  var ledMats={}; // strips of one colour share a material (the ones that change colour have their own)
   function ledStrip(w,h,d,x,y,z,color,rgb){
-    var mat=emissive(color,1.9); B(w,h,d,mat,x,y,z);
+    var mat=rgb?emissive(color,1.9):(ledMats[color]||(ledMats[color]=emissive(color,1.9))); B(w,h,d,mat,x,y,z);
     if(rgb) anim.rgb.push(mat);
     return mat;
   }
@@ -5236,10 +5463,11 @@ var ApartmentLux=(function(){
   /* the richer screen (same interactable) */
   if(APT.tvMat){ APT.tvMat.map=tvTex2; APT.tvMat.emissiveMap=tvTex2; APT.tvMat.needsUpdate=true; }
   /* tray ceilings: soffit frame + LED cove + recessed cans */
+  var soffit=calm(M(0xffffff,0.5,0,{emissive:new THREE.Color(0xe2f1f8),emissiveIntensity:0.40}),0,0.18);
   function tray(cx,cz,w,d){
     var y=2.655,t=0.34;
-    B(w,0.09,t,cream,cx,y,cz-d/2+t/2); B(w,0.09,t,cream,cx,y,cz+d/2-t/2);
-    B(t,0.09,d-2*t,cream,cx-w/2+t/2,y,cz); B(t,0.09,d-2*t,cream,cx+w/2-t/2,y,cz);
+    B(w,0.09,t,soffit,cx,y,cz-d/2+t/2); B(w,0.09,t,soffit,cx,y,cz+d/2-t/2);
+    B(t,0.09,d-2*t,soffit,cx-w/2+t/2,y,cz); B(t,0.09,d-2*t,soffit,cx+w/2-t/2,y,cz);
     var iw=w-2*t-0.14,id=d-2*t-0.14,ly=2.622;
     ledStrip(iw,0.018,0.018,cx,ly,cz-id/2,0xffd9a0);
     ledStrip(iw,0.018,0.018,cx,ly,cz+id/2,0xffd9a0);
@@ -5269,7 +5497,7 @@ var ApartmentLux=(function(){
       blade.rotation.y=-a; blade.rotation.z=0.1;
       g.add(blade);
     }
-    anim.fans.push(g); return g;
+    RemasterKit.fuseRigid(g); anim.fans.push(g); return g;
   }
   ceilingFan(1.7,-28.9,0.62,2.4);
   ceilingFan(3.95,-31.55,0.5,-2.0);
@@ -5489,15 +5717,10 @@ var ApartmentLux=(function(){
     fin.position.set(0,0.05,-0.01); fg.add(fin);
     fg.userData={ph:fi*0.9,sp:0.32+((fi*37)%10)*0.03,amp:0.62+((fi*53)%10)*0.025,
       y:0.8+((fi*29)%10)*0.032,dir:fi%2?1:-1};
-    tankGroup.add(fg); anim.fish.push(fg);
+    RemasterKit.fuseRigid(fg); tankGroup.add(fg); anim.fish.push(fg);
   }
-  for(var bi=0;bi<14;bi++){
-    var bub=new THREE.Mesh(unitSph,glassMat);
-    bub.scale.set(0.02,0.02,0.02);
-    bub.position.set(-0.1+((bi*37)%10)*0.02,0.65+((bi*61)%50)*0.01,-0.82+((bi*23)%10)*0.03);
-    bub.userData.sp=0.1+((bi*31)%10)*0.012;
-    tankGroup.add(bub); anim.bubbles.push(bub);
-  }
+  var bubIM=new THREE.InstancedMesh(new THREE.SphereGeometry(0.01,8,6),glassMat,14); bubIM.frustumCulled=false; tankGroup.add(bubIM); anim.bubIM=bubIM;
+  for(var bi=0;bi<14;bi++) anim.bubbles.push({x:-0.1+((bi*37)%10)*0.02,y:0.65+((bi*61)%50)*0.01,z:-0.82+((bi*23)%10)*0.03,sp:0.1+((bi*31)%10)*0.012});
   addCollider(-0.85,-29,0.28,1.05);
 
   /* ================= SIM-RACING RIG (NW corner) ================= */
@@ -5563,7 +5786,7 @@ var ApartmentLux=(function(){
       bl.position.set(0,Math.cos(fa)*0.04,Math.sin(fa)*0.04); bl.rotation.x=-fa;
       fanG.add(bl);
     }
-    anim.pcFans.push(fanG);
+    RemasterKit.fuseRigid(fanG); anim.pcFans.push(fanG);
   });
   addCollider(-4.95,-25.6,0.15,0.27);
   /* drink cooler against the west wall between rig and
@@ -5780,15 +6003,17 @@ var ApartmentLux=(function(){
   vacLidar.position.set(0.07,0.14,0); vacuum.add(vacLidar);
   var vacEye=new THREE.Mesh(unitBox,emissive(0x37c8ff,2));
   vacEye.scale.set(0.02,0.02,0.05); vacEye.position.set(0.165,0.07,0); vacuum.add(vacEye);
-  vacuum.position.set(3.85,0,-27.85);
+  RemasterKit.fuseRigid(vacuum,[vacLidar]); vacuum.position.set(3.85,0,-27.85);
 
   renderer.shadowMap.needsUpdate=true;
 
   /* ---- the living layer: only runs inside the apartment ---- */
+  var bubM=new THREE.Matrix4();
   function update(dt,t){
     if(typeof player==='undefined'||!player||player.z>=-20) return;
     var rm=(typeof reduceMotion!=='undefined'&&reduceMotion);
     var i;
+    if(APT.floorLamp){ var lx=camera.position.x+0.55, lz=camera.position.z+30.55, clear=lx*lx+lz*lz>1.7; APT.floorLamp.children.forEach(function(m){ m.visible=clear; }); }
     for(i=0;i<anim.fans.length;i++)
       anim.fans[i].rotation.y+=dt*anim.fans[i].userData.spd*(rm?0.25:1);
     if(platter&&!rm) platter.rotation.y+=dt*3.6;
@@ -5808,10 +6033,12 @@ var ApartmentLux=(function(){
     }
     for(i=0;i<anim.bubbles.length;i++){
       var b=anim.bubbles[i];
-      b.position.y+=dt*b.userData.sp*(rm?0.4:1);
-      b.position.x+=Math.sin(t*3+i)*0.0004;
-      if(b.position.y>1.16) b.position.y=0.64;
+      b.y+=dt*b.sp*(rm?0.4:1);
+      b.x+=Math.sin(t*3+i)*0.0004;
+      if(b.y>1.16) b.y=0.64;
+      anim.bubIM.setMatrixAt(i,bubM.makeTranslation(b.x,b.y,b.z));
     }
+    anim.bubIM.instanceMatrix.needsUpdate=true;
     if(flameTex&&!rm) flameTex.offset.x-=dt*0.32;
     if(flameLight) flameLight.intensity=2.6+Math.sin(t*11)*0.35+Math.sin(t*23.7)*0.3
       +Math.sin(t*5.3)*0.25;
@@ -6166,7 +6393,7 @@ var BongSystem={
     this._smokeReady=true;
     for(var i=0;i<14;i++){
       var sm=new THREE.SpriteMaterial({map:glowTex,color:0xe9e5db,transparent:true,opacity:0,depthWrite:false});
-      var spr=new THREE.Sprite(sm); spr.visible=false; scene.add(spr);
+      var spr=new THREE.Sprite(sm); spr.visible=false; FX.add(spr);
       this.smoke.push({spr:spr,vel:new THREE.Vector3(),life:1,max:1}); // starts dead; _spawnSmoke revives
     }
   },
@@ -6355,41 +6582,79 @@ window.__BONG_SYS__={bong:BongSystem,high:HighSystem};
    linear). Amplitude is in UV units: strength 1 = a 0.030
    peak offset, about 3% of the screen — unmissable — and
    the first hit's ~0.42 strength is a clear rolling swell.
-   The target mirrors at its edges, so displaced samples at
-   the frame border fold back instead of streaking. While
-   the warp is live the 'full' tier's bloom chain is bypassed
-   (the scene still renders through this pass); the moment
-   the high ends, the composer path returns untouched. Any
-   failure here disables the pass permanently and falls back
+   Displaced samples fold back at the frame border instead of
+   streaking.
+   On the 'full' tier the swell is one more step inside the
+   finishing chain (WaveSystem.fx), so the glow and the smooth
+   edges stay on while it runs and it needs no picture memory of
+   its own. (It used to draw into a second full-size picture just
+   for this: some 90 MB in one go, on a phone that takes the
+   graphics memory away when it runs short.)
+   Below 'full' the same pass draws EVERY frame, sober or not. A
+   scene drawn into a target and one drawn straight to the screen
+   need two different sets of shaders, so each change of tier, and
+   the first hit, used to stop a phone while it built the other
+   set. With everything going through a target there is one set for
+   all tiers, and night lamps blend the same on all of them.
+   Any failure here disables the pass permanently and falls back
    to the plain path — the game never depends on it. */
+/* The last touch on the colours, the same on every tier. The effect library's
+   own saturation step cut everything brighter than plain white off at that
+   point, so on the best tier alone sunlit walls, paint and clouds were one
+   flat light grey (234 of 255), while the tiers below showed the same white
+   as lavender. Now light may go a good step past white before it is cut, and
+   what is nearly white in full light loses the sky's blue cast. Coloured
+   things (gel signs, paint) keep their colour however bright they are. */
+var GRADE_GLSL=[
+  'vec3 grade(vec3 c){',
+  '  float l=dot(c,vec3(0.2126,0.7152,0.0722)), hi=max(c.r,max(c.g,c.b)), lo=min(c.r,min(c.g,c.b));',
+  '  float w=smoothstep(0.55,1.15,l)*(1.0-smoothstep(0.30,0.62,(hi-lo)/max(hi,0.001)))*0.75;',
+  '  c=min(mix(c,vec3(l),w),vec3(1.30)); float a=(c.r+c.g+c.b)/3.0; return max(c+(c-a)*0.086,vec3(0.0));',
+  '}'].join('\n');
+var SWELL_GLSL=[
+  'vec2 swell(vec2 p,float amp,float t){',
+  '  if(amp<=0.0) return p;',
+  '  float a=amp*(0.85+0.15*sin(t*0.7));',
+  '  p.x+=(sin(p.y*14.0+t*1.6)*0.65+sin(p.y*27.0-t*2.3+p.x*4.0)*0.35)*a;',
+  '  p.y+=(cos(p.x*11.0+t*1.3)*0.65+cos(p.x*23.0-t*1.9+p.y*3.0)*0.35)*a*0.75;',
+  '  return 1.0-abs(1.0-abs(p));',
+  '}'
+].join('\n');
 var WaveSystem={
-  rt:null, quadScene:null, quadCam:null, mat:null, _dead:false, _size:new THREE.Vector2(),
-  _ensure:function(w,h){
+  rt:null, quadScene:null, quadCam:null, mat:null, fx:null, _dead:false, _size:new THREE.Vector2(),
+  /* the picture every tier below 'full' draws into; also what the
+     shaders are built against at the start */
+  target:function(){
+    renderer.getDrawingBufferSize(this._size);
+    var w=Math.max(2,this._size.x), h=Math.max(2,this._size.y), n=softwareGL?0:QualitySystem.tier==='minimal'?2:4;
+    if(this.rt&&this.rt.samples!==n) this.drop();
     if(this.rt&&(this.rt.width!==w||this.rt.height!==h)) this.rt.setSize(w,h);
-    if(this.rt) return;
-    this.rt=new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,depthBuffer:true,samples:softwareGL?0:4});
-    this.rt.texture.wrapS=THREE.MirroredRepeatWrapping;
-    this.rt.texture.wrapT=THREE.MirroredRepeatWrapping;
-    this.mat=new THREE.ShaderMaterial({
-      uniforms:{tDiffuse:{value:this.rt.texture},uTime:{value:0},uAmp:{value:0}},
-      vertexShader:'varying vec2 vUv;\nvoid main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }',
-      fragmentShader:[
-        'uniform sampler2D tDiffuse;','uniform float uTime;','uniform float uAmp;','varying vec2 vUv;',
-        'void main(){',
-        '  vec2 uv=vUv;',
-        '  float a=uAmp*(0.85+0.15*sin(uTime*0.7));',
-        '  uv.x+=(sin(uv.y*14.0+uTime*1.6)*0.65+sin(uv.y*27.0-uTime*2.3+uv.x*4.0)*0.35)*a;',
-        '  uv.y+=(cos(uv.x*11.0+uTime*1.3)*0.65+cos(uv.x*23.0-uTime*1.9+uv.y*3.0)*0.35)*a*0.75;',
-        '  gl_FragColor=texture2D(tDiffuse,uv);',
-        '  #include <tonemapping_fragment>',
-        '  #include <colorspace_fragment>',
-        '}'
-      ].join('\n'),
-      depthTest:false, depthWrite:false
-    });
-    this.quadScene=new THREE.Scene();
-    this.quadCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
-    this.quadScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.mat));
+    if(!this.rt) this.rt=new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,depthBuffer:true,samples:n});
+    return this.rt;
+  },
+  drop:function(){ if(this.rt){ try{ this.rt.dispose(); }catch(e){} this.rt=null; } },
+  _ensure:function(){
+    var rt=this.target();
+    if(!this.mat){
+      this.mat=new THREE.ShaderMaterial({
+        uniforms:{tDiffuse:{value:null},uTime:{value:0},uAmp:{value:0}},
+        vertexShader:'varying vec2 vUv;\nvoid main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }',
+        fragmentShader:[
+          'uniform sampler2D tDiffuse;','uniform float uTime;','uniform float uAmp;','varying vec2 vUv;',SWELL_GLSL,GRADE_GLSL,
+          'void main(){',
+          '  gl_FragColor=texture2D(tDiffuse,swell(vUv,uAmp,uTime)); gl_FragColor.rgb=grade(gl_FragColor.rgb);',
+          '  #include <tonemapping_fragment>',
+          '  gl_FragColor.rgb*=smoothstep(0.8,0.24,distance(vUv,vec2(0.5))*0.44);',
+          '  #include <colorspace_fragment>',
+          '}'
+        ].join('\n'),
+        depthTest:false, depthWrite:false
+      });
+      this.quadScene=new THREE.Scene();
+      this.quadCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+      var q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.mat); q.frustumCulled=false; this.quadScene.add(q);
+    }
+    this.mat.uniforms.tDiffuse.value=rt.texture;
   },
   _plain:function(){
     if(composer){
@@ -6413,16 +6678,17 @@ var WaveSystem={
       if(L.castShadow&&!L.shadow.map){ L.shadow.needsUpdate=true; renderer.shadowMap.needsUpdate=true; } }
   },
   render:function(now){
-    var strength=HighSystem.waveStrength||0;
-    this._guard();
+    var strength=HighSystem.waveStrength||0, wave=strength>0.004, amp=wave?strength*0.030:0;
+    this._guard(); LowEndSystem.level();
+    if(composer&&this.fx){ var u=this.fx.uniforms; u.get('uAmp').value=amp; u.get('uSwell').value=now; }
     /* street light is blended in light, or in screen colour, to match */
-    RemasterKit.U.uDirect.value=(composer||(!this._dead&&strength>0.004))?0:1;
-    if(this._dead||strength<=0.004){ this._plain(); return; }
+    var direct=!composer&&(this._dead||(softwareGL&&!wave));
+    RemasterKit.U.uDirect.value=direct?1:0;
+    if(composer||direct){ if(this.rt) this.drop(); this._plain(); return; }
     try{
-      renderer.getDrawingBufferSize(this._size);
-      this._ensure(Math.max(2,this._size.x),Math.max(2,this._size.y));
+      this._ensure();
       this.mat.uniforms.uTime.value=now;
-      this.mat.uniforms.uAmp.value=strength*0.030;
+      this.mat.uniforms.uAmp.value=amp;
       renderer.setRenderTarget(this.rt);
       renderer.render(scene,camera);
       renderer.setRenderTarget(null);
@@ -6470,13 +6736,33 @@ function freezeStatic(root){
    the road, reflections, real lamps near the player) belongs to
    StreetLightSystem, which reads these lists. ---- */
 var LAMPS=[], EMITTERS=[], SIGNALS=[], SIGNS=[];
+/* ---- traffic-light lenses: all of them are one mesh. Each one hands its
+   crossing a little record that answers like the material it used to have
+   (emissiveIntensity), so the lights' own clockwork did not change. ---- */
+var Lenses=(function(){
+  var list=[], im=null, last=[], c=new THREE.Color();
+  return {
+    add:function(x,y,z,ry,col){ var r={x:x,y:y,z:z,ry:ry,emissive:new THREE.Color(col),emissiveIntensity:0.06}; list.push(r); return r; },
+    build:function(){
+      if(im||!list.length) return; var M=new THREE.Matrix4();
+      im=new THREE.InstancedMesh(new THREE.CircleGeometry(0.105,12),new THREE.MeshBasicMaterial(),list.length);
+      list.forEach(function(r,i){ M.makeRotationY(r.ry); M.setPosition(r.x,r.y,r.z); im.setMatrixAt(i,M); im.setColorAt(i,c.setRGB(0,0,0)); });
+      im.matrixAutoUpdate=false; im.computeBoundingSphere(); var g=new THREE.Group(); g.name='static-batch'; g.add(im); scene.add(g); this.update();
+    },
+    update:function(){
+      if(!im) return; var ch=false;
+      for(var i=0;i<list.length;i++) if(list[i].emissiveIntensity!==last[i]){ last[i]=list[i].emissiveIntensity; im.setColorAt(i,c.copy(list[i].emissive).multiplyScalar(last[i]).addScalar(0.004)); ch=true; }
+      if(ch) im.instanceColor.needsUpdate=true;
+    }
+  };
+})();
 /* houses, shops and towers all pour into one batch; buildBorough()
    turns it into a mesh per surface once CitySystem has added its lot */
 var BOROUGH=new RemasterKit.Batch(), SURF=RemasterKit.surfaces();
 (window.__NIGHT_EMISSIVE__=window.__NIGHT_EMISSIVE__||[]).push(SURF.glass,SURF.store,SURF.lamp);
 var lampPostMat=new THREE.MeshStandardMaterial({color:0xf4f9fc,roughness:0.22,metalness:0.25,envMapIntensity:1.0});
 var lampLensMat=new THREE.MeshStandardMaterial({color:0xe6f8ff,emissive:0xd6f4ff,emissiveIntensity:3,roughness:0.2});
-var lampKit=RemasterKit.lampPost(5.4,1.7);
+var lampKit=RemasterKit.lampPost(5.4,1.7); lampKit.post.userData.still=lampKit.lens.userData.still=true;
 function placeLamps(spots,parent){
   var P=new THREE.InstancedMesh(lampKit.post,lampPostMat,spots.length), H=new THREE.InstancedMesh(lampKit.lens,lampLensMat,spots.length);
   var M=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),S=new THREE.Vector3(1,1,1),UP=new THREE.Vector3(0,1,0);
@@ -6891,11 +7177,8 @@ var CitySystem=(function(){
       var head=cbox(0.34,0.95,0.3,new THREE.MeshStandardMaterial({color:0x0f3a5c,roughness:0.12}),L[0],4.55,L[1]+L[2]*2.35);
       var mats=[];
       [0xff3524,0xffb03a,0x2fe07a].forEach(function(col,ci){
-        var lm=new THREE.MeshStandardMaterial({color:0x0c0c0e,emissive:col,emissiveIntensity:0.06,roughness:0.3});
-        var lamp=new THREE.Mesh(new THREE.CircleGeometry(0.105,12),lm);
-        lamp.position.set(L[0],4.87-ci*0.32,L[1]+L[2]*2.35-L[2]*0.16);
-        if(L[2]>0) lamp.rotation.y=Math.PI; // lamps face back toward approaching traffic (they were backface-culled: mounted on the south face, normal pointing north into the head)
-        scene.add(lamp); mats.push(lm);
+        // lamps face back toward approaching traffic (they were backface-culled: mounted on the south face, normal pointing north into the head)
+        mats.push(Lenses.add(L[0],4.87-ci*0.32,L[1]+L[2]*2.35-L[2]*0.16,L[2]>0?Math.PI:0,col));
       });
       lightHeads.push({mats:mats,phase:(Math.abs(L[0])>20?1:0)}); // avenue lights run NS, cross-street lights run EW
       SIGNALS.push({x:L[0],y:4.87,z:L[1]+L[2]*2.35,mats:mats});
@@ -6980,7 +7263,7 @@ var CitySystem=(function(){
     /* booths by the windows, pendants over the counter and tables */
     [-3.6,3.6].forEach(function(o){ [-1,1].forEach(function(s){ DB.box('trim',1.5,0.42,0.46,cx+o,0.23,cz-0.6+s*0.84,0xffffff); DB.box('trim',1.5,0.62,0.12,cx+o,0.72,cz-0.6+s*1.08,0x7cc82a); addCollider(cx+o,cz-0.6+s*0.92,0.76,0.26); });
       DB.rod('iron',[cx+o,H-0.1,cz-0.6],[cx+o,2.35,cz-0.6],0.012,4,0xffffff); DB.cyl('iron',0.07,0.24,0.18,cx+o,2.28,cz-0.6,12,0x3fc6f2,{open:true}); DB.box('lamp',0.18,0.04,0.18,cx+o,2.21,cz-0.6,0xffffff); });
-    for(var li2=0;li2<4;li2++){ var lx2=cx-2.7+li2*1.8; DB.rod('iron',[lx2,H-0.1,back-1.5],[lx2,2.5,back-1.5],0.012,4,0xffffff); DB.cyl('iron',0.06,0.17,0.16,lx2,2.43,back-1.5,10,0xc9ced2,{open:true}); DB.box('lamp',0.14,0.04,0.14,lx2,2.37,back-1.5,0xffffff); }
+    for(var li2=0;li2<4;li2++){ var lx2=cx-2.7+li2*1.8; DB.rod('iron',[lx2,H-0.1,back-1.5],[lx2,2.5,back-1.5],0.012,4,0xffffff); DB.cyl('iron',0.06,0.17,0.16,lx2,2.43,back-1.5,10,0x9fdc3c,{open:true}); DB.box('lamp',0.14,0.04,0.14,lx2,2.37,back-1.5,0xffffff); }
     /* back counter: coffee, pie case, order window */
     DB.box('metal',7.4,0.9,0.5,cx,0.45,back-0.42,0xd2d6da); DB.box('metal',0.5,0.62,0.4,cx-2.6,1.2,back-0.42,0xffffff); DB.box('metal',0.5,0.62,0.4,cx-1.9,1.2,back-0.42,0xffffff); DB.box('lamp',0.05,0.05,0.02,cx-2.6,1.32,back-0.63,0xffffff); DB.box('glass',1.3,0.5,0.4,cx+2.3,1.15,back-0.42,0xfff0d0);
     addCollider(cx-3.15,front,2.36,0.22); addCollider(cx+3.15,front,2.36,0.22);
@@ -7000,6 +7283,27 @@ var CitySystem=(function(){
     dinerFloorTex.wrapS=dinerFloorTex.wrapT=THREE.RepeatWrapping; dinerFloorTex.repeat.set(3,2);
     var floor=new THREE.Mesh(new THREE.PlaneGeometry(W-0.3,D-0.3),new THREE.MeshStandardMaterial({map:dinerFloorTex,roughness:0.16,envMapIntensity:0.8}));
     floor.rotation.x=-Math.PI/2; floor.position.set(cx,0.03,cz); floor.renderOrder=-1; scene.add(floor);
+    /* the inside of the walls and the ceiling, bright like the garage: they
+       used to be the back of the outside walls, a dull grey-blue with a
+       burnt spot over the lamp. One mesh; the picture is the wall from floor
+       (left) to ceiling (right). */
+    var roomTex=AeroKit.canvasTex(256,8,function(g2,w,h){
+      g2.fillStyle='#f6fbfe'; g2.fillRect(0,0,w,h);
+      g2.fillStyle='#4cc4ee'; g2.fillRect(0,0,w*0.27,h); g2.fillStyle='#a6e22e'; g2.fillRect(w*0.27,0,w*0.022,h);
+    });
+    (function(){
+      var P=[],N=[],U=[],I=[], x0=cx-W/2+0.158, x1=cx+W/2-0.158, z1=back-0.158, z0=front+0.30, y1=H-0.064;
+      function q(a,b,c,d,n,u0,u1){ // a,b at the low edge, c,d above them
+        var o=P.length/3; [a,b,c,d].forEach(function(v){ P.push(v[0],v[1],v[2]); N.push(n[0],n[1],n[2]); }); U.push(u0,0.5,u0,0.5,u1,0.5,u1,0.5); I.push(o,o+1,o+2,o,o+2,o+3);
+      }
+      q([x0,0,z1],[x0,0,z0],[x0,y1,z0],[x0,y1,z1],[1,0,0],0.004,0.996);
+      q([x1,0,z0],[x1,0,z1],[x1,y1,z1],[x1,y1,z0],[-1,0,0],0.004,0.996);
+      q([x1,0,z1],[x0,0,z1],[x0,y1,z1],[x1,y1,z1],[0,0,-1],0.004,0.996);
+      q([x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1],[0,-1,0],0.9,0.9);
+      var rg=new THREE.BufferGeometry(); rg.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); rg.setAttribute('normal',new THREE.Float32BufferAttribute(N,3)); rg.setAttribute('uv',new THREE.Float32BufferAttribute(U,2)); rg.setIndex(I);
+      var room=new THREE.Mesh(rg,calm(new THREE.MeshStandardMaterial({map:roomTex,color:0xe9f2f7,roughness:0.5,emissive:0xe6f3fa,emissiveMap:roomTex,emissiveIntensity:0.40,envMapIntensity:0.5}),0.2,0.55));
+      room.name='diner-room'; scene.add(room);
+    })();
     var counterMat=new THREE.MeshStandardMaterial({color:0x35b4e8,roughness:0.16});
     var topMat=new THREE.MeshStandardMaterial({color:0xf6fafd,roughness:0.14});
     cbox(7.6,1.02,0.7,counterMat,cx,0.51,back-1.0);
@@ -7882,11 +8186,10 @@ var NorthSystem=(function(){
   var lampRoof=new THREE.Mesh(new THREE.ConeGeometry(1.55,1.3,14),darkSteel);
   lampRoof.position.set(53,13.95,184); gs.add(lampRoof);
   var beamGroup=new THREE.Group(); beamGroup.position.set(53,12.55,184); g.add(beamGroup);
-  var beamMat=new THREE.MeshBasicMaterial({color:0xd6f4ff,transparent:true,opacity:0.16,
-    blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false});
+  var beamMat=RemasterKit.lightCone(0xd6f4ff);
   [1,-1].forEach(function(sgn){
-    var beam=new THREE.Mesh(new THREE.ConeGeometry(2.6,21,18,1,true),beamMat);
-    beam.position.set(sgn*10.5,0,0); beam.rotation.z=sgn*Math.PI/2; beamGroup.add(beam);
+    var beam=new THREE.Mesh(new THREE.ConeGeometry(3.4,34,24,1,true),beamMat);
+    beam.position.set(sgn*17,0,0); beam.rotation.z=sgn*Math.PI/2; beamGroup.add(beam);
   });
   var lampGlow=glowSprite(0xe2f7ff,6,0.5); lampGlow.position.set(53,12.55,184); gs.add(lampGlow);
   var rocks=[];
@@ -7924,7 +8227,7 @@ var NorthSystem=(function(){
     for(var i=0;i<cabins.length;i++) cabins[i].rotation.z=-wheelAngle;
     carousel.rotation.y+=dt*0.55;
     monument.rotation.z+=dt*0.16;
-    beamGroup.rotation.y+=dt*0.65;
+    beamGroup.rotation.y+=dt*0.65; beamMat.uniforms.uK.value=0.62*WeatherSystem.night(); beamGroup.visible=beamMat.uniforms.uK.value>0.02; // no beam in broad daylight
     balloon.position.y=Math.sin(t*0.45)*0.55;
     balloon.rotation.z=Math.sin(t*0.32)*0.035;
     balloon.rotation.x=Math.cos(t*0.27)*0.03;
@@ -8102,11 +8405,7 @@ var NorthDetailSystem=(function(){
     box(0.34,0.95,0.3,new THREE.MeshStandardMaterial({color:0x0f3a5c,roughness:0.12}),L[0],4.55,L[1]+2.35);
     var mats=[];
     [0xff3524,0xffb03a,0x2fe07a].forEach(function(col,ci){
-      var lm=new THREE.MeshStandardMaterial({color:0x0c0c0e,emissive:col,emissiveIntensity:0.06,roughness:0.3});
-      var lamp=new THREE.Mesh(new THREE.CircleGeometry(0.105,12),lm);
-      lamp.position.set(L[0],4.87-ci*0.32,L[1]+2.35-0.16);
-      lamp.rotation.y=Math.PI;
-      gs.add(lamp); mats.push(lm);
+      mats.push(Lenses.add(L[0],4.87-ci*0.32,L[1]+2.35-0.16,Math.PI,col));
     });
     lightHeads.push({mats:mats,phase:0}); // north heads all signal the avenue (NS)
     SIGNALS.push({x:L[0],y:4.87,z:L[1]+2.35,mats:mats});
@@ -9352,7 +9651,7 @@ function buildPrius(color){
   });
   var bridge=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.008,0.008),frameMat);
   bridge.position.set(0,1.352,0.10); driver.add(bridge);
-  driver.position.set(0.38,0,0.15); g.add(driver);
+  RemasterKit.fuseRigid(driver); driver.position.set(0.38,0,0.15); g.add(driver);
   // wheels: steer groups up front, spin groups all round
   var tireMatP=new THREE.MeshStandardMaterial({color:0x0c0c0e,roughness:0.9});
   var hubMatP=new THREE.MeshStandardMaterial({color:0x9aa0a8,roughness:0.35,metalness:0.8});
@@ -9427,7 +9726,13 @@ function buildPrius(color){
         o.material=wasArr?list:list[0];
       });
       g.add(wrap);
-      try{ RemasterKit.fuseRigid(wrap); }catch(e){ ErrorGuard.report(e,'prius-fuse'); } // 35 parts, a handful of draws
+      try{
+        var far=RemasterKit.farModel('prius',g,function(m){ return m.name==='Color.002'; },color,[fb,driver,blob,pool]);
+        RemasterKit.fuseRigid(wrap); // 35 parts, a handful of draws
+        var lamps=[]; wrap.traverse(function(o){ if(o.isMesh&&o.material===built.tailMat) lamps.push(o); }); lamps.forEach(function(o){ g.attach(o); }); // they glow from any distance
+        wrap.attach(driver);
+        g.add(far); CarLOD.add(g,wrap,far);
+      }catch(e){ ErrorGuard.report(e,'prius-fuse'); }
       g.remove(fb);
       built.spinWheels.length=0; built.wheelFL=null; built.wheelFR=null;
       if(built.onSwap) built.onSwap();
@@ -9441,9 +9746,28 @@ function buildPrius(color){
   }catch(e){ /* procedural fallback stays */ }
   return built;
 }
+/* ---- CarLOD: past thirty-odd metres a car is one mesh and its lamps
+   (RemasterKit.buildCar makes both), instead of fourteen. Wrecks keep their
+   real parts, because the burn is painted on those. ---- */
+var CarLOD=(function(){
+  var list=[], nextT=0, FAR=34;
+  return {
+    add:function(group,near,far){ if(near&&far) list.push({g:group,near:near,far:far,on:false}); },
+    update:function(now){
+      if(now<nextT) return; nextT=now+110;
+      if(list.length>70) list=list.filter(function(e){ return e.g.parent; });
+      var cx=camera.position.x, cz=camera.position.z;
+      for(var i=0;i<list.length;i++){
+        var e=list[i], p=e.g.position, dx=p.x-cx, dz=p.z-cz, lim=e.on?FAR-3:FAR, on=!e.g.userData.burnt&&dx*dx+dz*dz>lim*lim;
+        if(on!==e.on){ e.on=on; e.near.visible=!on; e.far.visible=on; }
+      }
+    },
+    state:function(){ return {cars:list.length,far:list.filter(function(e){ return e.on; }).length}; }
+  };
+})();
 /* The rest of the borough's traffic - taxi, hatch, SUV, wagon,
    sedan, coupe, pickup, van and the police. Every body is built in
-   assets/remaster-kit-7.js (RemasterKit.buildCar) from one drawing per
+   assets/remaster-kit-8.js (RemasterKit.buildCar) from one drawing per
    kind: no downloads, about a dozen draws a car. Same contract as
    buildPrius: {group, driver, spinWheels, wheelFL, wheelFR, onSwap}
    plus lightMats on the police car for GTASystem to flash. The nose
@@ -9464,7 +9788,8 @@ function buildTrafficCar(kind,color){
   var head=new THREE.Mesh(new THREE.SphereGeometry(0.105,12,10),
     new THREE.MeshStandardMaterial({color:0xb98f72,roughness:0.65}));
   head.position.y=1.33; driver.add(head);
-  driver.position.set(0.38,Math.min(0.32,S.H-1.52),S.zB-0.50); g.add(driver);
+  RemasterKit.fuseRigid(driver); driver.position.set(0.38,Math.min(0.32,S.H-1.52),S.zB-0.50); car.near.add(driver);
+  CarLOD.add(g,car.near,car.far);
   return {group:g,driver:driver,spinWheels:car.spinWheels,wheelFL:car.wheelFL,wheelFR:car.wheelFR,
     onSwap:null,lightMats:car.lightMats,headMat:null,tailMat:car.tailMat,lampMat:car.headMat};
 }
@@ -9725,6 +10050,13 @@ var TrafficSystem=(function(){
     spr.scale.set(1.30,0.285,1);
     return spr;
   }
+  /* a label keeps a readable size and never turns into a billboard: smaller
+     the closer the camera is, gone when it would hang in front of the lens */
+  function tagFit(tag,x,z){
+    var dx=x-camera.position.x, dz=z-camera.position.z, d=Math.sqrt(dx*dx+dz*dz), k=Math.max(0.34,Math.min(1,d*0.10));
+    if(d<1.6){ tag.visible=false; return; }
+    if(Math.abs(tag.scale.x-1.30*k)>0.01) tag.scale.set(1.30*k,0.285*k,1);
+  }
   /* if a model file ever fails, a plain capsule stands in so the
      walker (and his name tag) never floats bodiless */
   function ambPedFallback(ped){
@@ -9741,27 +10073,13 @@ var TrafficSystem=(function(){
   var _bikeGeo=null,_catGeo=null;
   var BIKE_COLORS=[0xff7a2a,0x1e9be9,0x5db81f,0xffc21a,0x3fc6f2];
   var CAT_COLORS=[0xd98a3d,0x8d9299,0x2b2b30,0xe8e2d4,0x6b4a33];
-  /* merge static parts into ONE mesh (material groups), so a
-     bike is ~5 draw calls and a cat ~6, not 25/14 — phone
-     FPS first with this many NPCs on the street */
+  /* merge the parts of one rigid piece into ONE mesh, colours and all, so
+     a bike is 4 draws and a cat 4. (It used to keep a material group per
+     part, and three.js draws every group on its own: 25 for a bike.) */
   function mergeParts(parts,materials){
-    var pos=[],nor=[],groups=[],start=0;
-    parts.forEach(function(p){
-      var g=p.geo.index?p.geo.toNonIndexed():p.geo;
-      g=g.clone(); g.applyMatrix4(p.mat);
-      var pa=g.attributes.position, na=g.attributes.normal;
-      for(var i=0;i<pa.count;i++){
-        pos.push(pa.getX(i),pa.getY(i),pa.getZ(i));
-        nor.push(na.getX(i),na.getY(i),na.getZ(i));
-      }
-      groups.push({start:start,count:pa.count,materialIndex:p.mi});
-      start+=pa.count;
-    });
-    var geo=new THREE.BufferGeometry();
-    geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-    geo.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
-    groups.forEach(function(gr){ geo.addGroup(gr.start,gr.count,gr.materialIndex); });
-    return new THREE.Mesh(geo,materials);
+    var tmp=new THREE.Group();
+    parts.forEach(function(p){ var m=new THREE.Mesh(p.geo,materials[p.mi]); m.applyMatrix4(p.mat); tmp.add(m); });
+    RemasterKit.fuseRigid(tmp); var one=tmp.children[0]; tmp.remove(one); return one;
   }
   function partMat(x,y,z,rx,ry,rz,sx,sy,sz){
     var m=new THREE.Matrix4();
@@ -10074,7 +10392,10 @@ var TrafficSystem=(function(){
       } else if(DriveSystem.veh){
         var og=DriveSystem.veh.group.position;
         var odx=og.x-gp.x, odz=og.z-gp.z, od=Math.sqrt(odx*odx+odz*odz);
-        if(od<6.5&&(odx*fx+odz*fz)>0){ blocked=true; hardBlock=true; }
+        /* a car waiting behind him in the same lane keeps back far enough to
+           stay behind the camera too - at 6 m its bonnet filled the screen */
+        var oh=DriveSystem.veh.group.rotation.y, back=Math.abs(odx*fz-odz*fx)<2.2&&fx*Math.sin(oh)+fz*Math.cos(oh)>0.6;
+        if(od<(back?12:6.5)&&(odx*fx+odz*fz)>0){ blocked=true; hardBlock=true; }
       }
       // Prius-vs-Prius yield is by CORRIDOR, not half-plane: only a
       // car actually in this car's path — ahead of it, and within a
@@ -10238,7 +10559,7 @@ var TrafficSystem=(function(){
           scene.remove(ped.grp); peds.splice(i,1);
         }
       }
-      if(ped.tag) ped.tag.visible=Math.hypot(pp.x-player.x,pp.z-player.z)<30;
+      if(ped.tag){ ped.tag.visible=Math.hypot(pp.x-player.x,pp.z-player.z)<30; if(ped.tag.visible) tagFit(ped.tag,pp.x,pp.z); }
     }
     // ambient Sackboys/Pikachus on their sidewalk loops —
     // walking, riding bikes, walking cats. Sackboy swings his
@@ -10253,7 +10574,7 @@ var TrafficSystem=(function(){
       var dist2=pdx3*pdx3+pdz3*pdz3;
       var near=dist2<3025&&!(ap.dead&&ap.down<9); // 55 m; a shot walker stays down, then fades before recycling
       if(ap.grp.visible!==near) ap.grp.visible=near;
-      if(ap.tag) ap.tag.visible=near&&dist2<900&&!(ap.down>0); // tags within 30 m, never over a knocked-down hero
+      if(ap.tag){ ap.tag.visible=near&&dist2<900&&!(ap.down>0); if(ap.tag.visible) tagFit(ap.tag,ap.grp.position.x,ap.grp.position.z); } // tags within 30 m, never over a knocked-down hero
       if(ap.down>0){
         ap.down-=dt;
         ap.body.rotation.x=-Math.PI/2*0.92; ap.body.rotation.z=0;
@@ -11137,15 +11458,15 @@ var DriftFX=(function(){
   var built=false, time=0, flashT=0, scoreActive=false;
   var smoke=[], smokeIdx=0, smokeAcc=0, smokeSide=1, tint=new THREE.Color();
   var MAXQ=900, skidHead=0, skidBirth=null, skidAlpha=null, skidPos=null, skidMesh=null;
-  var lastL=null, lastR=null;
+  var lastL=null, lastR=null, lastSkid=-99;
   var screech=null, screechT=0, lastKmh=-1, lastGear='', lastPts=-1, lastAngle=-1, lastMult='';
   function build(){
     built=true;
     var texs=[11,29,47].map(function(sd){ return makeTex(128,128,function(g){ RemasterKit.paintPuff(g,128,'236,236,240','172,172,182',0.20,sd); }); });
     for(var i=0;i<44;i++){
       var spr=new THREE.Sprite(new THREE.SpriteMaterial({map:texs[i%3],transparent:true,opacity:0,depthWrite:false}));
-      spr.visible=false; spr.renderOrder=7; scene.add(spr);
-      smoke.push({s:spr,life:0,max:1,vx:0,vy:0,vz:0,amt:0});
+      spr.visible=false; spr.renderOrder=7; FX.add(spr);
+      smoke.push({s:spr,life:1,max:1,vx:0,vy:0,vz:0,amt:0});
     }
     skidPos=new Float32Array(MAXQ*4*3); skidAlpha=new Float32Array(MAXQ*4);
     skidBirth=new Float32Array(MAXQ); for(var b=0;b<MAXQ;b++) skidBirth[b]=-99;
@@ -11165,7 +11486,7 @@ var DriftFX=(function(){
       fragmentShader:'uniform vec3 uColor; varying float vA; void main(){ gl_FragColor=vec4(uColor,vA*0.55); }'
     });
     skidMesh=new THREE.Mesh(geo,mat);
-    skidMesh.frustumCulled=false; skidMesh.renderOrder=3; scene.add(skidMesh);
+    skidMesh.frustumCulled=false; skidMesh.renderOrder=3; skidMesh.visible=false; skidMesh.userData.keepHidden=true; skidMesh.userData.zone='global'; scene.add(skidMesh);
   }
   function rearWheels(s,veh){
     var gp=veh.group.position, h=s.heading;
@@ -11195,8 +11516,9 @@ var DriftFX=(function(){
     skidPos[o+3]=a.x-px; skidPos[o+4]=0.045; skidPos[o+5]=a.z-pz;
     skidPos[o+6]=b.x+px; skidPos[o+7]=0.045; skidPos[o+8]=b.z+pz;
     skidPos[o+9]=b.x-px; skidPos[o+10]=0.045; skidPos[o+11]=b.z-pz;
-    skidBirth[q]=time;
+    skidBirth[q]=lastSkid=time;
     skidMesh.geometry.attributes.position.needsUpdate=true;
+    if(!skidMesh.visible){ skidMesh.userData.keepHidden=false; skidMesh.visible=true; }
   }
   function screechSet(intensity,s){
     if(typeof MUTED!=='undefined'&&MUTED) intensity=0;
@@ -11217,6 +11539,7 @@ var DriftFX=(function(){
   }
   function fmtMult(m){ return 'x'+(m%1?m.toFixed(2).replace(/0$/,''):m); }
   return {
+    prepare:function(){ if(!built) build(); },
     drive:function(s,veh,dt,score,handbrake,throttle){
       if(!built) build();
       var aSlip=Math.abs(s.slipDeg);
@@ -11299,6 +11622,8 @@ var DriftFX=(function(){
         p.s.material.color.copy(tint);
         p.s.material.opacity=0.74*p.amt*(1-p.life/p.max)*Math.min(1,p.life*9)*RemasterKit.nearFade(p.s.position,camera.position,0.9,2.8);
       }
+      if(!skidMesh.visible) return;
+      if(time-lastSkid>14.5){ skidMesh.visible=false; skidMesh.userData.keepHidden=true; }
       var any=false;
       for(var q=0;q<MAXQ;q++){
         var age=time-skidBirth[q];
@@ -11405,7 +11730,7 @@ var DriveSystem={
       else if(veh.__dmg>0.55) warn=' Engine health '+Math.round((1-veh.__dmg)*100)+'% — a gas station can repair it.';
     }
     toast((touch
-      ? 'Driving — '+veh.spec.name+'. GAS + steer, Drift breaks the back loose — counter-steer to hold it.'
+      ? 'Driving — '+veh.spec.name+'. Hold Gas and steer. Drift breaks the back loose — counter-steer to hold it.'
       : 'Driving — '+veh.spec.name+'. Space = handbrake, counter-steer to hold the slide. E to get out.')+warn,3400);
   },
   exit:function(force){
@@ -12050,8 +12375,8 @@ var GTASystem=(function(){
   var smokePool=[], smokeTint=new THREE.Color();
   for(var si2=0;si2<30;si2++){
     var sm=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTexs[si2%3],transparent:true,opacity:0,depthWrite:false}));
-    sm.visible=false; scene.add(sm);
-    smokePool.push({s:sm,life:0,max:1,amt:0,vx:0,vy:0,vz:0});
+    sm.visible=false; FX.add(sm);
+    smokePool.push({s:sm,life:1,max:1,amt:0,vx:0,vy:0,vz:0});
   }
   var smokeIdx=0, smokeT=0;
   function puff(x,y,z,amt){
@@ -12467,6 +12792,7 @@ var GunSystem=(function(){
     var guard=new THREE.Mesh(new THREE.TorusGeometry(0.026,0.005,6,14,Math.PI),steel);
     guard.position.set(0,-0.012,0.028); guard.rotation.z=Math.PI; guard.rotation.y=Math.PI/2; g.add(guard);
     bx(0.008,0.03,0.008,steel,0,-0.008,0.012,0.3);      // trigger
+    try{ RemasterKit.fuseRigid(g); }catch(e){ ErrorGuard.report(e,'pistol'); } // ten little boxes, one draw
     var muzzle=new THREE.Object3D(); muzzle.position.set(0,0.045,0.13); g.add(muzzle);
     g.userData.muzzle=muzzle;
     return g;
@@ -12490,7 +12816,7 @@ var GunSystem=(function(){
       counterGun.visible=false; counterGun.userData.keepHidden=true;
       gunInter.point.set(999,0,999);
       SfxSystem.play('gunPickup');
-      toast('Pistol picked up — it lives in your inventory. Tap GUN (or press G) to pull it out.',3400);
+      toast('Pistol picked up — it lives in your inventory. '+(touchDev?'Tap Gun':'Press G')+' to pull it out.',3400);
       refreshUI();
       setOut(true);
     },true);
@@ -12527,7 +12853,7 @@ var GunSystem=(function(){
   flash.scale.set(0.22,0.22,1); flash.visible=false;
   flash.position.copy(handGun.userData.muzzle.position);
   handGun.add(flash);
-  var flashLight=new THREE.PointLight(0xffb35c,0,9,1.8); flashLight.userData.always=true;
+  var flashLight=new THREE.PointLight(0xffb35c,0,9,1.8); flashLight.userData.always=function(){ return handGun.visible||flashLight.intensity>0; };
   flashLight.userData.zone='global'; scene.add(flashLight);
   /* tracer + impact + explosion sprite pools (no per-shot alloc) */
   function glowTex(inner,outer){
@@ -12543,8 +12869,8 @@ var GunSystem=(function(){
   var fxPool=[];
   for(var fi=0;fi<42;fi++){
     var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:sparkTex,transparent:true,opacity:0,depthWrite:false}));
-    sp.visible=false; sp.userData.zone='global'; scene.add(sp);
-    fxPool.push({s:sp,life:0,max:1,from:0.2,to:1,op:1,vx:0,vy:0,vz:0});
+    sp.visible=false; FX.add(sp);
+    fxPool.push({s:sp,life:1,max:1,from:0.2,to:1,op:1,vx:0,vy:0,vz:0});
   }
   var fxIdx=0;
   function puffFx(x,y,z,tex,from,to,life,op,vx,vy,vz,additive){
@@ -12561,7 +12887,7 @@ var GunSystem=(function(){
     var tg=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);
     var tl=new THREE.Line(tg,new THREE.LineBasicMaterial({color:0xffd9a0,transparent:true,opacity:0,
       blending:THREE.AdditiveBlending,depthWrite:false}));
-    tl.visible=false; tl.frustumCulled=false; tl.userData.zone='global'; scene.add(tl);
+    tl.visible=false; tl.frustumCulled=false; FX.add(tl);
     tracers.push({l:tl,life:0});
   }
   var tracerIdx=0;
@@ -12727,6 +13053,7 @@ var GunSystem=(function(){
     });
     if(veh.lightMats) veh.lightMats.forEach(function(m){ m.emissiveIntensity=0; });
     if(veh.driver) veh.driver.visible=false;
+    veh.group.userData.burnt=true;
     veh.group.scale.y=0.88;
     veh.group.rotation.z=0.045; veh.group.position.y=-0.06;
     wrecks.push({veh:veh,t:0});
@@ -13540,7 +13867,7 @@ var GasStationSystem=(function(){
     var c=document.createElement('canvas'); c.width=256; c.height=176;
     pump.dispCanvas=c;
     pump.dispTex=new THREE.CanvasTexture(c);
-    pump.dispTex.colorSpace=THREE.SRGBColorSpace;
+    pump.dispTex.colorSpace=THREE.SRGBColorSpace; pump.dispTex.userData.live=true;
     drawPump(pump,0,0,false);
     return pump.dispTex;
   }
@@ -13632,6 +13959,14 @@ var GasStationSystem=(function(){
   box(11.5,0.14,0.1,cyanGlow,47,3.52,26.42); // canopy fascia stripe, street side
   var southGlow=glowSprite(0x9fd8ff,8,0.20); southGlow.position.set(47,3.3,30.2); gs.add(southGlow);
   var southCart=serviceCart(51.6,33.4);
+
+  /* the undersides of both canopies glow softly, the way a forecourt does:
+     they were the dark side of a box by day, with a white burn beside the
+     lamp at night */
+  var soffitMat=calm(new THREE.MeshStandardMaterial({color:0xf2f8fb,roughness:0.5,emissive:0xe2f2f9,emissiveIntensity:0.55}),0.2,0.22);
+  [[47,3.533,30.2,11.42,7.42],[64.5,3.604,182.5,11.52,7.52]].forEach(function(q){
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(q[3],q[4]),soffitMat); m.rotation.x=Math.PI/2; m.position.set(q[0],q[1],q[2]); gs.add(m);
+  });
 
   /* ---- north station: the new corner lot by the lighthouse.
      Forecourt off the z=172 street, canopy + island in the
@@ -13771,8 +14106,8 @@ var GasStationSystem=(function(){
     var veh=DriveSystem.veh;
     if(active){
       return active.mode==='fill'
-        ? {txt:'Filling up — E to stop the pump',btn:'Stop fill',small:active.pump.station,action:'stop'}
-        : {txt:'Repairing the engine — E to stop',btn:'Stop repair',small:active.pump.station,action:'stop'};
+        ? {txt:touchDev?'Filling up':'Filling up — E to stop the pump',btn:'Stop fill',small:active.pump.station,action:'stop'}
+        : {txt:touchDev?'Repairing the engine':'Repairing the engine — E to stop',btn:'Stop repair',small:active.pump.station,action:'stop'};
     }
     var pump=nearestPump(veh,3.8);
     if(!pump) return null;
@@ -13806,7 +14141,7 @@ var GasStationSystem=(function(){
       return {txt:'Tank full. Repair car ('+Math.round((1-veh.__dmg)*100)+'% engine health) — $'+repairCost(veh),
         btn:'Repair',small:pump.station,action:'repair',pump:pump};
     }
-    return {txt:'Tank full, engine healthy. E to get out',btn:'Get out',small:pump.station,action:'exit'};
+    return {txt:touchDev?'Tank full, engine healthy':'Tank full, engine healthy. E to get out',btn:'Get out',small:pump.station,action:'exit'};
   }
   function showHud(mode,title,nums,sub,frac){
     if(!fillHud) return;
@@ -14652,6 +14987,11 @@ var LoopSystem=(function(){
     }
     return {h:h/360,s:mx===0?0:d/mx,v:mx};
   }
+  function linHsv(hex){
+    var c=new THREE.Color(hex), mx=Math.max(c.r,c.g,c.b), mn=Math.min(c.r,c.g,c.b), d=mx-mn, h=0;
+    if(d>1e-6){ h=mx===c.r?((c.g-c.b)/d+6)%6:mx===c.g?(c.b-c.r)/d+2:(c.r-c.g)/d+4; }
+    return {h:h/6,s:mx>0?d/mx:0,v:mx};
+  }
   function applyPaint(veh,m){
     var baseHex=veh._loopBasePaint!==undefined?veh._loopBasePaint:(veh.spec.color||0x707880);
     var baseHsl=hexHsl(baseHex);
@@ -14666,7 +15006,7 @@ var LoopSystem=(function(){
         mat.userData._modPaintUniforms={
           uModPaint:{value:new THREE.Color(1,1,1)},
           uModPaintMode:{value:0},
-          uModPaintHueSat:{value:new THREE.Vector2(0,0)},
+          uModPaintHueSat:{value:new THREE.Vector3(0,1,1)}, // hue; strength and brightness against the factory paint
           uModLit:{value:1}
         };
         mat.onBeforeCompile=function(shader){
@@ -14676,7 +15016,7 @@ var LoopSystem=(function(){
           shader.uniforms.uModPaintHueSat=uniforms.uModPaintHueSat;
           shader.uniforms.uModLit=uniforms.uModLit;
           shader.fragmentShader=
-            'uniform vec3 uModPaint; uniform float uModPaintMode,uModLit; uniform vec2 uModPaintHueSat;\n'
+            'uniform vec3 uModPaint; uniform float uModPaintMode,uModLit; uniform vec3 uModPaintHueSat;\n'
             +'vec3 modRgb2Hsv(vec3 c){ vec4 K=vec4(0.0,-1.0/3.0,2.0/3.0,-1.0);'
             +' vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));'
             +' vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r));'
@@ -14689,19 +15029,23 @@ var LoopSystem=(function(){
               '#include <map_fragment>\n'
               +'if(uModPaintMode>0.5){ vec3 modHsv=modRgb2Hsv(diffuseColor.rgb);'
               +' if(uModPaintMode<1.5){ if(modHsv.y>0.25){ modHsv.x=uModPaintHueSat.x;'
-              +' modHsv.y=mix(modHsv.y,uModPaintHueSat.y,0.65); diffuseColor.rgb=modHsv2Rgb(modHsv); } }'
+              +' modHsv.yz=min(modHsv.yz*uModPaintHueSat.yz,1.0); diffuseColor.rgb=modHsv2Rgb(modHsv); } }'
               +' else if(modHsv.z>0.16&&modHsv.y<0.42){ diffuseColor.rgb=uModPaint*clamp(modHsv.z*1.25,0.0,1.0); } }\ndiffuseColor.rgb*=mix(1.0,uModLit,smoothstep(0.25,0.75,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))));');
         };
-        mat.customProgramCacheKey=function(){ return 'modPaint2'; };
+        mat.customProgramCacheKey=function(){ return 'modPaint3'; };
         mat.needsUpdate=true;
       }
       var uniforms=mat.userData._modPaintUniforms;
       if(m.paint===null||m.paint===undefined){
         uniforms.uModPaintMode.value=0;
       } else {
-        var hsl=hexHsl(m.paint);
         uniforms.uModPaint.value.setHex(m.paint);
-        uniforms.uModPaintHueSat.value.set(hsl.h,hsl.s);
+        /* the car has to end up in the colour on the button: only the hue used
+           to change, and it was read off the screen colour while the shader
+           works in linear light - white came out steel blue on the dark red
+           S15, amber mustard, pink purple */
+        var to=linHsv(m.paint), from=linHsv(baseHex);
+        uniforms.uModPaintHueSat.value.set(to.h,to.s/Math.max(0.2,from.s),Math.max(0.12,Math.min(5,to.v/Math.max(0.05,from.v))));
         uniforms.uModPaintMode.value=baseHsl.s>0.35?1:2;
       }
     });
@@ -15487,7 +15831,7 @@ var CoolSystem=(function(){
     });
     for(var e=0;e<8;e++){
       var es=new THREE.Sprite(new THREE.SpriteMaterial({map:emoteTexs[0],transparent:true,depthWrite:false,opacity:0}));
-      es.scale.set(0.42,0.42,1); es.visible=false; scene.add(es);
+      es.scale.set(0.42,0.42,1); es.visible=false; FX.add(es);
       emotes.push({spr:es,life:0,max:1.7,ped:null});
     }
     /* 5. backfire flames: two pooled additive sprites */
@@ -15503,7 +15847,7 @@ var CoolSystem=(function(){
     for(var f=0;f<2;f++){
       var fs=new THREE.Sprite(new THREE.SpriteMaterial({map:flameTex2,transparent:true,
         depthWrite:false,blending:THREE.AdditiveBlending,opacity:0}));
-      fs.visible=false; scene.add(fs);
+      fs.visible=false; FX.add(fs);
       flames.push({spr:fs,life:0,max:0.20});
     }
     /* 6. bird flock: one dynamic triangle mesh, 14 birds */
@@ -15517,8 +15861,12 @@ var CoolSystem=(function(){
   function update(dt,t){
     if(!built){ try{ build(); }catch(e){ ErrorGuard.report(e,'cool-build'); built=true; } return; }
     var px=player.x, pz=player.z;
-    /* fireflies wander and breathe */
-    if(fireflies){
+    /* fireflies wander and breathe - after dark. The game used to live at
+       dusk all day long; in a bright noon they were pale dots hanging in
+       the air, and nobody wants those */
+    var dusk=Math.max(0,Math.min(1,(WeatherSystem.night()-0.35)/0.4))*(1-Math.min(1,RemasterKit.U.uRain.value*3));
+    if(fireflies&&!(pz>6&&dusk>0.02)) fireflies.visible=false;
+    else if(fireflies){
       var pos=fireflies.geometry.attributes.position;
       for(var i=0;i<ffPhase.length;i++){
         var ph=ffPhase[i];
@@ -15527,11 +15875,12 @@ var CoolSystem=(function(){
         pos.array[i*3+2]=ffBase[i*3+2]+Math.cos(t*0.28+ph)*1.6;
       }
       pos.needsUpdate=true;
-      fireflies.material.opacity=0.65+Math.sin(t*2.3)*0.3;
-      fireflies.visible=pz>6; // town only; the garage is indoors
+      fireflies.material.opacity=(0.65+Math.sin(t*2.3)*0.3)*dusk;
+      fireflies.visible=true; // town only; the garage is indoors
     }
     /* shooting stars */
     meteorT-=dt;
+    if(meteorT<=0&&dusk<0.5) meteorT=3; // a star falls by night
     if(meteorT<=0){
       meteorT=7+Math.random()*10;
       for(var m=0;m<meteors.length;m++){
@@ -15893,7 +16242,7 @@ var AddictSystem=(function(){
     var found=save.crates.indexOf(i)>=0;
     grp.visible=!found;
     root.add(grp);
-    return {i:i,x:sp[0],z:sp[1],grp:grp,body:body,band:band,found:found,phase:i*1.37};
+    return {i:i,x:sp[0],z:sp[1],grp:grp,body:body,band:band,glow:glow,found:found,phase:i*1.37};
   });
 
   /* ---------- stunt ramps (batch 2 #5) ---------- */
@@ -15975,7 +16324,7 @@ var AddictSystem=(function(){
 
   /* ---------- contracts board (batch 2 #6) ---------- */
   var boardCanvas=document.createElement('canvas'); boardCanvas.width=512; boardCanvas.height=384;
-  var boardTex=new THREE.CanvasTexture(boardCanvas); boardTex.colorSpace=THREE.SRGBColorSpace;
+  var boardTex=new THREE.CanvasTexture(boardCanvas); boardTex.colorSpace=THREE.SRGBColorSpace; boardTex.userData.live=true;
   function drawBoard(){
     var g=boardCanvas.getContext('2d');
     var A=AeroKit; A.scene(g,512,384,{hills:0,clouds:3,seed:13,sx:0.9,sy:0.05}); A.glass(g,12,86,488,286,22,{a:0.70,line:3}); A.gel(g,96,14,320,56,28,A.C.azure); A.text(g,"Today's Jobs",256,43,30,{w:800});
@@ -16130,6 +16479,7 @@ var AddictSystem=(function(){
       var cr=crates[ci];
       if(cr.found) continue;
       var dx=cr.x-pp.x, dz=cr.z-pp.z, d2=dx*dx+dz*dz;
+      var glows=d2<784; if(cr.glow.visible!==glows) cr.glow.visible=glows;
       if(d2<3600){
         var bob=0.62+Math.sin(t*2.2+cr.phase)*0.09;
         cr.body.position.y=bob; cr.band.position.y=bob;
@@ -16464,7 +16814,7 @@ var RadioSystem=(function(){
     set('phoneRep',String(sum.rep));
     set('phoneHeat',wanted>0?('★'.repeat(wanted)):'Clear');
     set('phoneChar',ch==='pika'?'Pikachu':'Sackboy');
-    set('phoneJobs',sum.jobsDone+' jobs · '+sum.racesWon+' races won');
+    set('phoneJobs',sum.jobsDone+' jobs · '+sum.racesWon+' races won'); set('phonePic',QualitySystem.choice);
     if(typeof GunSystem!=='undefined'){ var gs=GunSystem.state();
       set('phoneInv',gs.owned?('Pistol · '+gs.ammo+' rounds'):'Empty');
       var pgb=document.getElementById('phoneGunBtn');
@@ -16488,6 +16838,8 @@ var RadioSystem=(function(){
   if(phoneRadioBtn) phoneRadioBtn.addEventListener('click',function(e){
     e.stopPropagation(); audio(); cycle(); refreshPhone();
   });
+  var picBtn=document.getElementById('phonePicBtn');
+  if(picBtn) picBtn.addEventListener('click',function(e){ e.stopPropagation(); audio(); SfxSystem.play('uiToggle'); QualitySystem.next(); refreshPhone(); });
   label();
   if(clockEl) clockEl.textContent=clockText();
   applyGrade();
@@ -16591,7 +16943,7 @@ var WeatherSystem=(function(){
   sun.shadow.camera.near=2; sun.shadow.camera.far=170;
   sun.shadow.bias=-0.0005; sun.shadow.normalBias=0.05;
   sun.shadow.autoUpdate=false;
-  var snapA=1e9, snapB=1e9, shadowT=0, lastDirKey='';
+  var snapA=1e9, snapB=1e9, shadowT=0, keyT=0, wasSealed=false, lastDirKey='';
   /* ---- rain: streaks + splashes on the GPU; the rects are roofs ---- */
   var rainFx=RK.rain(900,[[-13.4,13.4,-10.4,10.35,5.4],[10.3,21.7,27.8,36.2,4.2],[41.2,52.8,26.4,34.0,3.6]]);
   rainFx.lines.visible=rainFx.splashes.visible=false;
@@ -16672,25 +17024,32 @@ var WeatherSystem=(function(){
     envScene=new THREE.Scene();
     var dome=new THREE.Mesh(new THREE.SphereGeometry(50,24,16),RK.skyMaterial(skyU,true));
     envScene.add(dome);
-    envCity=new THREE.Group(); envScene.add(envCity);
-    var cols=[0xbfeeff,0xffffff,0x7fe4ff,0xd9ffb0,0xffd9a0,0x5ed8ff,0xa6f04a,0xe8fbff];
-    for(var i=0;i<30;i++){
-      var a=i/30*Math.PI*2+((i*37)%10)/60, e=1.5+((i*53)%10)*0.75;
-      var m=new THREE.Mesh(new THREE.PlaneGeometry(0.9+((i*29)%10)/6,1.0+((i*17)%10)/5),
-        new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide}));
-      m.material.userData.base=m.material.color.clone();
-      m.position.set(Math.cos(a)*32,e,Math.sin(a)*32); m.lookAt(0,0,0); envCity.add(m);
+    var cols=[0xbfeeff,0xffffff,0x7fe4ff,0xd9ffb0,0xffd9a0,0x5ed8ff,0xa6f04a,0xe8fbff], P=[], C=[], I=[], o=new THREE.Object3D(), v=new THREE.Vector3(), c=new THREE.Color();
+    for(var i=0;i<30;i++){ // thirty lit windows, one mesh
+      var a=i/30*Math.PI*2+((i*37)%10)/60, e=1.5+((i*53)%10)*0.75, w=(0.9+((i*29)%10)/6)/2, h=(1.0+((i*17)%10)/5)/2, n=P.length/3;
+      o.position.set(Math.cos(a)*32,e,Math.sin(a)*32); o.lookAt(0,0,0); o.updateMatrix(); c.setHex(cols[i%cols.length]);
+      [[-w,-h],[w,-h],[w,h],[-w,h]].forEach(function(q){ v.set(q[0],q[1],0).applyMatrix4(o.matrix); P.push(v.x,v.y,v.z); C.push(c.r,c.g,c.b); }); I.push(n,n+1,n+2,n,n+2,n+3);
     }
+    var g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('color',new THREE.Float32BufferAttribute(C,3)); g.setIndex(I);
+    envCity=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide})); envCity.frustumCulled=false; envScene.add(envCity);
   }
+  /* The sun moves on, so this runs every half a minute or so. It used to make
+     a new map each time: 9 MB fetched and thrown away, and every material in
+     town worked its shader key out again because the map was a different one.
+     Now the sky goes onto the same little cube and into the same map, and the
+     blur takes 64 samples a pixel, not 256 (a sky has no fine detail). */
+  var envCube=null, envCam=null;
   function refreshEnv(){
     if(softwareGL||!skyU) return;
     if(!envScene) buildEnv();
-    envCity.visible=L.night>0.05;
-    envCity.children.forEach(function(m){ m.material.color.copy(m.material.userData.base).multiplyScalar(5.5*L.night); });
-    var old=envRT;
-    try{ envRT=pmrem.fromScene(envScene,0.012,0.1,100); }catch(e){ ErrorGuard.report(e,'sky-env'); return; }
+    envCity.visible=L.night>0.05; envCity.material.color.setScalar(5.5*L.night);
+    try{
+      if(!envCube){ envCube=new THREE.WebGLCubeRenderTarget(256,{type:THREE.HalfFloatType}); envCam=new THREE.CubeCamera(0.1,100,envCube); }
+      envCam.update(renderer,envScene);
+      var gx=pmrem._ggxMaterial; if(gx&&gx.defines.GGX_SAMPLES>64){ gx.defines.GGX_SAMPLES=64; gx.needsUpdate=true; }
+      envRT=pmrem.fromCubemap(envCube.texture,envRT);
+    }catch(e){ ErrorGuard.report(e,'sky-env'); return; }
     if(outdoorEnv) scene.environment=envRT.texture;
-    if(old) old.dispose();
   }
   /* ---- colours for this minute: only when the clock, the weather
      or a lightning flash has moved ---- */
@@ -16744,7 +17103,7 @@ var WeatherSystem=(function(){
     /* lit windows and lamps come up as the light goes */
     var ne=window.__NIGHT_EMISSIVE__;
     if(ne) for(var ni=0;ni<ne.length;ni++) ne[ni].emissiveIntensity=(ne[ni].userData.nightK||1.25)*(0.05+0.95*L.night);
-    RU.uNight.value=L.night; AptView.set(L.night);
+    RU.uNight.value=L.night; AptView.set(L.night); bayGlass.emissiveIntensity=0.05+0.57*(1-L.night);
     /* sunlight through leaves */
     RU.uSunTrans.value.copy(s>-0.04?skyU?skyU.uSunCol.value:_c1.setHex(0xffe0b0):_c1.setHex(0x6f8cc8)).multiplyScalar((s>-0.04?L.sun:L.moon)*0.22);
     var key=Math.round(s*22)+'|'+Math.round(W.cover*5)+'|'+Math.round(W.dark*8)+'|'+Math.round(W.fog*4)+'|'+Math.round(L.night*5);
@@ -16795,7 +17154,8 @@ var WeatherSystem=(function(){
          metre or so; moving cars ask for a refresh every frame (or
          every other one below the top tier) */
       var moved=Math.abs(a-snapA)>1.2||Math.abs(b-snapB)>1.2||dk!==lastDirKey;
-      if(power>0.03&&!zoneApt&&(moved||shadowT<=0)){
+      if(sealed!==wasSealed){ wasSealed=sealed; shadowT=0; } // a door just opened: at once
+      if(power>0.03&&!zoneApt&&!sealed&&(moved||shadowT<=0)){
         if(moved){ snapA=a; snapB=b; lastDirKey=dk;
           _p.addScaledVector(_x,a-_p.dot(_x)).addScaledVector(_y,b-_p.dot(_y));
           sun.target.position.copy(_p); sun.position.copy(_p).addScaledVector(_dir,75);
@@ -16806,15 +17166,17 @@ var WeatherSystem=(function(){
     } else {
       sun.target.position.set(px,0,pz); sun.position.copy(sun.target.position).addScaledVector(_dir,75);
     }
-    /* the shop's own shadow lamp can't be seen from the street */
-    keySpot.shadow.autoUpdate=inside>0.02||pz<14;
+    /* the shop's own shadow lamp can't be seen from the street. It has a beat
+       of its own: standing at the door used to redraw both maps every frame */
+    keyT-=dt; keySpot.intensity=zoneApt?0:22;
+    if(renderer.shadowMap.enabled&&keyT<=0&&!zoneApt&&(inside>0.02||pz<14)){ keyT=DriveSystem.driving&&inside>0.02?0.05:0.25; keySpot.shadow.needsUpdate=true; renderer.shadowMap.needsUpdate=true; }
   }
   var _x2=new THREE.Vector3();
   function apply(mins,dt){
     buildSkyExtras();
     var px=player.x, pz=player.z;
     var apt=pz<-20, indoors=apt||(Math.abs(px)<13.3&&pz<10.4);
-    if(envT>0) envT-=dt;
+    if(envT>0) envT-=dt; if(Math.abs(mins-lastMins)>15) envT=0; // slept, or carried on from a saved spot: new sky, new reflections, now
     if(dirty||flash>0||Math.abs(mins-lastMins)>0.05||mins<lastMins){ lastMins=mins; dirty=false; paint(mins); }
     aimSun(mins,px,pz,dt);
     if(skyU) skyU.uFlash.value=flash;
@@ -16898,6 +17260,8 @@ var WeatherSystem=(function(){
     smokeTint:function(c){ var g=L.night*(0.42+0.58*sstep(0.05,-0.12,L.s))*(1-inside*0.62);
       return c.setRGB(0.96-0.73*g,0.96-0.765*g,0.97-0.80*g); },
     repaint:function(){ dirty=true; envKey=''; envT=0; },
+    /* the graphics chip was emptied: draw the sky's reflection again now */
+    regain:function(){ dirty=true; envT=0; if(envRT){ envRT=null; refreshEnv(); } scene.environment=(outdoorEnv&&envRT)?envRT.texture:garageEnv; },
     state:function(){ return {weather:cur,next:nxt,blend:+blend.toFixed(2),
       rain:+W.rain.toFixed(2),cloud:+W.cloud.toFixed(2),fog:+W.fog.toFixed(2),
       day:+curDay.toFixed(2),dark:+curDark.toFixed(2),rainbow:rainbowOn,
@@ -16956,6 +17320,14 @@ var StreetLightSystem=(function(){
     slots.push({l:pl,lamp:-1,w:0,want:-1});
   }
   var head=new THREE.SpotLight(0xf2faff,0,52,0.46,0.75,1.35); head.userData.zone='global'; g.add(head); g.add(head.target);
+  /* the big fixed lamps outside (Northside, drift park, the pumps) burned at
+     noon as they did at midnight. By day they are off; the diner keeps a
+     little, it is a room */
+  var fixedLamps=null;
+  function dayLamps(gl){
+    if(!fixedLamps){ fixedLamps=[]; var at=new THREE.Vector3(); scene.traverse(function(o){ if(!o.isPointLight||o.userData.always||o.userData.spare||o.userData.zone==='global') return; o.getWorldPosition(at); if(at.z>11||at.x>14||at.x<-14) fixedLamps.push({l:o,k:o.intensity,min:o.distance<=12?0.35:0}); }); }
+    for(var i=0;i<fixedLamps.length;i++){ var f=fixedLamps[i]; f.l.intensity=f.k*Math.max(f.min,gl); }
+  }
   var pickT=0, _f=new THREE.Vector3();
   function pick(){
     camera.getWorldDirection(_f); var cx=camera.position.x+_f.x*9, cz=camera.position.z+_f.z*9, d=[];
@@ -16973,8 +17345,9 @@ var StreetLightSystem=(function(){
   }
   function update(dt){
     var n=WeatherSystem.night(), gl=WeatherSystem.gloom(), i;
-    lampLensMat.emissiveIntensity=0.05+3.6*n;
-    pools.uniforms.uAmt.value=gl; beams.uniforms.uAmt.value=0.35+0.65*gl; pools.mesh.visible=gl>0.01;
+    lampLensMat.emissiveIntensity=0.05+3.6*n; dayLamps(gl);
+    var street=player.z>=-20&&(!ShopView||ShopView.city()); // not in the flat, not with the shop's doors shut
+    pools.uniforms.uAmt.value=gl; beams.uniforms.uAmt.value=0.35+0.65*gl; pools.mesh.visible=street&&gl>0.01;
     pickT-=dt; if(pickT<=0){ pickT=0.18; pick(); }
     for(i=0;i<NL;i++){
       var s=slots[i], here=s.lamp===s.want&&s.lamp>=0;
@@ -17004,10 +17377,10 @@ var StreetLightSystem=(function(){
     });
     var all=TrafficSystem.vehicles(); // parked cars sit dark
     for(i=0;i<all.length;i++) if(all[i].lampMat&&all[i].state==='parked'&&all[i]!==driven){ all[i].lampMat.emissiveIntensity=0.06; if(all[i].tailMat) all[i].tailMat.emissiveIntensity=0.10; }
-    beams.commit(b); beams.mesh.visible=b>0;
+    beams.commit(b); beams.mesh.visible=b>0&&player.z>=-20;
     var sc=paintSignals();
-    streaks.uniforms.uAmt.value=0.25+0.75*n; streaks.mesh.visible=wet>0.02;
-    for(i=0;i<mirrors.length;i++) mirrors[i].visible=wet>0.12;
+    streaks.uniforms.uAmt.value=0.25+0.75*n; streaks.mesh.visible=street&&wet>0.02;
+    for(i=0;i<mirrors.length;i++) mirrors[i].visible=street&&wet>0.12;
     if(streaks.mesh.visible||sc) streaks.commit(k);
     /* the driven car's headlight, for walls and other cars */
     if(hv){
@@ -17862,6 +18235,10 @@ function syncStandalone(){
     ||window.matchMedia('(display-mode: fullscreen)').matches; }catch(e){}
   document.body.classList.toggle('standalone',sa);
   document.documentElement.classList.toggle('standalone',sa);
+  /* how much of the screen's height the page did not get */
+  var tall=Math.max(screen.width,screen.height), wide=Math.min(screen.width,screen.height);
+  var gap=(window.innerHeight>=window.innerWidth?tall:wide)-window.innerHeight;
+  document.documentElement.classList.toggle('inset',sa&&gap>15);
   return sa;
 }
 syncStandalone();
@@ -17876,6 +18253,7 @@ window.addEventListener('pointerdown',function(){ try{ audio(); }catch(e){} },{p
 window.addEventListener('touchstart',function(){ try{ audio(); }catch(e){} },{passive:true});
 var reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+var droveAt=0; // when he got in, 0 on foot
 var hintEl=document.getElementById('hint'), hintTxt=document.getElementById('hintTxt');
 var btnInteractEl=document.getElementById('btnInteract');
 var btnInteractTxt=document.getElementById('btnInteractTxt');
@@ -17948,7 +18326,7 @@ function nearest(){
    short verb on the button, context in the small line above it.
    It must never read a generic Open/Close again. */
 function interactButtonLabel(it){
-  if(!it) return {main:'—',small:'Interact'};
+  if(!it) return {main:'Interact',small:''};
   var short=it.car?it.car.spec.short:'';
   switch(it.kind){
     case 'lights': return {main:it.on?'Lights off':'Lights on',small:short};
@@ -17958,7 +18336,8 @@ function interactButtonLabel(it){
                                :{main:it.labelFn(it),small:'Garage'};
     case 'delivery': return {main:'Run delivery',small:'From $45'};
     case 'race': return {main:'Street race',small:'$60–$130'};
-    case 'photo': return {main:'Take photo',small:'$15'};
+    case 'photo': return /later/.test(it.labelFn(it))?{main:'Come back later',small:'Photo spot'}
+                                                     :{main:'Take photo',small:'$15'};
     case 'door': return /^Enter/.test(it.labelFn(it))?{main:'Enter',small:'Apartment'}
                                                      :{main:'Return',small:'Garage'};
     case 'steal': return {main:it.labelFn(it),small:'Car'};
@@ -17983,22 +18362,29 @@ function refreshHintUI(){
      interactable in range, and clears completely (text too,
      not just the box) when none is. */
   if(typeof DriveSystem!=='undefined'&&DriveSystem._anim){
-    currentInter=null; setHintUI('','—','Interact',false); return;
+    currentInter=null; setHintUI('','Interact','',false); return;
   }
   if(typeof DriveSystem!=='undefined'&&DriveSystem.driving&&started){
     currentInter=null;
     var veh=DriveSystem.veh;
     var gasHint=(typeof GasStationSystem!=='undefined')?GasStationSystem.hint():null;
-    if(gasHint) setHintUI(gasHint.txt,gasHint.btn,gasHint.small,true);
-    else setHintUI('Get out of the car','Get out',veh?veh.spec.short:'Car',true);
+    if(gasHint){ setHintUI(gasHint.txt,gasHint.btn,gasHint.small,true); droveAt=0; if(touchDev&&gasHint.action==='stop') hintEl.classList.remove('show'); } // the card above already says so
+    else{
+      setHintUI('Get out of the car','Get out',veh?veh.spec.short:'Car',true);
+      /* on a phone the button beside the pedals says it all the time, so
+         the pill says it once and then leaves the road ahead free */
+      if(!droveAt) droveAt=performance.now();
+      if(touchDev&&performance.now()-droveAt>4500) hintEl.classList.remove('show');
+    }
     if(currentCar){ currentCar=null; plateDismissedFor=null; refreshPlate(); }
     return;
   }
+  droveAt=0;
   if(typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.sitting()){
     currentInter=couchInter;
     if(PlayerCharSystem.seatedIdle())
       setHintUI('Get up from the couch','Get up','Couch',true);
-    else setHintUI('','—','Interact',false);
+    else setHintUI('','Interact','',false);
     return;
   }
   var n=nearest();
@@ -18013,7 +18399,7 @@ function refreshHintUI(){
     var lbl=interactButtonLabel(currentInter);
     setHintUI(currentInter.labelFn(currentInter),lbl.main,lbl.small,true);
   } else {
-    setHintUI('','—','Interact',false);
+    setHintUI('','Interact','',false);
   }
 }
 function doInteract(){ if(BongSystem.active) return;
@@ -18282,7 +18668,6 @@ try{ ConsoleUI=(function(){
     return true;
   }
   if(refreshContinue()) sel=0;
-  var QUALS=['Auto','High','Balanced','Low'], qualIdx=0;
   if(isTouch&&pressEl) pressEl.textContent='Tap to start';
   if(isTouch&&pressHint) pressHint.textContent='Tap anywhere to continue';
   var LINEUP='<h3>Today at the shop</h3>'
@@ -18300,10 +18685,20 @@ try{ ConsoleUI=(function(){
     +'<div class="ctlRow"><b>E / Interact</b><span>Use · get in &amp; out of cars</span></div>'
     +'<div class="ctlRow"><b>Gas stations</b><span>Stop beside a pump and press E to fill up or repair the engine — Main Street and the Northside corner. Watch the Gas and Eng gauges</span></div>'
     +'<div class="ctlRow"><b>Shift / Run</b><span>Run (handbrake while driving)</span></div>'
-    +'<div class="ctlRow"><b>Arrows / &#9664; &#9654;</b><span>Turn (touch)</span></div>'
+    +'<div class="ctlRow"><b>Arrows / <svg class="ic"><use href="#iL"/></svg> <svg class="ic"><use href="#iR"/></svg></b><span>Turn (touch)</span></div>'
     +'<div class="ctlRow"><b>H</b><span>Horn (while driving)</span></div>'
     +'<div class="ctlRow"><b>Character</b><span>Sackboy or Pikachu — pick on the start screen, third person on foot</span></div>'
     +'<p class="tagline" style="margin-top:12px">The garage is a safe zone — the heat can\'t follow you in.</p>';
+  var CONTROLS_TOUCH='<h3>Controls</h3>'
+    +'<div class="ctlRow"><b>Stick</b><span>Walk. Hold <b class="kk">Run</b> to run</span></div>'
+    +'<div class="ctlRow"><b>Drag the view</b><span>Look around, or use <svg class="ic"><use href="#iL"/></svg> <svg class="ic"><use href="#iR"/></svg> to turn</span></div>'
+    +'<div class="ctlRow"><b>Blue drop</b><span>Bottom right: it names what you can do here. Doors, cars, jobs, lights</span></div>'
+    +'<div class="ctlRow"><b>Gas, Brake</b><span>Pedals; steer with <svg class="ic"><use href="#iL"/></svg> <svg class="ic"><use href="#iR"/></svg> on the left</span></div>'
+    +'<div class="ctlRow"><b>Drift</b><span>Handbrake: break the back loose, then steer against the slide to hold it</span></div>'
+    +'<div class="ctlRow"><b>Boost</b><span>Burns nitro. Drifts, jumps and near misses fill it up</span></div>'
+    +'<div class="ctlRow"><b>Gas stations</b><span>Stop beside a pump on Main Street or the Northside corner to fill up or repair</span></div>'
+    +'<div class="ctlRow"><b>Phone</b><span>Cash, record, radio, picture quality and what you carry</span></div>'
+    +'<p class="tagline" style="margin-top:12px">The garage is a safe zone: the heat can\'t follow you in.</p>';
   var CREDITS='<h3>Credits</h3>'
     +'<p class="tagline">An Auto Dream production. Built in a browser, best with the sound on.</p>'
     +'<p class="credits">Cars: blender aboba · Socksthecat · Artem P — Shop gear: jjchalupnik · jimbogies · Sargone · dinoxwave · ZiemniaQ · farsmok · blackalder · sousinho · PILIGRIMGames · kryik1023 — all CC BY 4.0 · Skies, posters, billboards and wall prints: drawn for Auto Dream · Traffic car: "Toyota Prius 2012" by Doz3 (Sketchfab) — CC BY 4.0 · Other traffic cars, the houses, shops and trees: built in the game’s own engine · Lettering: Noto Sans (SIL Open Font License) · Street walkers: Sackboy from Sackboy: A Big Adventure (Sumo Digital / Sony) and Pikachu from Pokémon Stadium (Nintendo / Game Freak, via Nostalgia64) — fan use</p>';
@@ -18311,14 +18706,14 @@ try{ ConsoleUI=(function(){
   function optHTML(){
     return '<h3>Options</h3>'
       +'<div class="optRow'+(optSel===0?' sel':'')+'" data-opt="0"><span>Sound</span><span class="optVal">'+(MUTED?'Off':'On')+'</span></div>'
-      +'<div class="optRow'+(optSel===1?' sel':'')+'" data-opt="1"><span>Quality</span><span class="optVal">'+QUALS[qualIdx]+'</span></div>'
-      +'<p class="tagline" style="margin-top:12px">Select a row to change it. Quality applies at once; Auto lets the game adapt on its own.</p>';
+      +'<div class="optRow'+(optSel===1?' sel':'')+'" data-opt="1"><span>Picture</span><span class="optVal">'+QualitySystem.choice+'</span></div>'
+      +'<p class="tagline" style="margin-top:12px">Tap a row to change it. On Auto the game picks the sharpest picture this device can hold; Low saves the most battery.</p>';
   }
   function renderPanel(){
     panelEl.classList.remove('panelSwap'); void panelEl.offsetWidth; panelEl.classList.add('panelSwap');
     var act=items[sel].getAttribute('data-act');
     if(act==='options') panelEl.innerHTML=optHTML();
-    else if(act==='controls') panelEl.innerHTML=CONTROLS;
+    else if(act==='controls') panelEl.innerHTML=isTouch?CONTROLS_TOUCH:CONTROLS;
     else if(act==='credits') panelEl.innerHTML=CREDITS;
     else if(act==='continue'){
       if(menuHasSave()){
@@ -18391,23 +18786,22 @@ try{ ConsoleUI=(function(){
         clearInterval(loadPoll); loadPoll=null;
         if(loadScr) loadScr.classList.add('fading');
         if(loadFadeTimer) clearTimeout(loadFadeTimer);
-        loadFadeTimer=setTimeout(function(){ if(stage==='loading') showMenu(); },180);
+        loadFadeTimer=setTimeout(function(){ if(stage!=='loading') return; if(Resume.pending()) carryOn(); else showMenu(); },180);
       }
     },120);
     if(loadSafetyTimer) clearTimeout(loadSafetyTimer);
     loadSafetyTimer=setTimeout(function(){
-      if(stage==='loading'){ BootReady.forceReady(); if(loadPoll){ clearInterval(loadPoll); loadPoll=null; } showMenu(); }
+      if(stage==='loading'){ BootReady.forceReady(); if(loadPoll){ clearInterval(loadPoll); loadPoll=null; } if(Resume.pending()) carryOn(); else showMenu(); }
     },9000);
   }
+  /* after a forced restart: the loading screen, then straight back in */
+  function comeBack(){ bootScr.classList.add('hidden'); stage='title'; showLoadingThenMenu(); }
+  function carryOn(){ if(loadScr) loadScr.classList.add('hidden'); stage='char'; charSel=Resume.character()==='pika'?1:0; chooseChar(); Resume.place(); }
   function cycleOpt(){
     SfxSystem.play('uiToggle');
     if(optSel===0){ setMuted(!MUTED); }
     else {
-      qualIdx=(qualIdx+1)%QUALS.length;
-      var q=QUALS[qualIdx];
-      if(q==='High') QualitySystem.setTier('full','menu');
-      else if(q==='Balanced') QualitySystem.setTier('balanced','menu');
-      else if(q==='Low') QualitySystem.setTier('lean','menu');
+      QualitySystem.next();
     }
     renderPanel();
   }
@@ -18472,7 +18866,8 @@ try{ ConsoleUI=(function(){
       var frac=startReady?1:Math.max(loadFrac,Math.min(0.92,el/15000));
       bootBar.style.width=Math.round(frac*100)+'%';
       bootMsg.textContent=startReady?'Ready':(lastItem?('Loading · '+lastItem+' · '+Math.round(frac*100)+'%'):('Loading '+Math.round(frac*100)+'%'));
-      if(startReady&&el>1350) showTitle();
+      if(startReady&&Resume.pending()) comeBack();
+      else if(startReady&&el>1350) showTitle();
     }
   },120);
   titleScr.addEventListener('click',function(){ if(stage==='title'){ audio(); SfxSystem.play('titlePress'); showLoadingThenMenu(); } });
@@ -18872,6 +19267,7 @@ function step(dt,t){
 buildAtmosphere();
 
 /* ================= LOOP ================= */
+var sized={w:0,h:0,pr:0,c:null};
 function resize(){
   var w=window.innerWidth||document.documentElement.clientWidth||1;
   var h=window.innerHeight||document.documentElement.clientHeight||1;
@@ -18884,7 +19280,13 @@ function resize(){
      Pinning the style to the viewport makes the canvas fill the
      whole window at every ratio, desktop and phone, on load, on
      resize and on orientation change. */
-  renderer.setSize(w,h,false);
+  /* setting a canvas to the size it already has still throws its buffer
+     away, and this runs on every focus, wake-up and orientation event.
+     (A new pixel ratio has already sized the canvas by itself.) */
+  var pr=renderer.getPixelRatio(), same=w===sized.w&&h===sized.h;
+  if(same&&pr===sized.pr&&composer===sized.c) return;
+  if(!same) renderer.setSize(w,h,false);
+  sized.w=w; sized.h=h; sized.pr=pr; sized.c=composer;
   if(starMat) starMat.uniforms.uPixelRatio.value=renderer.getPixelRatio();
   canvas.style.width=w+'px'; canvas.style.height=h+'px';
   camera.aspect=w/h; camera.updateProjectionMatrix();
@@ -18894,22 +19296,23 @@ function resize(){
      never take the whole game down: drop to a plain render instead. */
   if(composer){ try{ composer.setSize(w,h); }catch(e){ composer=null; } }
 }
-window.addEventListener('resize',resize);
+function refit(){ syncStandalone(); resize(); }
+window.addEventListener('resize',refit);
 window.addEventListener('orientationchange',function(){
-  resize(); setTimeout(resize,80); setTimeout(resize,320);
+  refit(); setTimeout(refit,80); setTimeout(refit,320);
 });
 if(window.visualViewport) window.visualViewport.addEventListener('resize',resize);
 /* standalone launch settles its viewport late (status bar /
    island geometry lands after first paint) and returning from
    the home screen can hand back a stale size: re-sync on every
    lifecycle edge, plus two delayed passes after boot */
-window.addEventListener('pageshow',function(){ syncStandalone(); resize(); setTimeout(resize,120); });
+window.addEventListener('pageshow',function(){ refit(); setTimeout(refit,120); });
 document.addEventListener('visibilitychange',function(){
-  if(!document.hidden){ syncStandalone(); resize(); setTimeout(resize,120); }
+  if(!document.hidden){ refit(); setTimeout(refit,120); }
 });
 window.addEventListener('focus',resize);
-resize();
-setTimeout(resize,120); setTimeout(resize,450);
+refit();
+setTimeout(refit,120); setTimeout(refit,450);
 
 var last=performance.now(), acc=0;
 try{ step(1/60,0); }catch(e){ ErrorGuard.report(e,'initial-step'); } // position the camera before the first frame is ever drawn
@@ -18926,52 +19329,79 @@ function restoreTransmission(){
 /* ---- QualitySystem apply(): the renderer-side half of the
    adaptive tiers. Registered here, where renderer/scene/camera
    live, so QualitySystem itself stays content-free.
-   full:     native-ish pixel ratio, 2048 shadows, post chain +
+   full:     up to 2 x pixel ratio, 2048 shadows, post chain +
              transmissive glass (earned, never the boot state)
-   balanced: the boot tier — plain renderer, 1024 shadows
-   lean:     0.8 pixel ratio on touch, glass off
-   minimal:  0.65 pixel ratio, shadows off, shorter camera far —
+   balanced: the boot tier — plain renderer, 1024 shadows, 1.6 x
+   lean:     up to 1.25 x on touch, glass off
+   minimal:  up to 1 x, shadows off, shorter camera far —
              the tier that exists so a weak phone keeps playing
-             instead of getting its tab killed */
+             instead of getting its tab killed. How much of its
+             range a tier really uses is DynRes's business. */
 /* Dynamic resolution (the DLSS feel): render scale floats with
    measured frame rate inside the tier's ceiling. Headroom raises
-   it toward retina sharpness (touch used to cap at 1.0 — blurry
-   on a 3x phone); load drops it before frames do. DOM HUD is
-   unaffected and stays crisp at every scale. */
+   it toward retina sharpness; load drops it before frames do.
+   DOM HUD is unaffected and stays crisp at every scale.
+   - A smaller picture that buys no speed was not the trouble, so
+     the sharpness is given back: either the screen itself runs at
+     30 (Low Power Mode, a hot phone) and 30 becomes the goal, or
+     the work is somewhere else and the tier steps down instead.
+   - A size that did not hold is not tried again for a while. */
 var DynRes={
-  scale:0, ceiling:1, floor:0.6, changes:0,
+  scale:0, ceiling:1, floor:0.6, changes:0, holdUntil:0,
+  _from:0, _fps:0, _same:0, _lid:9, _lidUntil:0, _lidFor:45000, _futile:15000,
   set:function(pr){
     pr=Math.min(this.ceiling,Math.max(Math.min(this.floor,this.ceiling),pr));
     if(Math.abs(pr-this.scale)<0.01) return;
     this.scale=pr; this.changes++;
     renderer.setPixelRatio(pr); resize();
   },
-  evaluate:function(win){
-    if(softwareGL||!win) return;
-    if(win.fps<20) this.set(this.scale-0.25);
-    else if(win.fps<32||win.longRatio>0.18) this.set(this.scale-0.12);
-    else if(win.fps<45&&win.longRatio>0.08) this.set(this.scale-0.05);
-    else if(win.fps>56&&win.longRatio<0.03) this.set(this.scale+0.08);
+  hold:function(ms){ this.holdUntil=Math.max(this.holdUntil,performance.now()+ms); this._from=0; this._same=0; },
+  lower:function(by,win,now){
+    if(!this._from){ this._from=this.scale; this._fps=win.fps; this._same=0; }
+    this._lid=this.scale-0.04; this._lidUntil=now+this._lidFor; this._lidFor=Math.min(300000,this._lidFor*1.5);
+    this.set(this.scale-by);
+  },
+  evaluate:function(win,now){
+    if(softwareGL||!win||now<this.holdUntil) return;
+    var q=QualitySystem;
+    if(q.cap30&&win.fps>40) q.cap30=false;
+    var k=q.cap30?0.5:1, bad=win.fps<50*k||win.longRatio>0.18;
+    if(this._from){
+      if(!bad) this._from=0;
+      else if(win.fps<this._fps*1.07){
+        if(++this._same>=2){
+          var back=this._from; this._from=0; this._same=0; this._lidUntil=0; this.set(back); this.holdUntil=now+12000;
+          var was=q.tier; if(win.evenThirty) q.cap30=true; else if(!q.pin) q.stepDown('not the picture size');
+          /* nothing left to turn down: stop trying sizes every few seconds, each try is a hitch of its own */
+          if(q.tier===was&&!q.cap30){ this._futile=Math.min(300000,this._futile*2); this.holdUntil=now+this._futile; }
+          return;
+        }
+      } else { this._same=0; this._fps=win.fps; this._from=this.scale; }
+    }
+    if(win.fps<20*k) this.lower(0.25,win,now);
+    else if(win.fps<32*k||win.longRatio>0.18) this.lower(0.15,win,now);
+    else if(win.fps<50*k) this.lower(0.07,win,now);
+    else if(win.fps>56*k&&win.longRatio<0.03){ var top=now<this._lidUntil?Math.min(this.ceiling,this._lid):this.ceiling; if(this.scale<top) this.set(Math.min(top,this.scale+0.08)); }
   },
   state:function(){ return {scale:+this.scale.toFixed(2),ceiling:this.ceiling,
-    floor:this.floor,changes:this.changes,tier:quality}; }
+    floor:this.floor,changes:this.changes,tier:quality,cap30:QualitySystem.cap30}; }
 };
 window.__DYNRES__=DynRes;
-QualitySystem.setApply(function(tier){
+QualitySystem.setApply(function(tier,reason){
   quality=tier;
-  var dpr=window.devicePixelRatio||1;
+  var dpr=window.devicePixelRatio||1, was=DynRes.scale;
   DynRes.ceiling=softwareGL?0.5
-    :tier==='full'?(touchDev?Math.min(dpr,1.75):Math.min(dpr,1.5))
-    :tier==='balanced'?(touchDev?Math.min(dpr,1.4):Math.min(dpr,1.25))
-    :tier==='lean'?(touchDev?1.0:1.0)
-    :(touchDev?0.75:0.85);
+    :tier==='full'?(touchDev?Math.min(dpr,2):Math.min(dpr,1.5))
+    :tier==='balanced'?(touchDev?Math.min(dpr,1.6):Math.min(dpr,1.25))
+    :tier==='lean'?(touchDev?Math.min(dpr,1.25):1.0)
+    :(touchDev?1.0:0.85);
   DynRes.floor=tier==='minimal'?0.5:(LowEndSystem.detected()?0.55:0.65);
-  var start=softwareGL?0.5
-    :tier==='full'?(touchDev?1.25:Math.min(dpr,1.25))
-    :tier==='balanced'?(touchDev?1.05:1)
-    :tier==='lean'?(touchDev?0.85:0.9)
-    :(touchDev?0.65:0.78);
-  DynRes.scale=0; DynRes.set(start);
+  /* the first reading and the menu's own choice start at the sharpest
+     picture and let the frame rate argue; a step between tiers keeps
+     the size it had */
+  var usual=tier==='full'?DynRes.ceiling:tier==='balanced'?1.05:tier==='lean'?0.85:0.65;
+  var start=softwareGL?0.5:reason==='menu'?DynRes.ceiling:reason==='boot-probe'?usual:was>0?was:usual;
+  DynRes.scale=0; DynRes.hold(3000); DynRes.set(start);
   if(tier==='minimal'){ renderer.shadowMap.enabled=false; }
   else{
     renderer.shadowMap.enabled=true;
@@ -18988,6 +19418,7 @@ QualitySystem.setApply(function(tier){
   camera.far=tier==='minimal'?120:190; camera.updateProjectionMatrix(); // v38: far enough to see across town
   resize();
 });
+QualitySystem.recall();
 QualitySystem.tier=softwareGL?'minimal':(LowEndSystem.detected()?'lean':'balanced');
 QualitySystem.applyCurrent();
 /* a nearly-flat battery caps the ceiling at 'lean' — thermal and
@@ -19002,17 +19433,143 @@ if(navigator.getBattery){
     }).catch(function(){});
   }catch(e){ /* no battery API — no cap */ }
 }
-/* if the GPU context is lost (the classic phone tab-kill
-   precursor), keep the page alive and come back at minimal */
-canvas.addEventListener('webglcontextlost',function(e){
-  e.preventDefault();
-  ErrorGuard.report(new Error('Graphics context lost'),'webgl',true);
-  QualitySystem.tier='minimal';
-},false);
-canvas.addEventListener('webglcontextrestored',function(){
-  try{ QualitySystem.applyCurrent(); renderer.shadowMap.needsUpdate=true; resize(); }catch(e){ ErrorGuard.report(e,'webgl-restore'); }
-},false);
+/* ================= Resume =================
+   A page that had to start over in the middle of a game (see GfxGuard)
+   carries on from the same spot: same character, place, clock and
+   weather, straight past the title. Behind the wheel it starts at the
+   garage instead, because that is where the car is after a fresh start.
+   At most once a minute, so it can never go round in circles. */
+var Resume=(function(){
+  var KEY='autodream-resume', rec=null;
+  try{ rec=JSON.parse(sessionStorage.getItem(KEY)||'null'); sessionStorage.removeItem(KEY); }catch(e){}
+  if(rec&&!(Date.now()-rec.t<180000)) rec=null;
+  return {
+    pending:function(){ return !!rec; },
+    character:function(){ return rec&&rec.who; },
+    place:function(){
+      if(!rec) return; var r=rec; rec=null;
+      try{
+        if(r.mins>=0) RadioSystem.setMinutes(r.mins);
+        if(r.sky) WeatherSystem.setWeather(r.sky,true);
+        if(typeof r.x==='number'){ player.x=r.x; player.z=r.z; player.yaw=r.yaw; player.pitch=r.pitch; WorldSystem.update(scene,player,performance.now(),true); }
+      }catch(e){ ErrorGuard.report(e,'resume'); }
+    },
+    reload:function(why){
+      try{
+        if(Date.now()-(+sessionStorage.getItem(KEY+'-at')||0)<60000) return false;
+        sessionStorage.setItem(KEY+'-at',String(Date.now()));
+        if(started){
+          var o={t:Date.now(),why:why,who:PlayerCharSystem.state().choice,mins:RadioSystem.minutes(),sky:WeatherSystem.state().weather};
+          if(!DriveSystem.driving&&!PlayerCharSystem.sitting()){ o.x=player.x; o.z=player.z; o.yaw=player.yaw; o.pitch=player.pitch; }
+          sessionStorage.setItem(KEY,JSON.stringify(o));
+        }
+        location.reload(); return true;
+      }catch(e){ return false; }
+    }
+  };
+})();
 
+/* ================= GfxGuard =================
+   A phone may take the graphics memory back at any moment (another app,
+   a locked screen, a low-memory moment) and hand over an empty chip
+   later. three.js sends models, pictures and shaders again by itself,
+   but not what only ever existed ON the chip: the two reflection maps,
+   the shadow maps and the finishing chain. Without them paint, chrome
+   and the whole bright garage went dark, and the game stayed in its
+   blurriest tier on top. So they are made again here, the game keeps the
+   sharpness it had, time stands still meanwhile, and a pane of glass
+   covers the picture until it is whole.
+   If the chip never comes back, or the phone emptied the drawn signs as
+   well, the page starts over by itself and carries on from the same
+   spot (see Resume). */
+var GfxGuard=(function(){
+  var lost=false, busy=false, scale=0, times=[], waitT=0, count=0;
+  var veil=document.getElementById('gfxVeil');
+  function cover(on){ if(veil) veil.classList.toggle('on',on); }
+  function sketchesAlive(){ // a drawn sign or floor that turned see-through has lost its pixels
+    try{
+      var list=[floorTex,wallTex], i, g, p;
+      for(i=0;i<list.length;i++){ g=list[i].image.getContext('2d'); p=g.getImageData(list[i].image.width>>1,list[i].image.height>>1,1,1).data; if(p[3]<250) return false; }
+    }catch(e){}
+    return true;
+  }
+  function giveUpSoon(){ // only counts while someone is looking
+    clearTimeout(waitT);
+    waitT=setTimeout(function(){ if(!lost) return; if(document.hidden){ giveUpSoon(); return; } if(!Resume.reload('no graphics')&&veil){ veil.classList.add('stuck'); veil.querySelector('span').textContent='The phone dropped the graphics'; } },6000);
+  }
+  if(veil) veil.querySelector('button').addEventListener('click',function(){ location.reload(); });
+  function rebuild(){
+    TopStrip.reset(); WaveSystem.drop(); TexturePump.reset();
+    pmrem=new THREE.PMREMGenerator(renderer);
+    if(garageEnv) garageEnv=AeroKit.studio(pmrem);
+    WeatherSystem.regain();
+    scene.traverse(function(o){ if(o.isLight&&o.shadow&&o.shadow.map){ o.shadow.map=null; o.shadow.mapPass=null; o.shadow.needsUpdate=true; } });
+    if(composer){ composer=null; }
+    if(times.length>1) QualitySystem.stepDown('graphics lost again'); // twice in five minutes: it was asking for too much
+    QualitySystem.applyCurrent('regained');
+    DynRes.set(scale||DynRes.scale);
+    renderer.shadowMap.needsUpdate=true;
+  }
+  canvas.addEventListener('webglcontextlost',function(e){
+    e.preventDefault(); lost=busy=true; count++; scale=DynRes.scale;
+    var now=performance.now(); times=times.filter(function(t){ return now-t<300000; }); times.push(now);
+    cover(true); giveUpSoon();
+  },false);
+  canvas.addEventListener('webglcontextrestored',function(){
+    clearTimeout(waitT); lost=false;
+    if(!sketchesAlive()&&Resume.reload('pictures gone')) return;
+    try{ rebuild(); }catch(e){ ErrorGuard.report(e,'graphics'); }
+    /* iOS forgets the glass of the buttons the same way (a bubble came back
+       as a bare ring): reading the style sheet afresh paints it again */
+    try{ var st=document.querySelector('style'), again=st.cloneNode(true); st.parentNode.insertBefore(again,st); st.parentNode.removeChild(st); }catch(e){}
+    var went=false, go=function(){ if(went) return; went=true; busy=false; last=performance.now(); acc=0;
+      PerfSystem.begin(last); DynRes.hold(5000); QualitySystem.rest(6000);
+      requestAnimationFrame(function(){ requestAnimationFrame(function(){ if(!lost) cover(false); }); }); };
+    shadersReady().then(go,go); setTimeout(go,5000);
+  },false);
+  return {busy:function(){ return busy; },state:function(){ return {lost:lost,busy:busy,count:count,veil:!!(veil&&veil.classList.contains('on'))}; }};
+})();
+window.__GFX__=GfxGuard; // headless verification hook
+/* ---- TopStrip: where iOS paints its own strip behind the clock (see
+   "inset"), the strip takes the colour of the picture right below it:
+   eight pixels of the top row, about once a second, fetched the way that
+   never makes the game wait for the graphics chip. The clock is black, so
+   the strip never goes darker than a mid blue. ---- */
+var TopStrip=(function(){
+  var root=document.documentElement, pbo=null, fence=null, W=8, px=new Uint8Array(W*4), nextT=0, cur=[143,220,248], shown='';
+  function lum(c){ return [0.2126,0.7152,0.0722].reduce(function(s,k,i){ var v=c[i]/255; return s+k*(v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4)); },0); }
+  function apply(c){
+    var k=0, o=c; while(lum(o)<0.20&&k<1){ k+=0.04; o=[0,1,2].map(function(i){ return c[i]+([150,204,236][i]-c[i])*k; }); }
+    var s='rgb('+o.map(Math.round).join(',')+')'; if(s===shown) return; shown=s; root.style.setProperty('--strip',s);
+  }
+  return {
+    reset:function(){ pbo=fence=null; },
+    update:function(now){
+      if(softwareGL||!started||!root.classList.contains('inset')) return;
+      var gl=renderer.getContext(), i, k;
+      if(fence){
+        if(gl.getSyncParameter(fence,gl.SYNC_STATUS)!==gl.SIGNALED) return;
+        gl.deleteSync(fence); fence=null; gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+        var c=[0,0,0]; for(i=0;i<W;i++) for(k=0;k<3;k++) c[k]+=px[i*4+k]/W;
+        cur=cur.map(function(v,n){ return v+(c[n]-v)*0.6; }); apply(cur); return;
+      }
+      if(now<nextT) return; nextT=now+900;
+      renderer.state.bindFramebuffer(gl.FRAMEBUFFER,null);
+      if(!pbo){ pbo=gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER,W*4,gl.STREAM_READ); } else gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pbo);
+      gl.readPixels((gl.drawingBufferWidth-W)>>1,gl.drawingBufferHeight-2,W,1,gl.RGBA,gl.UNSIGNED_BYTE,0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+      fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+    },
+    state:function(){ return {colour:shown,raw:cur.map(Math.round)}; }
+  };
+})();
+/* compile what is on screen before showing it, against a target like the
+   ones every tier draws into */
+function shadersReady(){
+  if(softwareGL||!renderer.compileAsync) return Promise.resolve();
+  var old=renderer.getRenderTarget(), p;
+  try{ LowEndSystem.level(); renderer.setRenderTarget(composer&&composer.inputBuffer?composer.inputBuffer:WaveSystem.target()); p=renderer.compileAsync(scene,camera); }catch(e){ ErrorGuard.report(e,'shaders'); p=Promise.resolve(); }
+  renderer.setRenderTarget(old); return p;
+}
 
 /* ================= REMASTER (RemasterSystem) =================
    Collin 2026-12-23: "remaster it till it's at least 85mb".
@@ -19029,9 +19586,8 @@ var RemasterSystem=(function(){
      boot gate (DefaultLoadingManager) - that kept lastLoadAct
      fresh and held PRESS START to the hard cap on fast phones */
   var remasterMgr=new THREE.LoadingManager();
-  var texCache={};
-  function loadTex(name,cb){
-    queue.push({name:name,cb:cb}); pump();
+  function loadTex(name,cb,bad){
+    queue.push({name:name,cb:cb,bad:bad}); pump();
   }
   function pump(){
     while(active<2&&queue.length){
@@ -19040,10 +19596,9 @@ var RemasterSystem=(function(){
         active--; loaded++;
         t.colorSpace=THREE.SRGBColorSpace;
         t.anisotropy=Math.min(LowEndSystem.detected()?4:8,renderer.capabilities.getMaxAnisotropy()||4);
-        texCache[job.name]=t;
         try{ job.cb(t); }catch(e){}
         pump();
-      },undefined,function(){ active--; failed++; pump(); });
+      },undefined,function(){ active--; failed++; if(job.bad) try{ job.bad(); }catch(e){} pump(); });
     }
   }
   function repeat(t,x,y){ t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(x,y); return t; }
@@ -19070,25 +19625,32 @@ var RemasterSystem=(function(){
     var spots=[[-36,34,Math.PI/2],[36,44,-Math.PI/2],[-36,64,Math.PI/2],[36,74,-Math.PI/2],
       [-36,94,Math.PI/2],[36,104,-Math.PI/2],[-36,124,Math.PI/2],[36,134,-Math.PI/2],
       [-36,154,Math.PI/2],[36,164,-Math.PI/2],[-66,52,Math.PI/2],[66,82,-Math.PI/2]];
+    /* twelve boards, two draws: every post and frame in one mesh, every
+       picture on one sheet. The boards stand empty (white) until all the
+       pictures are in, then they are pasted up together. */
+    var frames=new THREE.Group(), white=new THREE.MeshStandardMaterial({color:0xf8fcfe,roughness:0.27,metalness:0.05});
+    var pole=new THREE.CylinderGeometry(0.14,0.14,7.5,8), slab=new THREE.BoxGeometry(10.2,5.2,0.18), M=new THREE.Matrix4(), faces=[], art=[];
     spots.forEach(function(s,i){
-      loadTex(BILLBOARDS[i%BILLBOARDS.length]+'.webp',function(t){
-        var grp=new THREE.Group(); grp.position.set(s[0],0,s[1]); grp.rotation.y=s[2];
-        var poleMat=new THREE.MeshStandardMaterial({color:0xf4f9fc,roughness:0.22,metalness:0.2});
-        [-3.4,3.4].forEach(function(px){
-          var pole=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,7.5,8),poleMat);
-          pole.position.set(px,3.75,0); grp.add(pole);
-        });
-        var face=new THREE.Mesh(new THREE.PlaneGeometry(10,5),
-          new THREE.MeshStandardMaterial({map:t,roughness:0.25,
-            emissive:0xffffff,emissiveMap:t,emissiveIntensity:0.35}));
-        face.position.set(0,8.2,0.06); grp.add(face);
-        var back=new THREE.Mesh(new THREE.BoxGeometry(10.2,5.2,0.18),
-          new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.3}));
-        back.position.set(0,8.2,-0.05); grp.add(back);
-        scene.add(grp);
-        if(typeof addCollider==='function') addCollider(s[0],s[1],0.5,0.5);
-      });
+      var g=new THREE.Group(); g.position.set(s[0],0,s[1]); g.rotation.y=s[2]; frames.add(g);
+      [-3.4,3.4].forEach(function(px){ var p=new THREE.Mesh(pole,white); p.position.set(px,3.75,0); g.add(p); });
+      var back=new THREE.Mesh(slab,white); back.position.set(0,8.2,-0.05); g.add(back);
+      addCollider(s[0],s[1],0.5,0.5);
+      M.makeRotationY(s[2]); M.setPosition(s[0],8.2,s[1]); var f=new THREE.PlaneGeometry(10,5); f.translate(0,0,0.06); f.applyMatrix4(M); faces.push(f); art.push(i%BILLBOARDS.length);
+      f=new THREE.PlaneGeometry(10,5); f.rotateY(Math.PI); f.translate(0,0,-0.165); f.applyMatrix4(M); faces.push(f); art.push((i+5)%BILLBOARDS.length); // and one on the back: from behind they were blank white boards
     });
+    RemasterKit.fuseRigid(frames); frames.name='static-batch'; frames.children.slice().forEach(function(c){ if(!c.isMesh) frames.remove(c); else { c.castShadow=true; c.matrixAutoUpdate=false; } }); scene.add(frames);
+    var W=touchDev?768:1024, H=W/2, cols=2, rows=Math.ceil(BILLBOARDS.length/cols), sheet=document.createElement('canvas'), g2=null, left=BILLBOARDS.length;
+    function pasted(){
+      if(--left>0||!g2) return;
+      var t=new THREE.CanvasTexture(sheet); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8;
+      faces.forEach(function(f,i){ var u=f.attributes.uv, k=art[i], x=(k%cols)/cols, y=1-(Math.floor(k/cols)+1)/rows; for(var q=0;q<u.count;q++) u.setXY(q,x+(0.001+u.getX(q)*0.998)/cols,y+(0.002+u.getY(q)*0.996)/rows); });
+      var pic=new THREE.Mesh(THREE.BufferGeometryUtils.mergeGeometries(faces,false),new THREE.MeshStandardMaterial({map:t,roughness:0.25,emissive:0xffffff,emissiveMap:t,emissiveIntensity:0.35}));
+      pic.matrixAutoUpdate=false; frames.add(pic);
+    }
+    BILLBOARDS.forEach(function(n,i){ loadTex(n+'.webp',function(t){
+      if(!g2){ sheet.width=W*cols; sheet.height=H*rows; g2=sheet.getContext('2d'); }
+      g2.drawImage(t.image,(i%cols)*W,Math.floor(i/cols)*H,W,H); t.dispose(); pasted();
+    },pasted); });
     /* the remaster's garage back-wall posters were removed
        2026-12-24 (Collin: looks bad) — replaced by the tuning
        banners hung with the garage dressing. Billboards outside
@@ -19269,7 +19831,6 @@ var RemasterSystem=(function(){
        library preload last — menu and spawn never wait */
     setTimeout(swapFacades,600);
         setTimeout(addBillboards,2600);
-    setTimeout(addSkyDressing,3400);
     setTimeout(addGroundDetail,4200);
     setInterval(audioTick,500);
   }
@@ -19282,7 +19843,7 @@ var RemasterSystem=(function(){
   }
   if(document.readyState==='complete') scheduleBoot();
   else window.addEventListener('load',scheduleBoot);
-  return { state:function(){ return {loaded:loaded,failed:failed,queued:queue.length,
+  return { plant:addSkyDressing, state:function(){ return {loaded:loaded,failed:failed,queued:queue.length,
       radioStation:radioStation,radioPlaying:!!(radioEl&&!radioEl.paused),
       engineCar:engineCar}; },
     sfx:sfx };
@@ -19291,13 +19852,16 @@ window.__REMASTER__=RemasterSystem;
 
 /* ---- one trip instead of a hundred: everything in the borough that
    never moves is joined into a few meshes per block before the first
-   frame is drawn (see batchStatic in remaster-kit-7.js) ---- */
+   frame is drawn (see batchStatic in remaster-kit-8.js) ---- */
 AeroKit.repaint(scene.children.filter(function(n){ return n.position.z<-20; }),{fabric:fabricTex,skip:[blackTrim,darkMetal,chromeMat,tireMat,treadMat,sidewallMat,discMat,grilleMat,carbonMat,innerDarkMat,APT.tvMat,APT.lampShadeMat]});
 scene.children.forEach(function(n){ // the shop's and the flat's furniture: loose, nameless, never moved
   if(n.position.z<-20&&!n.visible&&!(n.userData&&n.userData.keepHidden)) n.visible=true; // only the zone switch had it hidden; it decides again on the next frame
   if(n.isMesh&&!n.isInstancedMesh&&!n.name&&n.matrixAutoUpdate&&!n.userData.live&&!n.userData.keepHidden&&n.position.z<9.96&&Math.abs(n.position.x)<14){ n.updateMatrix(); n.matrixAutoUpdate=false; }
+  if(n.userData.fixed&&!n.isInstancedMesh) freezeStatic(n); // walls, framed pictures
+  if((n.position.z<-20||(n.position.z<9.96&&Math.abs(n.position.x)<14))&&n.userData.prop&&!n.userData.keepHidden) RemasterProps.settle(n); // furniture and shelves
 });
-try{ RemasterKit.batchStatic(scene); }catch(e){ ErrorGuard.report(e,'batch'); }
+try{ RemasterSystem.plant(); Lenses.build(); DriftFX.prepare(); }catch(e){ ErrorGuard.report(e,'planting'); }
+try{ RemasterKit.unpackFixed(scene); RemasterKit.batchStatic(scene); RemasterKit.bakePlants(scene); RemasterKit.joinInstances(scene); RemasterKit.signSheet(scene,{whenFont:AeroKit.whenFont,k:touchDev?0.75:1,settled:function(cb){ setTimeout(cb,20000); }}); RemasterKit.tidy(scene); }catch(e){ ErrorGuard.report(e,'batch'); }
 
 /* ---- the walkers' models switch off three.js's own off-screen test
    (their bones move the body away from where the file says it is), so
@@ -19395,7 +19959,42 @@ var ShopView=(function(){
 })();
 window.__SHOPVIEW__=ShopView; // headless verification hook
 
-var lastRenderMs=0;
+/* ---- pictures travel to the graphics chip one at a time ----
+   A picture used to go over in the frame that first showed it: step outside,
+   and the game stood still for a moment while a dozen went at once. Now they
+   are sent ahead singly, behind the title and the menus, and later in small
+   doses while you play. The flat's own wait for its door. */
+var TexturePump=(function(){
+  var list=[], seen=new WeakSet(), scanT=0, nextT=0, sent=0, empty=0, KEYS=['map','emissiveMap','normalMap','roughnessMap','metalnessMap','aoMap','alphaMap','bumpMap','clearcoatNormalMap'];
+  function take(t){
+    if(!t||!t.isTexture||t.isRenderTargetTexture||t.isVideoTexture||seen.has(t)||!(t.version>0)) return;
+    var im=t.image; if(!im||(im.tagName==='IMG'?!(im.complete&&im.naturalWidth):!(im.width>1))) return;
+    seen.add(t); if(renderer.properties.get(t).__version!==t.version) list.push(t);
+  }
+  function gather(){
+    scene.traverse(function(o){
+      if(!o.material) return; for(var p=o;p.parent&&p.parent!==scene;) p=p.parent; if(p.position.z<-20) return;
+      (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){ var i; for(i=0;i<KEYS.length;i++) take(m[KEYS[i]]); if(m.uniforms) for(i in m.uniforms) take(m.uniforms[i].value); });
+    });
+    empty=list.length?0:empty+1;
+  }
+  return {
+    update:function(now,wait){
+      if(softwareGL||now<nextT) return;
+      if(!list.length){ if(now<scanT) return; scanT=now+Math.min(30000,2500+empty*6000); gather(); return; }
+      nextT=now+wait; try{ renderer.initTexture(list.shift()); sent++; }catch(e){ ErrorGuard.report(e,'texture'); }
+    },
+    reset:function(){ list=[]; seen=new WeakSet(); scanT=0; empty=0; },
+    state:function(){ return {sent:sent,waiting:list.length}; }
+  };
+})();
+var lastRenderMs=0, sinceDrawn=0, ticks=0, titleEl=document.getElementById('titleScr'), TICK=1/60;
+/* how often the picture is worth drawing: behind the title art nobody sees
+   it (0), behind an open window it is a blur (every other time), else always */
+function worthDrawing(){
+  if(!started&&BootReady.gameReady&&titleEl&&!titleEl.classList.contains('hidden')&&!titleEl.classList.contains('noArt')) return 0;
+  return document.body.classList.contains('panelOpen')?2:1;
+}
 PerfSystem.begin(performance.now());
 function frame(now){
   requestAnimationFrame(frame);
@@ -19407,11 +20006,22 @@ function frame(now){
   // page's own load and any capture/teardown waiting on it.
   if(softwareGL&&now-lastRenderMs<(started?80:250)){ last=now; return; }
   lastRenderMs=now;
-  if(document.hidden){ last=now; acc=0; PerfSystem.begin(now); return; }
+  if(document.hidden||GfxGuard.busy()){ last=now; acc=0; PerfSystem.begin(now); return; }
   var rawMs=now-last; last=now;
-  PerfSystem.frame(now,Math.min(rawMs,250));
+  /* back from another app, or one long hitch: that says nothing about the
+     frame rate. Read as one, every trip to the home screen used to cost
+     two steps of quality. */
+  if(rawMs>1000){ rawMs=16; PerfSystem.begin(now); DynRes.hold(1500); QualitySystem.rest(1500); }
+  var worth=worthDrawing(); if(BootReady.gameReady) TexturePump.update(now,!worth?0:started?400:120);
+  if(!worth){ acc=0; sinceDrawn=0; PerfSystem.begin(now); DynRes.hold(1500); QualitySystem.rest(1500); return; }
+  var dt=rawMs/1000; if(dt>0.1)dt=0.1; acc+=dt; sinceDrawn+=Math.min(rawMs,250);
+  /* a 120 or 144 Hz screen asks more often than the game's clock ticks.
+     Those extra calls each ran a full tick too, so on such a screen the
+     whole game went at double speed. Until the next tick is due there is
+     nothing new to show. */
+  if(acc<TICK-0.0015) return;
+  PerfSystem.frame(now,sinceDrawn); sinceDrawn=0; ticks++;
   SimulationSystem.tick();
-  var dt=rawMs/1000; if(dt>0.1)dt=0.1; acc+=dt;
   /* simulation and render are guarded SEPARATELY: a throwing step
      can no longer skip the frame's render, a throwing render can
      no longer kill the loop, and the fixed-step accumulator is
@@ -19420,22 +20030,24 @@ function frame(now){
      making every frame later than the last) is gone. */
   try{
     var steps=0, maxSteps=LowEndSystem.cosmeticHalfRate()?2:3;
-    while(acc>=1/60&&steps<maxSteps){ step(1/60,now/1000); acc-=1/60; steps++; if(softwareGL){ acc=0; break; } }
-    if(steps===0) step(1/60,now/1000);
+    while(acc>=TICK-0.0015&&steps<maxSteps){ step(TICK,now/1000); acc-=TICK; steps++; if(softwareGL){ acc=0; break; } }
     if(acc>1/30) acc=1/30;
   }catch(err){ ErrorGuard.report(err,'simulation'); acc=0; }
   // adaptive quality reads clean windows only — never judge the
   // device by frames it spent parsing a streamed model
   var win=PerfSystem.window(now);
-  if(win&&!softwareGL&&AssetSystem.stats().active===0){ DynRes.evaluate(win); QualitySystem.evaluate(win,now); }
+  if(win&&!softwareGL&&AssetSystem.stats().active===0){ DynRes.evaluate(win,now); QualitySystem.evaluate(win,now); }
   MemorySystem.evaluate(renderer,now);
+  CarLOD.update(now); Lenses.update();
   LowEndSystem.update(now); // light pool + distance cull + shadow coalesce (full tier: near no-op)
   try{ ShopView.update(now); ViewCull.update(); RemasterProps.cull(camera.position,performance.now(),QualitySystem.tier==='full'?1.25:(QualitySystem.tier==='balanced'?1.1:0.9)); }catch(e){ ErrorGuard.report(e,'view-cull'); }
+  if(worth===2&&(ticks&1)) return;
   try{
     /* WaveSystem owns the final draw: a pass-through to the
        composer / plain paths while sober, the wave-warp pass
        while the high is up (see its header for why). */
     WaveSystem.render(now/1000);
+    TopStrip.update(now);
   }catch(err){ ErrorGuard.report(err,'render'); QualitySystem.stepDown('render-error'); }
 }
 requestAnimationFrame(frame);

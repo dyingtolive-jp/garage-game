@@ -3,7 +3,7 @@
    palette, a handful of glossy drawing helpers shared by every sign,
    screen and texture in the game, the cloud picture for the sky, the
    sun's lens flare, and the slow things on the horizon (balloons and
-   wind turbines). Loaded before remaster-kit-7.js. */
+   wind turbines). Loaded before remaster-kit-8.js. */
 (function(){
 'use strict';
 var A=window.AeroKit={};
@@ -60,12 +60,31 @@ A.bokeh=function(g,x,y,w,h,n,rmin,rmax,seed,a,c){ var r=rng(seed||5); g.save(); 
 /* ribbons of light: a fan of thin curves that share their ends */
 A.swoosh=function(g,x0,y0,x1,y1,bend,spread,n,c,a,lw){ g.save(); g.globalCompositeOperation='lighter'; g.lineWidth=lw||1.5; for(var i=0;i<n;i++){ var t=n>1?i/(n-1)-0.5:0; g.strokeStyle=A.rgba(c||0xffffff,(a||0.3)*(1-Math.abs(t)*1.3)); g.beginPath(); g.moveTo(x0,y0+t*spread*0.4); g.bezierCurveTo(x0+(x1-x0)*0.33,y0-bend+t*spread,x0+(x1-x0)*0.66,y1+bend+t*spread*1.6,x1,y1+t*spread*0.5); g.stroke(); } g.restore(); };
 A.leaf=function(g,x,y,l,ang,c){ g.save(); g.translate(x,y); g.rotate(ang); var v=g.createLinearGradient(0,-l*0.3,0,l*0.3); v.addColorStop(0,A.shade(c||A.C.lime,0.35)); v.addColorStop(0.5,A.css.lime); v.addColorStop(0.52,A.shade(c||A.C.leaf,-0.05)); v.addColorStop(1,A.shade(c||A.C.leaf,-0.25)); g.fillStyle=v; g.beginPath(); g.moveTo(0,0); g.quadraticCurveTo(l*0.42,-l*0.44,l,0); g.quadraticCurveTo(l*0.42,l*0.44,0,0); g.fill(); g.strokeStyle='rgba(255,255,255,0.75)'; g.lineWidth=l*0.025; g.beginPath(); g.moveTo(l*0.04,0); g.lineTo(l*0.9,0); g.stroke(); g.restore(); };
+/* five clouds, drawn once and stamped wherever a sign needs a sky: heaped
+   up on a flat, shaded base. They used to be loose handfuls of soft dots. */
+var clouds5=null;
+function cloudSheet(){
+  if(clouds5) return clouds5; clouds5=[];
+  for(var k=0;k<5;k++){
+    var c=document.createElement('canvas'), q=c.getContext('2d'), r=rng(71+k*37), base=186, peak=0.34+0.08*k, i, v; c.width=512; c.height=256;
+    var bend=Math.log(0.5)/Math.log(peak), lift=[0.95,0.72,1,0.62,0.85][k];
+    var puff=function(x,y,R,a){ var u=q.createRadialGradient(x,y-R*0.12,0,x,y,R); u.addColorStop(0,'rgba(255,255,255,'+a+')'); u.addColorStop(0.66,'rgba(255,255,255,'+a*0.94+')'); u.addColorStop(0.88,'rgba(255,255,255,'+a*0.38+')'); u.addColorStop(1,'rgba(255,255,255,0)'); q.fillStyle=u; q.beginPath(); q.arc(x,y,R,0,7); q.fill(); };
+    var high=function(t){ return Math.pow(Math.sin(Math.PI*Math.pow(t,bend)),0.8)*lift; };
+    for(i=0;i<34;i++){ var t=(i+0.5)/34, e=high(t), R=13+34*e*(0.6+r()*0.55); puff(44+t*424+(r()-0.5)*10,base-R*0.5-r()*66*e,R,1); }
+    q.globalCompositeOperation='source-atop'; v=q.createLinearGradient(0,40,0,base+12); v.addColorStop(0,'rgba(255,255,255,0)'); v.addColorStop(0.42,'rgba(206,232,250,0.20)'); v.addColorStop(1,'rgba(120,184,228,0.66)'); q.fillStyle=v; q.fillRect(0,0,512,256);
+    for(i=0;i<13;i++){ t=0.09+0.82*i/12; e=high(t); puff(44+t*424+(r()-0.5)*22,base-22-(44+r()*52)*e,12+(12+r()*18)*e,0.62); }
+    q.globalCompositeOperation='destination-out'; v=q.createLinearGradient(0,base-16,0,base+16); v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(0,0,0,1)'); q.fillStyle=v; q.fillRect(0,base-16,512,272-base);
+    clouds5.push(c);
+  }
+  return clouds5;
+}
 /* sky, hills and a sun: the picture behind half the signs in town */
 A.scene=function(g,w,h,o){
   o=o||{}; var hz=h*(o.hz===undefined?0.74:o.hz), v=g.createLinearGradient(0,0,0,hz); v.addColorStop(0,o.top||'#0a62cf'); v.addColorStop(0.5,o.mid||'#2fa8ee'); v.addColorStop(1,o.low||'#c9f2ff'); g.fillStyle=v; g.fillRect(0,0,w,h);
   if(o.sun!==0){ var sx=w*(o.sx===undefined?0.8:o.sx), sy=h*(o.sy===undefined?0.18:o.sy), R=h*0.9, q=g.createRadialGradient(sx,sy,0,sx,sy,R); q.addColorStop(0,'rgba(255,255,255,0.95)'); q.addColorStop(0.08,'rgba(255,255,240,0.7)'); q.addColorStop(0.4,'rgba(255,255,255,0.18)'); q.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=q; g.fillRect(0,0,w,h); }
-  if(o.clouds!==0){ var r=rng(o.seed||11); for(var i=0;i<(o.clouds||5);i++){ var cx=r()*w, cy=hz*(0.32+r()*0.5), s=h*(0.05+r()*0.07); for(var j=0;j<16;j++){ var bx=cx+(r()+r()-1)*s*3.6, by=cy-(1-Math.pow(Math.abs(bx-cx)/(s*3.6),1.4))*s*r()*1.5, br=s*(0.35+r()*0.65), u=g.createRadialGradient(bx-br*0.2,by-br*0.3,0,bx,by,br); u.addColorStop(0,'rgba(255,255,255,0.85)'); u.addColorStop(0.6,'rgba(255,255,255,0.4)'); u.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=u; g.beginPath(); g.arc(bx,by,br,0,7); g.fill(); } } }
-  if(o.hills!==0){ [[0.10,0.5,0.9,'#8fd63a','#3f9a1e'],[0.0,0.42,2.4,'#a8e63c','#4bab1c']].forEach(function(m,k){ g.beginPath(); g.moveTo(0,h); for(var x=0;x<=w;x+=w/48) g.lineTo(x,hz-h*m[0]*0.55+Math.sin(x/w*5.2*m[1]*2+m[2])*h*0.05+Math.sin(x/w*11+m[2]*2)*h*0.012+(k?h*0.03:0)); g.lineTo(w,h); g.closePath(); var z=g.createLinearGradient(0,hz-h*0.1,0,h); z.addColorStop(0,m[3]); z.addColorStop(1,m[4]); g.fillStyle=z; g.fill(); }); }
+  if(o.clouds!==0){ var r=rng(o.seed||11), P=cloudSheet(); for(var i=0;i<(o.clouds||5);i++){ var cx=r()*w, cy=hz*(0.32+r()*0.5), s=h*(0.05+r()*0.07), W=s*8.6, k=(r()*P.length)|0, m=r()<0.5?-1:1; for(var j=0;j<62;j++) r(); // (the older clouds drew 64 numbers each: this keeps every sky's layout)
+    g.save(); g.translate(cx,cy); g.scale(m,1); g.globalAlpha*=0.97; g.drawImage(P[k],-W/2,-W*0.36,W,W/2); g.restore(); } }
+  if(o.hills!==0){ [[0.10,0.5,0.9,'#8fd63a','#3f9a1e'],[0.0,0.42,2.4,'#a8e63c','#4bab1c']].forEach(function(m,k){ g.beginPath(); g.moveTo(0,h); for(var x=0;x<w*1.03;x+=w/48) g.lineTo(x,hz-h*m[0]*0.55+Math.sin(x/w*5.2*m[1]*2+m[2])*h*0.05+Math.sin(x/w*11+m[2]*2)*h*0.012+(k?h*0.03:0)); g.lineTo(w,h); g.closePath(); var z=g.createLinearGradient(0,hz-h*0.1,0,h); z.addColorStop(0,m[3]); z.addColorStop(1,m[4]); g.fillStyle=z; g.fill(); }); }
 };
 /* white lettering with a soft drop of colour behind it */
 A.text=function(g,s,x,y,px,o){ o=o||{}; g.save(); g.font=o.cond?A.fontC(px,o.w||800):A.font(px,o.w||700); g.textAlign=o.align||'center'; g.textBaseline=o.base||'middle'; if(o.max){ var m=g.measureText(s).width; if(m>o.max){ px=px*o.max/m; g.font=o.cond?A.fontC(px,o.w||800):A.font(px,o.w||700); } }
@@ -144,7 +163,7 @@ A.studio=function(pmrem){
   for(i=0;i<p.count;i++){ var y=p.getY(i)/20; a.copy(mid); if(y>0) a.lerp(hi,Math.min(1,y*1.7)); else a.lerp(lo,Math.min(1,-y*2.2)); c[i*3]=a.r*0.75; c[i*3+1]=a.g*0.75; c[i*3+2]=a.b*0.75; }
   g.setAttribute('color',new THREE.BufferAttribute(c,3)); s.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})));
   function lamp(w,h,x,y,z,hex,k){ var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(hex).multiplyScalar(k),side:THREE.DoubleSide})); m.position.set(x,y,z); m.lookAt(0,0,0); s.add(m); }
-  [-10,-5,0,5,10].forEach(function(x){ lamp(1.1,9,x,8.5,0,0xffffff,9); }); lamp(18,4.2,0,3.4,13,0xbfeeff,3.2); lamp(9,2.4,-13,3,-3,0xffffff,2.2); lamp(9,2.0,13,2.6,-3,0xd6ff9a,1.7);
+  [-10,-5,0,5,10].forEach(function(x){ lamp(1.1,9,x,8.5,0,0xffffff,9); }); lamp(18,4.2,0,3.4,13,0xbfeeff,3.2); lamp(9,2.4,-13,3,-3,0xffffff,2.2); lamp(9,2.0,13,2.6,-3,0xeefbdc,1.7);
   return pmrem.fromScene(s,0.02).texture;
 };
 /* ---- the aquarium: a wall of blue water with fish going by. One quad;

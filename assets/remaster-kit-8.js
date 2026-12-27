@@ -450,6 +450,13 @@ K.marker=function(hex){
   g.userData.live=true; ring.userData.live=beam.userData.live=true;
   return {group:g,ring:ring,beam:beam,color:u.uC.value};
 };
+/* the lighthouse's beam: bright at the lamp, soft at the edges, gone before
+   its far end. As a plain see-through cone it was a grey tube in the sky. */
+K.lightCone=function(hex){
+  return new THREE.ShaderMaterial({uniforms:{uC:{value:new THREE.Color(hex)},uK:{value:0},uDirect:U.uDirect},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false,
+    vertexShader:'varying float vH; varying vec3 vN,vV; void main(){ vH=uv.y; vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalMatrix*normal; vV=-mv.xyz; gl_Position=projectionMatrix*mv; }',
+    fragmentShader:'varying float vH; varying vec3 vN,vV; uniform vec3 uC; uniform float uK,uDirect;\nvoid main(){ float e=abs(dot(normalize(vN),normalize(vV))); gl_FragColor=vec4(uC*e*e*pow(max(vH,0.0),1.7)*uK*mix(1.0,0.72,uDirect),1.0);\n  #include <tonemapping_fragment>\n  #include <colorspace_fragment>\n}'});
+};
 /* a sign you can read from both sides: a flat plane shows its text backwards from behind */
 K.twoFace=function(w,h){
   var a=new THREE.PlaneGeometry(w,h), x=w/2, y=h/2, d=0.012, g=new THREE.BufferGeometry();
@@ -536,15 +543,15 @@ K.cashCrate=function(){
 K.signMirror=function(src){
   var map=src.material.map; if(!map) return null;
   var m=new THREE.Mesh(src.geometry.userData.face||src.geometry,new THREE.ShaderMaterial({
-    uniforms:{map:{value:map},uNoise:U.uNoise,uWet:U.uWet,uK:{value:0.55},uNight:U.uNight,uDirect:U.uDirect},
+    uniforms:{map:{value:map},uR:{value:new THREE.Vector4(0,0,1,1)},uNoise:U.uNoise,uWet:U.uWet,uK:{value:0.55},uNight:U.uNight,uDirect:U.uDirect},
     vertexShader:'varying vec2 vUv; varying vec3 vW; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.0); w.y=-w.y; vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader:[
-      'varying vec2 vUv; varying vec3 vW; uniform sampler2D map,uNoise; uniform float uWet,uK,uNight,uDirect;',PAVED,
+      'varying vec2 vUv; varying vec3 vW; uniform sampler2D map,uNoise; uniform vec4 uR; uniform float uWet,uK,uNight,uDirect;',PAVED,
       'void main(){ vec3 v=vW-cameraPosition; float t=cameraPosition.y/max(cameraPosition.y-vW.y,0.001); vec3 g=cameraPosition+v*t;',
       '  float gd=length(g-cameraPosition), fr=0.06+0.94*pow(max(1.0-cameraPosition.y/gd,0.0),3.0);',
       '  vec2 j=(texture2D(uNoise,g.xz*0.31).rg-0.5)*vec2(0.035,0.16);',
       '  float n=texture2D(uNoise,g.xz*0.041+0.13).b*0.72+texture2D(uNoise,g.xz*0.063+0.37).g*0.28;',
-      '  vec3 c=(textureLod(map,vUv+j,3.0).rgb*0.5+textureLod(map,vUv+j*1.7,4.0).rgb*0.5);',
+      '  vec3 c=(textureLod(map,uR.xy+clamp(vUv+j,0.0,1.0)*uR.zw,3.0).rgb*0.5+textureLod(map,uR.xy+clamp(vUv+j*1.7,0.0,1.0)*uR.zw,4.0).rgb*0.5);',
       '  float e=smoothstep(0.0,0.10,vUv.x)*smoothstep(1.0,0.90,vUv.x)*smoothstep(0.0,0.16,vUv.y)*smoothstep(1.0,0.84,vUv.y);',
       '  gl_FragColor=vec4(c*c*2.2*fr*uWet*(0.35+0.90*smoothstep(0.44,0.62,n))*uK*e*(0.25+0.75*uNight)*paved(g.xz),1.0);',
       '  #include <tonemapping_fragment>',
@@ -912,7 +919,15 @@ K.patchFoliage=function(mat,o){
   o=o||{}; var fade=o.fade;
   mat.onBeforeCompile=function(sh){
     sh.uniforms.uTime=U.uTime; sh.uniforms.uWind=U.uWind; sh.uniforms.uSunDirW=U.uSunDirW; sh.uniforms.uSunTrans=U.uSunTrans;
-    sh.vertexShader='attribute float aSway; uniform float uTime,uWind;\n'+sh.vertexShader.replace('#include <begin_vertex>',[
+    if(o.still) sh.vertexShader=('attribute vec4 aT; attribute vec3 aO; varying vec3 vTint; uniform float uTime,uWind;\n'+sh.vertexShader).replace('#include <begin_vertex>',[
+      '#include <begin_vertex>',
+      '  vec3 lp=position-aO; float aSway=aT.a*1.59375; vTint=aT.rgb*1.275; vec3 fo=vec3(aO.x,0.0,aO.z);',
+      '  float fph=fo.x*0.31+fo.z*0.27, fg=(0.55+0.45*sin(uTime*0.37+fph*0.4))*uWind*aSway;',
+      '  transformed.x+=(sin(uTime*1.25+fph+lp.y*0.5)*0.050+sin(uTime*3.7+lp.x*3.1+fph)*0.016)*fg;',
+      '  transformed.z+=(cos(uTime*1.05+fph*1.3+lp.y*0.4)*0.042+cos(uTime*4.1+lp.z*2.7+fph)*0.014)*fg;',
+      fade?'  transformed=mix(aO,transformed,smoothstep('+fade[1].toFixed(1)+','+fade[0].toFixed(1)+',distance(cameraPosition.xz,fo.xz)));':''
+    ].join('\n'));
+    else sh.vertexShader='attribute float aSway; uniform float uTime,uWind;\n'+sh.vertexShader.replace('#include <begin_vertex>',[
       '#include <begin_vertex>',
       '  vec3 fo=vec3(modelMatrix[3][0],0.0,modelMatrix[3][2]);',
       '  #ifdef USE_INSTANCING',
@@ -932,12 +947,16 @@ K.patchFoliage=function(mat,o){
         '#include <emissivemap_fragment>',
         '  { vec3 fsd=normalize((viewMatrix*vec4(uSunDirW,0.0)).xyz); float fb=max(dot(-normalize(vViewPosition),fsd),0.0);',
         '    totalEmissiveRadiance+=diffuseColor.rgb*uSunTrans*(0.10+0.95*fb*fb*fb); }'].join('\n'));
+    if(o.still) sh.fragmentShader='varying vec3 vTint;\n'+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n  diffuseColor.rgb*=vTint;');
   };
-  mat.customProgramCacheKey=function(){ return 'rk-leaf|'+(fade?fade.join():''); };
+  mat.customProgramCacheKey=function(){ return 'rk-leaf|'+(fade?fade.join():'')+(o.still?'|still':''); };
   return mat;
 };
 K.leafMat=K.patchFoliage(new THREE.MeshStandardMaterial({map:K.leafAtlas,alphaTest:0.45,side:THREE.DoubleSide,roughness:0.82,metalness:0,vertexColors:true,envMapIntensity:0.55}));
 K.grassMat=K.patchFoliage(new THREE.MeshStandardMaterial({map:K.leafAtlas,alphaTest:0.42,side:THREE.DoubleSide,roughness:0.9,metalness:0,vertexColors:true,envMapIntensity:0.4}),{fade:[26,42]});
+/* the same two for plants poured together by bakePlants(): tint, sway and root travel with the corners */
+K.leafMatStill=K.patchFoliage(new THREE.MeshStandardMaterial({map:K.leafAtlas,alphaTest:0.45,side:THREE.DoubleSide,roughness:0.82,metalness:0,envMapIntensity:0.55}),{still:true});
+K.grassMatStill=K.patchFoliage(new THREE.MeshStandardMaterial({map:K.leafAtlas,alphaTest:0.42,side:THREE.DoubleSide,roughness:0.9,metalness:0,envMapIntensity:0.4}),{fade:[26,42],still:true});
 /* bark + hedge core */
 (function(){
   var c=canvas(128,256), g=c.getContext('2d'), r=rng(12), i; g.fillStyle='#8a7358'; g.fillRect(0,0,128,256);
@@ -952,6 +971,9 @@ K.grassMat=K.patchFoliage(new THREE.MeshStandardMaterial({map:K.leafAtlas,alphaT
   var hn=K.reliefFrom(h,256,2.4); hn.wrapS=hn.wrapT=THREE.RepeatWrapping;
   K.hedgeMat=new THREE.MeshStandardMaterial({map:ht,normalMap:hn,roughness:0.95,envMapIntensity:0.4});
 })();
+/* the same tree is the same model wherever it is planted: built once, and
+   marked so that joinInstances() may pour separate plantings together */
+['tree','pine','bush','grassTuft','leafLitter'].forEach(function(n){ var make=K[n], kept={}; K[n]=function(){ var k=Array.prototype.join.call(arguments,'|'), r=kept[k]; if(!r){ r=kept[k]=make.apply(K,arguments); (r.isBufferGeometry?[r]:[r.wood,r.leaf]).forEach(function(q){ q.userData.still=true; }); } return r; }; });
 /* list rows: [x,y,z,scale,ry,colour] -> one instanced mesh */
 K.instance=function(geo,mat,list,o){
   o=o||{}; if(!list.length) return null;
@@ -980,6 +1002,9 @@ K.plantTrees=function(list,parent,seed){
    escapes, roof gear. Everything goes through a Batch, so the whole
    borough is one mesh per surface. */
 function canTex(c,o){ o=o||{}; var t=new THREE.CanvasTexture(c); if(!o.data) t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=o.an||4; return t; }
+/* the same picture at a fraction of the size: light that shines out of a
+   window has no fine detail, and four times fewer pixels to keep in memory */
+function shrink(c,k){ var o=canvas(Math.max(1,Math.round(c.width*k)),Math.max(1,Math.round(c.height*k))), g=o.getContext('2d'); g.imageSmoothingQuality='high'; g.drawImage(c,0,0,o.width,o.height); c.width=c.height=1; return o; }
 function speck(g,r,w,h,n,a){ for(var i=0;i<n;i++){ var v=r()>0.5?255:0; g.fillStyle='rgba('+v+','+v+','+v+','+(r()*a)+')'; g.fillRect(r()*w,r()*h,1.5+r()*2,1.5+r()*2); } }
 /* the clouds in the picture sheets: soft white heaps, seeded */
 function puffs(g,r,x,y,s,a){ for(var j=0;j<18;j++){ var bx=x+(r()+r()-1)*s*2.4, by=y-(1-Math.pow(Math.min(1,Math.abs(bx-x)/(s*2.4)),1.5))*s*r()*1.25, br=s*(0.28+r()*0.5), u=g.createRadialGradient(bx-br*0.25,by-br*0.35,0,bx,by,br); u.addColorStop(0,'rgba(255,255,255,'+a+')'); u.addColorStop(0.55,'rgba(255,255,255,'+a*0.5+')'); u.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=u; g.beginPath(); g.arc(bx,by,br,0,7); g.fill(); } }
@@ -1109,8 +1134,8 @@ K.surfaces=function(){
   S.metal=mat({map:canTex(rib.map),normalMap:rel(rib.h,256,1.4),color:0xf2f7fa,roughness:0.28,metalness:0.25}); S.roofFlat=mat({map:canTex(mead),normalMap:rel(mead,256,1.6),roughness:0.92}); S.conc=mat({map:canTex(stone.map),color:0xe9f0f4,roughness:0.62});
   S.trim=mat({color:0xffffff,roughness:0.34}); S.iron=mat({color:0xffffff,roughness:0.24,metalness:0.35});
   S.door=mat({map:canTex(doorSheet()),roughness:0.22});
-  S.glass=mat({map:canTex(wn.map),emissiveMap:canTex(wn.emis),emissive:0xffffff,emissiveIntensity:1,roughness:0.06,metalness:0.10,envMapIntensity:1.2});
-  S.store=mat({map:canTex(st.map),emissiveMap:canTex(st.emis),emissive:0xffffff,emissiveIntensity:1,roughness:0.08,metalness:0.05,envMapIntensity:1.0});
+  S.glass=mat({map:canTex(wn.map),emissiveMap:canTex(shrink(wn.emis,0.5)),emissive:0xffffff,emissiveIntensity:1,roughness:0.06,metalness:0.10,envMapIntensity:1.2});
+  S.store=mat({map:canTex(st.map),emissiveMap:canTex(shrink(st.emis,0.5)),emissive:0xffffff,emissiveIntensity:1,roughness:0.08,metalness:0.05,envMapIntensity:1.0});
   S.glass.userData.nightK=1.35; S.store.userData.nightK=1.25;
   S.lamp=mat({color:0xf4fbff,emissive:0xdff6ff,emissiveIntensity:2.4,roughness:0.3}); S.lamp.userData.nightK=3.2;
   /* the eco kit: planting, solar glass, clear balustrades, domes */
@@ -1636,9 +1661,61 @@ function carParts(kind){
   /* the lens colour lives in the fuse; the glow only comes from the eyes */
   return (carCache[kind]=o);
 }
-/* one car: {body, spinWheels, wheelFL, wheelFR, headMat, tailMat, lightMats, spec} */
+/* ---- the same car from across the street ----
+   Up close a car is fourteen trips to the graphics chip. From thirty-odd
+   metres nobody can tell, so there every part of it, wheels and all, is one
+   mesh; only the lamps stay separate, because they switch. parts: [{g, mat
+   (Matrix4), c, r, m, mask, own}] - own = the part carries its own colours,
+   and what its mask marks takes c, r, m instead. */
+function farMesh(parts){
+  var nv=0, ni=0, vo=0, io=0, v=new V3(), nm=new THREE.Matrix3();
+  parts.forEach(function(q){ nv+=q.g.attributes.position.count; ni+=q.g.index?q.g.index.count:q.g.attributes.position.count; });
+  var P=new Float32Array(nv*3), N=new Float32Array(nv*3), A=new Uint8Array(nv*3), S=new Uint8Array(nv*3), I=nv>65535?new Uint32Array(ni):new Uint16Array(ni);
+  parts.forEach(function(q){
+    var g=q.g, p=g.attributes.position, n=g.attributes.normal, aC=q.own&&g.attributes.aC, aS=q.own&&g.attributes.aS, c=q.c&&q.c.isColor?q.c:new THREE.Color(q.c===undefined?0xffffff:q.c), k, j;
+    var cr=Math.round(Math.sqrt(Math.min(1,c.r))*255), cg=Math.round(Math.sqrt(Math.min(1,c.g))*255), cb=Math.round(Math.sqrt(Math.min(1,c.b))*255), ro=Math.round((q.r===undefined?0.6:q.r)*255), me=Math.round((q.m||0)*255);
+    if(q.mat) nm.getNormalMatrix(q.mat);
+    for(k=0;k<p.count;k++){ j=(vo+k)*3;
+      v.fromBufferAttribute(p,k); if(q.mat) v.applyMatrix4(q.mat); P[j]=v.x; P[j+1]=v.y; P[j+2]=v.z;
+      v.fromBufferAttribute(n,k); if(q.mat) v.applyMatrix3(nm).normalize(); N[j]=v.x; N[j+1]=v.y; N[j+2]=v.z;
+      if(aS&&aS.getX(k)<0.5){ A[j]=Math.round(aC.getX(k)*255); A[j+1]=Math.round(aC.getY(k)*255); A[j+2]=Math.round(aC.getZ(k)*255); S[j]=0; S[j+1]=Math.round(aS.getY(k)*255); S[j+2]=Math.round(aS.getZ(k)*255); }
+      else { A[j]=cr; A[j+1]=cg; A[j+2]=cb; S[j]=q.mask?255:0; S[j+1]=ro; S[j+2]=me; } }
+    var ix=g.index, cnt=ix?ix.count:p.count, flip=q.mat&&q.mat.determinant()<0;
+    for(k=0;k<cnt;k+=3){ var a=ix?ix.getX(k):k, b=ix?ix.getX(k+1):k+1, d=ix?ix.getX(k+2):k+2; I[io++]=a+vo; I[io++]=(flip?d:b)+vo; I[io++]=(flip?b:d)+vo; }
+    vo+=p.count;
+  });
+  var o=new THREE.BufferGeometry(); o.setAttribute('position',new THREE.BufferAttribute(P,3)); o.setAttribute('normal',new THREE.BufferAttribute(N,3)); o.setAttribute('aC',new THREE.BufferAttribute(A,3,true)); o.setAttribute('aS',new THREE.BufferAttribute(S,3,true));
+  o.setIndex(new THREE.BufferAttribute(I,1)); o.computeBoundingSphere(); return o;
+}
+function farPaint(color){ var m=fuseMat(new THREE.MeshStandardMaterial({color:color,metalness:0.20,roughness:0.24,envMapIntensity:1.15})); m.name='paint'; return m; } // named like the paint, so a respray reaches it
+var farCache={};
+function farCar(kind,S,C){
+  if(farCache[kind]) return farCache[kind];
+  var L=[{g:C.paint,mask:1},{g:C.trim,own:1},{g:C.glass,c:0x0d1216,r:0.06},{g:C.lamp,c:0x3a2f1c,r:0.4}].filter(function(q){ return q.g; }), rim=S.wheel==='steel'?0x9ba0a6:0xb9bfc6;
+  [[1,1],[-1,1],[1,-1],[-1,-1]].forEach(function(p){ var m=new THREE.Matrix4().makeRotationY(p[0]<0?Math.PI:0); m.setPosition(p[0]*(S.W/2-0.125),S.wr,p[1]*S.wb/2); L.push({g:C.wheel,own:1,c:rim,r:0.30,m:0.85,mat:m}); });
+  return (farCache[kind]=farMesh(L));
+}
+/* any loaded model, the same way: each part takes the average colour of its
+   picture. isPaint(material) marks what the car's own colour goes on. */
+var farModels={};
+K.farModel=function(key,root,isPaint,color,skip){
+  if(!farModels[key]){
+    var inv=new THREE.Matrix4(), L=[], tones=new Map(); root.updateWorldMatrix(true,true); inv.copy(root.matrixWorld).invert();
+    function tone(m){
+      if(tones.has(m)) return tones.get(m); var c=m.color?m.color.clone():new THREE.Color(1,1,1), im=m.map&&m.map.image;
+      if(im&&im.width) try{ var k=canvas(8,8), g=k.getContext('2d',{willReadFrequently:true}), d, t=[0,0,0], a=0, i; g.drawImage(im,0,0,8,8); d=g.getImageData(0,0,8,8).data; for(i=0;i<256;i+=4){ var w=d[i+3]/255; t[0]+=d[i]*w; t[1]+=d[i+1]*w; t[2]+=d[i+2]*w; a+=w; } if(a>0) c.multiply(new THREE.Color().setRGB(t[0]/a/255,t[1]/a/255,t[2]/a/255,THREE.SRGBColorSpace)); }catch(e){}
+      tones.set(m,c); return c;
+    }
+    (function walk(o){ if(!o.visible||(skip&&skip.indexOf(o)>=0)) return; o.children.forEach(walk); if(!o.isMesh||o.isSkinnedMesh) return; var m=Array.isArray(o.material)?o.material[0]:o.material, g=o.geometry; if(!g.attributes.normal||m.isMeshBasicMaterial) return;
+      L.push({g:g,mat:new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld),mask:isPaint(m)?1:0,c:m.transparent&&m.opacity<0.9?0x0d1216:tone(m),r:m.roughness===undefined?0.5:m.roughness,m:m.metalness||0}); })(root);
+    farModels[key]=farMesh(L);
+  }
+  var far=new THREE.Mesh(farModels[key],farPaint(color)); far.name='car-far'; far.castShadow=true; far.visible=false; return far;
+};
+/* one car: {body, near, far, spinWheels, wheelFL, wheelFR, headMat, tailMat, lightMats, spec} */
 K.buildCar=function(kind,color,o){
-  o=o||{}; var S=CARS[kind]||CARS.sedan, C=carParts(CARS[kind]?kind:'sedan'), M=carMats(), g=new THREE.Group();
+  o=o||{}; var S=CARS[kind]||CARS.sedan, C=carParts(CARS[kind]?kind:'sedan'), M=carMats(), g=new THREE.Group(), near=new THREE.Group(), far=new THREE.Mesh(farCar(CARS[kind]?kind:'sedan',S,C),farPaint(color));
+  g.add(near); far.name='car-far'; far.castShadow=true; far.visible=false; g.add(far);
   var paint=o.flat?new THREE.MeshStandardMaterial({color:color,metalness:0.25,roughness:0.36,envMapIntensity:1.05}):new THREE.MeshPhysicalMaterial({color:color,metalness:0.20,roughness:0.38,clearcoat:0.85,clearcoatRoughness:0.06,envMapIntensity:1.05});
   paint.name='paint';
   var rim=fuseMat(new THREE.MeshStandardMaterial({color:S.wheel==='steel'?0x9ba0a6:0xb9bfc6,roughness:0.30,metalness:0.85,envMapIntensity:1.05})); rim.name='rim';
@@ -1647,20 +1724,20 @@ K.buildCar=function(kind,color,o){
   var tail=new THREE.MeshStandardMaterial({color:0x8a0f10,emissive:0xff1e14,emissiveIntensity:0.35,roughness:0.18,metalness:0.05,envMapIntensity:1.1}); tail.name='rk-car-tail';
   var mats={paint:paint,head:head,tail:tail,glass:M.glass,trim:M.trim,lamp:M.lamp}, lights=null;
   if(kind==='cop'){ lights=[new THREE.MeshStandardMaterial({color:0x3a0a0a,emissive:0xff2a20,emissiveIntensity:2.6,roughness:0.25}),new THREE.MeshStandardMaterial({color:0x0a0a3a,emissive:0x2a5cff,emissiveIntensity:2.6,roughness:0.25})]; mats.copR=lights[0]; mats.copB=lights[1]; }
-  ['paint','trim','head','tail','lamp','copR','copB','glass'].forEach(function(k){ if(!C[k]||!mats[k]) return; var m=new THREE.Mesh(C[k],mats[k]); m.castShadow=k==='paint'||k==='trim'; m.name='car-'+k; if(k==='glass') m.renderOrder=5; g.add(m); });
+  ['paint','trim','head','tail','lamp','copR','copB','glass'].forEach(function(k){ if(!C[k]||!mats[k]) return; var m=new THREE.Mesh(C[k],mats[k]); m.castShadow=k==='paint'||k==='trim'; m.name='car-'+k; if(k==='glass') m.renderOrder=5; (k==='head'||k==='tail'||k==='copR'||k==='copB'?g:near).add(m); });
   /* signwriting: both doors in one mesh */
   if(kind==='cop'||kind==='taxi'){
     var dg=C.decal; if(!dg){ var DB=new Batch(), dw=(kind==='cop'?1.50:1.60)/2, dh=(kind==='cop'?0.35:0.40)/2, dx=S.W/2+0.007, dy=0.71, dz=0.12;
       DB.face('d',[dx,dy-dh,dz+dw],[dx,dy-dh,dz-dw],[dx,dy+dh,dz-dw],[dx,dy+dh,dz+dw],null,0xffffff); DB.face('d',[-dx,dy-dh,dz-dw],[-dx,dy-dh,dz+dw],[-dx,dy+dh,dz+dw],[-dx,dy+dh,dz-dw],null,0xffffff); dg=C.decal=DB.geometry('d'); }
     var dk=kind==='cop'?'_pol':'_cab'; if(!K[dk]) K[dk]=new THREE.MeshStandardMaterial({map:kind==='cop'?decal('Police',null,'#1262c4',512,128):decal('City Cab','rgba(0,0,0,0)','#0f4f1a',512,128,true),transparent:true,roughness:0.4,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
-    var dm=new THREE.Mesh(dg,K[dk]); dm.renderOrder=1; g.add(dm);
+    var dm=new THREE.Mesh(dg,K[dk]); dm.renderOrder=1; near.add(dm);
   }
   var spins=[], fl=null, fr=null;
   [[1,1],[-1,1],[1,-1],[-1,-1]].forEach(function(p){
     var steer=new THREE.Group(), spin=new THREE.Group(), t=new THREE.Mesh(C.wheel,rim); steer.position.set(p[0]*(S.W/2-0.125),S.wr,p[1]*S.wb/2); steer.add(spin); spin.add(t); if(p[0]<0) t.rotation.y=Math.PI; t.castShadow=true; t.name='car-wheel';
-    g.add(steer); spins.push(spin); if(p[1]>0){ if(p[0]>0) fl=steer; else fr=steer; }
+    near.add(steer); spins.push(spin); if(p[1]>0){ if(p[0]>0) fl=steer; else fr=steer; }
   });
-  return {body:g,spinWheels:spins,wheelFL:fl,wheelFR:fr,headMat:head,tailMat:tail,lightMats:lights,spec:S};
+  return {body:g,near:near,far:far,spinWheels:spins,wheelFL:fl,wheelFR:fr,headMat:head,tailMat:tail,lightMats:lights,spec:S};
 };
 
 /* ================= STATIC BATCHING =================
@@ -1670,9 +1747,9 @@ K.buildCar=function(kind,color,o){
    one material (colour, gloss and metal travel with the vertices),
    everything else is joined with whatever wears the same material.
    Nothing about the picture changes. */
-function plainMat(m){
+function plainMat(m,vc){
   return m.type==='MeshStandardMaterial'&&!m.map&&!m.normalMap&&!m.roughnessMap&&!m.metalnessMap&&!m.emissiveMap&&!m.alphaMap&&!m.aoMap&&!m.bumpMap&&!m.lightMap&&!m.envMap&&
-    !m.transparent&&m.opacity===1&&!m.alphaTest&&m.side===THREE.FrontSide&&!m.flatShading&&!m.vertexColors&&!m.wireframe&&m.depthWrite&&m.depthTest&&!m.polygonOffset&&m.colorWrite&&
+    !m.transparent&&m.opacity===1&&!m.alphaTest&&m.side===THREE.FrontSide&&!m.flatShading&&(!m.vertexColors||vc)&&!m.wireframe&&m.depthWrite&&m.depthTest&&!m.polygonOffset&&m.colorWrite&&
     m.emissive.getHex()===0&&!Object.prototype.hasOwnProperty.call(m,'onBeforeCompile')&&!m.userData.dynamic;
 }
 var fuseMats={};
@@ -1687,9 +1764,12 @@ function pour(list,fused,to){
   var nv=0, ni=0, v=new THREE.Vector3(), nm=new THREE.Matrix3(), mt=new THREE.Matrix4(), m0=list[0].material;
   list.forEach(function(n){ var g=n.geometry; nv+=g.attributes.position.count; ni+=g.index?g.index.count:g.attributes.position.count; });
   var P=new Float32Array(nv*3), N=new Float32Array(nv*3), T=fused?null:new Float32Array(nv*2), AC=fused?new Uint8Array(nv*3):null, AS=fused?new Uint8Array(nv*3):null, CO=(!fused&&m0.vertexColors)?new Float32Array(nv*3):null;
+  /* whatever else the corners carry (own colours, gloss, sway) comes along */
+  var more=fused?[]:extras(list[0].geometry).map(function(name){ var a=list[0].geometry.attributes[name]; return {name:name,s:a.itemSize,norm:a.normalized,d:new (a.array.constructor)(nv*a.itemSize)}; });
   var I=nv>65535?new Uint32Array(ni):new Uint16Array(ni), vo=0, io=0;
   list.forEach(function(n){
     var g=n.geometry, p=g.attributes.position, q=g.attributes.normal, u=g.attributes.uv, k, c, j;
+    more.forEach(function(e){ var a=g.attributes[e.name], x, y; if(a.array.constructor===e.d.constructor&&!a.isInterleavedBufferAttribute) e.d.set(a.array.subarray(0,p.count*e.s),vo*e.s); else for(x=0;x<p.count;x++) for(y=0;y<e.s;y++) e.d[(vo+x)*e.s+y]=e.norm?Math.round(a.getComponent(x,y)*255):a.getComponent(x,y); });
     mt.copy(n.matrixWorld); if(to) mt.premultiply(to); var flip=mt.determinant()<0; nm.getNormalMatrix(mt);
     for(k=0;k<p.count;k++){
       j=(vo+k)*3; v.fromBufferAttribute(p,k).applyMatrix4(mt); P[j]=v.x; P[j+1]=v.y; P[j+2]=v.z;
@@ -1698,7 +1778,9 @@ function pour(list,fused,to){
       if(CO){ c=g.attributes.color; CO[j]=c?c.getX(k):1; CO[j+1]=c?c.getY(k):1; CO[j+2]=c?c.getZ(k):1; }
     }
     if(fused){ var m=n.material, r=Math.round(Math.sqrt(Math.min(1,m.color.r))*255), gg=Math.round(Math.sqrt(Math.min(1,m.color.g))*255), bb=Math.round(Math.sqrt(Math.min(1,m.color.b))*255), ro=Math.round(m.roughness*255), me=Math.round(m.metalness*255);
-      for(k=0;k<p.count;k++){ j=(vo+k)*3; AC[j]=r; AC[j+1]=gg; AC[j+2]=bb; AS[j]=0; AS[j+1]=ro; AS[j+2]=me; } }
+      var vc=m.vertexColors&&g.attributes.color;
+      for(k=0;k<p.count;k++){ j=(vo+k)*3; if(vc){ r=Math.round(Math.sqrt(Math.min(1,m.color.r*vc.getX(k)))*255); gg=Math.round(Math.sqrt(Math.min(1,m.color.g*vc.getY(k)))*255); bb=Math.round(Math.sqrt(Math.min(1,m.color.b*vc.getZ(k)))*255); }
+        AC[j]=r; AC[j+1]=gg; AC[j+2]=bb; AS[j]=0; AS[j+1]=ro; AS[j+2]=me; } }
     var ix=g.index, cnt=ix?ix.count:p.count;
     for(k=0;k<cnt;k+=3){ var i0=ix?ix.getX(k):k, i1=ix?ix.getX(k+1):k+1, i2=ix?ix.getX(k+2):k+2; I[io++]=i0+vo; I[io++]=(flip?i2:i1)+vo; I[io++]=(flip?i1:i2)+vo; }
     vo+=p.count;
@@ -1706,11 +1788,43 @@ function pour(list,fused,to){
   var geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(P,3)); geo.setAttribute('normal',new THREE.BufferAttribute(N,3));
   if(T) geo.setAttribute('uv',new THREE.BufferAttribute(T,2)); if(CO) geo.setAttribute('color',new THREE.BufferAttribute(CO,3));
   if(fused){ geo.setAttribute('aC',new THREE.BufferAttribute(AC,3,true)); geo.setAttribute('aS',new THREE.BufferAttribute(AS,3,true)); }
+  more.forEach(function(e){ geo.setAttribute(e.name,new THREE.BufferAttribute(e.d,e.s,e.norm)); });
   geo.setIndex(new THREE.BufferAttribute(I,1)); geo.computeBoundingSphere();
   var out=new THREE.Mesh(geo,fused?fusedMaterial(m0.envMapIntensity):m0), n0=list[0];
   out.castShadow=n0.castShadow; out.receiveShadow=n0.receiveShadow; out.renderOrder=n0.renderOrder; out.name='batch'; return out;
 }
-function binKey(n,f){ var m=n.material, a=n.geometry.attributes; return [n.castShadow?1:0,n.receiveShadow?1:0,n.renderOrder,f?'F'+m.envMapIntensity.toFixed(1):m.uuid,(!f&&m.vertexColors&&a.color)?'c':'',(!f&&!a.uv)?'n':''].join('|'); }
+function extras(g){ return Object.keys(g.attributes).filter(function(n){ return n!=='position'&&n!=='normal'&&n!=='uv'&&n!=='color'; }).sort(); }
+function binKey(n,f){ var m=n.material, a=n.geometry.attributes; return [f?'':extras(n.geometry).join('+'),n.castShadow?1:0,n.receiveShadow?1:0,n.renderOrder,f?'F'+m.envMapIntensity.toFixed(1):m.uuid,(!f&&m.vertexColors&&a.color)?'c':'',(!f&&!a.uv)?'n':''].join('|'); }
+/* a mesh that wears several materials (a tower: walls, roof) as one mesh
+   per material, so its parts can be joined with their like */
+K.unstack=function(root){
+  var L=[]; root.traverse(function(n){ if(n.isMesh&&Array.isArray(n.material)&&n.geometry.groups.length&&!n.children.length) L.push(n); });
+  L.forEach(function(n){
+    var g=n.geometry, by=new Map(), ix=g.index, k;
+    g.groups.forEach(function(q){ var m=n.material[q.materialIndex]; if(!m) return; var l=by.get(m)||[]; by.set(m,l); for(k=q.start;k<q.start+q.count;k++) l.push(ix?ix.getX(k):k); });
+    by.forEach(function(l,m){
+      var used=new Map(), a=g.attributes, out=new THREE.BufferGeometry(), I=l.map(function(v){ if(!used.has(v)) used.set(v,used.size); return used.get(v); }), src=Array.from(used.keys());
+      Object.keys(a).forEach(function(name){ var A=a[name], s=A.itemSize, d=new Float32Array(src.length*s); src.forEach(function(v,i){ for(var j=0;j<s;j++) d[i*s+j]=A.getComponent(v,j); }); out.setAttribute(name,new THREE.BufferAttribute(d,s)); });
+      out.setIndex(I); var q=new THREE.Mesh(out,m); q.position.copy(n.position); q.quaternion.copy(n.quaternion); q.scale.copy(n.scale); q.castShadow=n.castShadow; q.receiveShadow=n.receiveShadow; q.renderOrder=n.renderOrder; n.parent.add(q);
+    });
+    n.parent.remove(n);
+  });
+  return L.length;
+};
+/* repeats that never move (userData.fixed) as loose meshes, for batchStatic to
+   pour in with everything else: thirty little sets of four were thirty trips */
+K.unpackFixed=function(scene){
+  var L=[], n=0; scene.traverse(function(o){ if(o.isInstancedMesh&&o.userData.fixed&&!Array.isArray(o.material)&&(!o.instanceColor||plainMat(o.material))) L.push(o); });
+  L.forEach(function(o){
+    var tints={}, M=new THREE.Matrix4(), c=new THREE.Color(); o.updateMatrix();
+    for(var i=0;i<o.count;i++){
+      var m=o.material; if(o.instanceColor){ o.getColorAt(i,c); var k=c.getHexString(); m=tints[k]||(tints[k]=o.material.clone()); m.color.copy(o.material.color).multiply(c); }
+      o.getMatrixAt(i,M); var q=new THREE.Mesh(o.geometry,m); q.matrix.multiplyMatrices(o.matrix,M); q.matrix.decompose(q.position,q.quaternion,q.scale); q.matrixAutoUpdate=false; q.castShadow=o.castShadow; q.receiveShadow=o.receiveShadow; q.renderOrder=o.renderOrder; o.parent.add(q); n++;
+    }
+    o.parent.remove(o); o.dispose();
+  });
+  return n;
+};
 /* the whole still world, by 64 m squares */
 K.batchStatic=function(scene,o){
   o=o||{}; var cell=o.cell||64, bins={}, taken=[], stats=K.batchStats||(K.batchStats={from:0,to:0}), sph=new THREE.Sphere();
@@ -1729,9 +1843,26 @@ K.batchStatic=function(scene,o){
     if(o.ground?!(layer&&n.renderOrder<0):(layer||!(sph.radius<44))) return; // big ground layers keep their own painting order: see the ground pass
     if(!still(n)) return;
     var c=sph.center, room=c.z<-20?'apt':(Math.abs(c.x)<13.05&&c.z>-10.05&&c.z<9.96&&c.y<5.25?'shop':'');
+    for(var r=n;r&&!room;r=r.parent) if(r.userData&&r.userData.room) room=r.userData.room; // the piers between the doors stand right on the line
     var f=!o.ground&&plainMat(m), key=(o.ground?'g':room||Math.floor((c.x+4096)/cell)+','+Math.floor((c.z+4096)/cell))+'|'+binKey(n,f);
     (bins[key]=bins[key]||{f:f,l:[],room:room}).l.push(n);
   });
+  /* what comes to a few hundred triangles in the whole town needs no
+     squares either: seven menu boards in seven squares were seven trips */
+  if(!o.ground){
+    var kinds={};
+    Object.keys(bins).forEach(function(key){
+      var b=bins[key], k=key.slice(key.indexOf('|')+1), m=b.l[0].material, t=0, flat=true; if(b.room) return;
+      b.l.forEach(function(n){ var g=n.geometry; t+=(g.index?g.index.count:g.attributes.position.count)/3; sph.copy(g.boundingSphere).applyMatrix4(n.matrixWorld); if(sph.center.y>0.25) flat=false; });
+      if(m.transparent&&!flat) return; // clear panes are painted back to front, so they stay where they are
+      b.t=t; (kinds[k]=kinds[k]||[]).push(key);
+    });
+    Object.keys(kinds).forEach(function(k){
+      var l=kinds[k].sort(function(a,b){ return bins[a].t-bins[b].t; }), all=0, sum=0, one=null; if(l.length<2) return;
+      l.forEach(function(key){ all+=bins[key].t; });
+      l.forEach(function(key){ var b=bins[key]; if(all>4000&&(b.t>600||sum+b.t>6000)) return; sum+=b.t; if(!one) one=b; else { one.l=one.l.concat(b.l); delete bins[key]; } });
+    });
+  }
   var root=new THREE.Group(), shop=new THREE.Group(), apt=new THREE.Group(), back=new THREE.Matrix4().makeTranslation(0,0,29);
   root.name=o.ground?'static-ground':'static-batch'; shop.name='static-shop'; apt.name='static-apt'; apt.position.z=-29; // the zone switch reads a group's own position
   Object.keys(bins).forEach(function(key){ var b=bins[key]; if(b.l.length<2) return; var out=pour(b.l,b.f,b.room==='apt'&&!o.ground?back:null); out.matrixAutoUpdate=false; (o.ground?root:b.room==='apt'?apt:b.room==='shop'?shop:root).add(out); stats.to++; stats.from+=b.l.length; taken=taken.concat(b.l); });
@@ -1741,10 +1872,146 @@ K.batchStatic=function(scene,o){
 /* one moving thing made of many parts (a ride, a cart, a car model):
    the parts are joined, the thing itself still moves as before.
    Parts under a child listed in "apart" stay with that child. */
-K.fuseRigid=function(group,apart){
+K.fuseRigid=function(group,apart,vc){
   var bins={}, inv=new THREE.Matrix4(), taken=[]; group.updateWorldMatrix(true,true); inv.copy(group.matrixWorld).invert();
-  (function walk(n){ if(n!==group&&((apart&&apart.indexOf(n)>=0)||!n.visible||n.userData.live)) return; if(n!==group&&poolable(n)&&!(n.material.transparent&&n.material.depthWrite)){ var f=plainMat(n.material), key=binKey(n,f); (bins[key]=bins[key]||{f:f,l:[]}).l.push(n); } n.children.forEach(walk); })(group);
+  (function walk(n){ if(n!==group&&((apart&&apart.indexOf(n)>=0)||!n.visible||n.userData.live)) return; if(n!==group&&poolable(n)&&!(n.material.transparent&&n.material.depthWrite)){ var f=plainMat(n.material,vc), key=binKey(n,f); (bins[key]=bins[key]||{f:f,l:[]}).l.push(n); } n.children.forEach(walk); })(group);
   Object.keys(bins).forEach(function(k){ var b=bins[k]; if(b.l.length<2) return; group.add(pour(b.l,b.f,inv)); taken=taken.concat(b.l); });
   taken.forEach(function(n){ if(n.parent) n.parent.remove(n); }); return taken.length;
+};
+/* ---- a plant or a lamp post that stands in five parts of town used to be
+   five trips: every still planting of one model becomes a single mesh (two
+   for what throws a shadow, south and north, so the sun's own pass only
+   draws the half you are in) ---- */
+K.joinInstances=function(scene,o){
+  o=o||{}; var ids=new Map(), bins={}, root=new THREE.Group(), stats={from:0,to:0}, w=new THREE.Matrix4(), c=new THREE.Color(), split=o.split===undefined?99:o.split; root.name='static-batch';
+  function id(x){ if(!ids.has(x)) ids.set(x,ids.size+1); return ids.get(x); }
+  scene.updateMatrixWorld(true);
+  scene.traverse(function(n){
+    if(!n.isInstancedMesh||!n.geometry.userData.still||Array.isArray(n.material)||n.children.length) return;
+    for(var q=n;q;q=q.parent){ if(!q.visible||(q.userData&&(q.userData.keepHidden||q.userData.live))) return; if(q.parent===scene&&q.position.z<-20) return; }
+    for(var i=0;i<n.count;i++){
+      n.getMatrixAt(i,w); w.premultiply(n.matrixWorld);
+      var k=id(n.geometry)+'|'+id(n.material)+'|'+(n.castShadow?(w.elements[14]<split?'s':'n'):'')+'|'+(n.receiveShadow?1:0)+'|'+n.renderOrder, b=bins[k]||(bins[k]={n:n,m:[],c:[],tint:false,src:[]});
+      b.m.push(w.clone()); if(n.instanceColor){ n.getColorAt(i,c); b.tint=true; b.c.push(c.clone()); } else b.c.push(null); if(b.src.indexOf(n)<0) b.src.push(n);
+    }
+  });
+  var gone=[];
+  Object.keys(bins).forEach(function(k){
+    var b=bins[k], im=new THREE.InstancedMesh(b.n.geometry,b.n.material,b.m.length); b.m.forEach(function(m,i){ im.setMatrixAt(i,m); if(b.tint) im.setColorAt(i,b.c[i]||c.setRGB(1,1,1)); });
+    im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; im.castShadow=b.n.castShadow; im.receiveShadow=b.n.receiveShadow; im.renderOrder=b.n.renderOrder; im.name=b.n.name; im.matrixAutoUpdate=false; im.computeBoundingSphere(); root.add(im); stats.to++;
+    b.src.forEach(function(s){ if(gone.indexOf(s)<0) gone.push(s); });
+  });
+  gone.forEach(function(s){ s.parent.remove(s); stats.from++; }); if(root.children.length) scene.add(root); root.updateMatrixWorld(true); return stats;
+};
+/* ---- every tree, bush and tuft, planted for good ----
+   Joined by model they were still thirty trips, twice over with their
+   shadows, and all of them were worked out even with your back to them.
+   Here the plants themselves are poured together: one mesh of leaves and one
+   of trunks for the south, the north and the strip. Each corner of a leaf
+   remembers its own root, so the wind moves them exactly as before. */
+K.bakePlants=function(scene){
+  var bins={}, gone=[], w=new THREE.Matrix4(), nm=new THREE.Matrix3(), v=new V3(), O=new V3(), c=new THREE.Color(), root=new THREE.Group(), stats={from:0,to:0,corners:0}; root.name='static-batch';
+  scene.updateMatrixWorld(true);
+  scene.traverse(function(n){
+    if(!n.isInstancedMesh||!n.geometry.userData.still||n.children.length) return;
+    var kind=n.material===K.leafMat?'leaf':n.material===K.grassMat?'grass':n.material===K.barkMat?'bark':'', i, k, b; if(!kind) return;
+    for(var q=n;q;q=q.parent){ if(!q.visible||(q.userData&&(q.userData.keepHidden||q.userData.live))) return; if(q.parent===scene&&q.position.z<-20) return; }
+    for(i=0;i<n.count;i++){
+      n.getMatrixAt(i,w); w.premultiply(n.matrixWorld); var x=w.elements[12], z=w.elements[14];
+      k=[kind,n.castShadow?1:0,n.receiveShadow?1:0,x>100?'e':z<99?'s':'n'].join('|'); b=bins[k]||(bins[k]={kind:kind,cast:n.castShadow,receive:n.receiveShadow,l:[],nv:0,ni:0});
+      var tint=null; if(n.instanceColor){ n.getColorAt(i,c); tint=[c.r,c.g,c.b]; }
+      b.l.push({g:n.geometry,m:w.clone(),t:tint}); b.nv+=n.geometry.attributes.position.count; b.ni+=n.geometry.index?n.geometry.index.count:n.geometry.attributes.position.count;
+    }
+    gone.push(n);
+  });
+  var mats={leaf:K.leafMatStill,grass:K.grassMatStill,bark:K.barkMat};
+  Object.keys(bins).forEach(function(k){
+    var b=bins[k], leafy=b.kind!=='bark', P=new Float32Array(b.nv*3), N=new Int8Array(b.nv*4), T=leafy?new Uint16Array(b.nv*2):new Float32Array(b.nv*2), A=leafy?new Uint8Array(b.nv*4):null, R=leafy?new Float32Array(b.nv*3):null, I=b.nv>65535?new Uint32Array(b.ni):new Uint16Array(b.ni), vo=0, io=0;
+    b.l.forEach(function(q){
+      var a=q.g.attributes, p=a.position, ix=q.g.index, j; nm.getNormalMatrix(q.m); O.setFromMatrixPosition(q.m);
+      for(j=0;j<p.count;j++){
+        var o=vo+j; v.fromBufferAttribute(p,j).applyMatrix4(q.m); P[o*3]=v.x; P[o*3+1]=v.y; P[o*3+2]=v.z;
+        v.fromBufferAttribute(a.normal,j).applyMatrix3(nm).normalize(); N[o*4]=Math.round(v.x*127); N[o*4+1]=Math.round(v.y*127); N[o*4+2]=Math.round(v.z*127);
+        if(leafy){
+          T[o*2]=Math.round(Math.min(1,Math.max(0,a.uv.getX(j)))*65535); T[o*2+1]=Math.round(Math.min(1,Math.max(0,a.uv.getY(j)))*65535);
+          for(var e=0;e<3;e++) A[o*4+e]=Math.min(255,Math.round((a.color?a.color.array[j*3+e]:1)*(q.t?q.t[e]:1)*200)); A[o*4+3]=Math.min(255,Math.round((a.aSway?a.aSway.getX(j):0)*160));
+          R[o*3]=O.x; R[o*3+1]=O.y; R[o*3+2]=O.z;
+        } else { T[o*2]=a.uv.getX(j); T[o*2+1]=a.uv.getY(j); }
+      }
+      if(ix) for(j=0;j<ix.count;j++) I[io++]=ix.getX(j)+vo; else for(j=0;j<p.count;j++) I[io++]=j+vo;
+      vo+=p.count;
+    });
+    var g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(P,3)); g.setAttribute('normal',new THREE.BufferAttribute(N,4,true)); g.setAttribute('uv',new THREE.BufferAttribute(T,2,leafy));
+    if(leafy){ g.setAttribute('aT',new THREE.BufferAttribute(A,4,true)); g.setAttribute('aO',new THREE.BufferAttribute(R,3)); }
+    g.setIndex(new THREE.BufferAttribute(I,1)); g.computeBoundingSphere();
+    var m=new THREE.Mesh(g,mats[b.kind]); m.name='plants-'+b.kind; m.castShadow=b.cast; m.receiveShadow=b.receive; m.matrixAutoUpdate=false; root.add(m); stats.to++; stats.corners+=b.nv;
+  });
+  gone.forEach(function(n){ n.parent.remove(n); n.dispose(); stats.from++; });
+  if(root.children.length) scene.add(root); root.updateMatrixWorld(true); return stats;
+};
+/* A clear pane with two faces was drawn twice, back then front, and the
+   renderer worked its whole shader key out again both times. Once is enough
+   for window glass and lamp covers. And a glow turned down to nothing used
+   to be painted all the same, whole floors of it: now it says so itself. */
+function lit(){ return this.opacity>0.002; }
+K.tidy=function(root){
+  var n=0; root.traverse(function(o){ if(!o.material) return; (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){
+    if(!m.transparent) return;
+    if(m.side===THREE.DoubleSide&&!m.forceSinglePass){ m.forceSinglePass=true; n++; }
+    if((m.isSpriteMaterial||m.isMeshBasicMaterial)&&(Object.getOwnPropertyDescriptor(m,'visible')||{}).value===true){ Object.defineProperty(m,'visible',{configurable:true,enumerable:true,get:lit,set:function(){}}); }
+  }); }); return n;
+};
+/* ---- every lettered sign in town on shared sheets ----
+   Each sign was its own little picture, so forty of them were forty trips.
+   Here the still, unlit ones are copied side by side onto big sheets and
+   joined into one mesh per sheet. The letters keep their full size. Signs
+   that change while you play (userData.live on the picture) stay alone. */
+K.signSheet=function(scene,o){
+  o=o||{}; var k=o.k||1, SZ=2048, PAD=8, PW=k===1?SZ:(Math.round(1024*k)+PAD*2)*2, list=[], pics=new Map(), pages=[], root=new THREE.Group(), stats={signs:0,sheets:0}; root.name='static-batch';
+  /* k: signs smaller than drawn. A phone never shows one with more than
+     three quarters of its pixels, so there it need not carry the rest */
+  scene.updateMatrixWorld(true);
+  scene.traverse(function(n){
+    if(!n.isMesh||n.isInstancedMesh||n.matrixAutoUpdate||n.children.length||Array.isArray(n.material)) return; var m=n.material, t=m.map, im=t&&t.image;
+    if(m.type!=='MeshBasicMaterial'||!im||!im.getContext||m.transparent||m.alphaTest||m.side!==THREE.FrontSide||m.color.getHex()!==0xffffff||m.vertexColors||m.userData.dynamic||t.userData.live||t.colorSpace!==THREE.SRGBColorSpace||m.fog===false) return;
+    if(im.width>1024||im.height>640||t.repeat.x!==1||t.repeat.y!==1||t.offset.x||t.offset.y||t.rotation||!t.flipY) return;
+    for(var q=n;q;q=q.parent){ if(!q.visible||(q.userData&&(q.userData.keepHidden||q.userData.live))) return; if(q.parent===scene&&q.position.z<-20) return; }
+    if(!n.geometry.boundingSphere) n.geometry.computeBoundingSphere();
+    if(n.geometry.boundingSphere.center.clone().applyMatrix4(n.matrixWorld).z<9.96) return; // the shop and the flat keep theirs: they come and go with the room
+    var u=n.geometry.attributes.uv, i; if(!u||!n.geometry.attributes.normal) return; for(i=0;i<u.count;i++) if(u.getX(i)<-0.001||u.getX(i)>1.001||u.getY(i)<-0.001||u.getY(i)>1.001) return;
+    list.push(n); if(!pics.has(im)) pics.set(im,null);
+  });
+  if(pics.size<3) return stats;
+  var sorted=Array.from(pics.keys()).sort(function(a,b){ return b.height-a.height||b.width-a.width; });
+  function page(){ var c=canvas(PW,SZ), p={c:c,g:c.getContext('2d'),shelves:[],y:0,items:[]}; pages.push(p); return p; }
+  function put(p,w,h){
+    for(var i=0;i<p.shelves.length;i++){ var s=p.shelves[i]; if(h<=s.h&&h>s.h*0.62&&s.x+w<=PW){ var r=[s.x,s.y]; s.x+=w; return r; } }
+    if(p.y+h<=SZ){ p.shelves.push({x:w,y:p.y,h:h}); var y=p.y; p.y+=h; return [0,y]; } return null;
+  }
+  sorted.forEach(function(im){ var iw=Math.round(im.width*k), ih=Math.round(im.height*k), w=iw+PAD*2, h=ih+PAD*2, at=null, i; if(w>PW/2&&iw<=PW/2) w=PW/2; // a 1024 sign shares its row edge to edge
+    for(i=0;i<pages.length&&!at;i++){ at=put(pages[i],w,h); if(at) at=[pages[i],at]; } if(!at){ var p=page(); at=[p,put(p,w,h)]; }
+    var px=(w-iw)/2; pics.set(im,{p:at[0],x:at[1][0]+px,y:at[1][1]+PAD,px:px,w:iw,h:ih}); at[0].items.push(im); });
+  function draw(p){ p.g.imageSmoothingQuality='high'; p.items.forEach(function(im){ var r=pics.get(im), e=Math.max(r.px,1); p.g.drawImage(im,r.x-r.px,r.y-PAD,r.w+r.px*2,r.h+PAD*2); p.g.drawImage(im,r.x,r.y,r.w,r.h); }); }
+  pages.forEach(function(p){
+    var used=Math.min(SZ,Math.pow(2,Math.ceil(Math.log2(Math.max(256,p.y))))); if(used<SZ){ p.c.height=used; p.g=p.c.getContext('2d'); } p.h=used; draw(p);
+    p.t=new THREE.CanvasTexture(p.c); p.t.colorSpace=THREE.SRGBColorSpace; p.t.anisotropy=8; p.m=new THREE.MeshBasicMaterial({map:p.t}); p.m.name='rk-signs'; p.l=[]; stats.sheets++;
+  });
+  function rect(im){ var r=pics.get(im), H=r.p.h; return new THREE.Vector4(r.x/PW,1-(r.y+r.h)/H,r.w/PW,r.h/H); }
+  scene.traverse(function(n){ var u=n.isMesh&&n.material&&n.material.uniforms; if(u&&u.uR&&u.map&&u.map.value&&pics.has(u.map.value.image)){ var im=u.map.value.image; u.uR.value=rect(im); u.map.value=pics.get(im).p.t; } });
+  list.forEach(function(n){
+    var im=n.material.map.image, r=rect(im), g=n.geometry.clone(), u=g.attributes.uv, i; for(i=0;i<u.count;i++) u.setXY(i,r.x+u.getX(i)*r.z,r.y+u.getY(i)*r.w);
+    var p=pics.get(im).p; n.geometry=g; n.material=p.m; p.l.push(n); stats.signs++;
+  });
+  pages.forEach(function(p){ if(!p.l.length) return; var out=pour(p.l,false,null); out.castShadow=false; out.receiveShadow=false; out.matrixAutoUpdate=false; out.name='signs'; root.add(out); p.l.forEach(function(n){ n.parent.remove(n); }); });
+  scene.add(root); root.updateMatrixWorld(true);
+  /* the single pictures have done their job (50 MB of them), unless something
+     else still wears one */
+  function giveBack(){
+    var used=new Set(); scene.traverse(function(n){ if(!n.material) return; (Array.isArray(n.material)?n.material:[n.material]).forEach(function(m){ var q, v; for(q in m){ v=m[q]; if(v&&v.isTexture) used.add(v.image); } if(m.uniforms) for(q in m.uniforms){ v=m.uniforms[q].value; if(v&&v.isTexture) used.add(v.image); } }); });
+    pics.forEach(function(r,im){ if(!used.has(im)){ im.width=im.height=1; stats.freed=(stats.freed||0)+1; } });
+  }
+  var again=false; if(o.whenFont) o.whenFont(function(){ if(again) return; again=true; pages.forEach(function(p){ draw(p); p.t.needsUpdate=true; }); giveBack(); }); // letters drawn before the typeface arrived are drawn once more
+  if(o.settled) o.settled(function(){ if(!again){ again=true; giveBack(); } });
+  return stats;
 };
 })();
