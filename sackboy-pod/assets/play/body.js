@@ -2,7 +2,8 @@
    and the rule that hands never end up inside the head. The model itself is untouched. */
 window.Body=(()=>{'use strict';
 const {clamp:cl,lerp:mix,smooth,V3}=Kit,PI=Math.PI,sin=Math.sin,cos=Math.cos,abs=Math.abs,max=Math.max,min=Math.min;
-const HEAD_CLEAR=.52,HEAD_MID=new V3(0,1.42,0);
+/* the two characters are built a little differently: head size and height, and how far down sitting is */
+const SHAPES={sack:{clear:.52,mid:new V3(0,1.42,0),floor:-.27,chair:-.30,flop:.24},moth:{clear:.47,mid:new V3(0,1.345,0),floor:-.375,chair:-.385,flop:.34,dress:1}};let K=SHAPES.sack;const use=(k)=>{K=SHAPES[k]||SHAPES.sack};
 /* arm: [raise, forward, swing, elbow bend]   leg: [lift, knee, outward] */
 const ARM=(u,f=0,s=0,e=.2)=>[u,f,s,e],LEG=(l=0,k=0,o=0)=>[l,k,o];
 const rest=()=>({x:0,y:0,z:0,rx:0,ry:0,rz:0,sq:1,hx:0,hy:0,hz:0,sx:0,sy:0,sz:0,L:ARM(-1.12),R:ARM(-1.12),lL:LEG(),lR:LEG(),rate:14});
@@ -34,7 +35,7 @@ function target(o){
     if(mood==='angry'){p.y*=.5;p.hx=.12}if(mood==='sad'){p.L=ARM(-1.34,0,s*.25,.1);p.R=ARM(-1.34,0,-s*.25,.1);p.sx=.12}
   }
   if(o.air){const up=cl((o.vy||0)/6,-1,1);p.rate=18;p.sq=1+up*.07;p.rx=.04-up*.05;p.L=ARM(.15-up*.55,.1,0,.15);p.R=ARM(.15-up*.55,.1,0,.15);p.lL=LEG(.35+up*.25,.55);p.lR=LEG(-.10+up*.15,.35);p.hx=-up*.10}
-  if(o.seat){const f=o.seat===1;p.y=f?-.27:-.30;p.lL=LEG(1.42,f?.12:.95,.10);p.lR=LEG(1.42,f?.12:.95,.10);p.L=ARM(-1.02,.35,0,.35);p.R=ARM(-1.02,.35,0,.35);p.rate=11;if(o.music&&o.seat===2){p.hz+=sin(t*3.6)*.07;p.lR[1]+=max(0,sin(t*7.2))*.12}}
+  if(o.seat){const f=o.seat===1;p.y=f?K.floor:K.chair;p.lL=LEG(1.42,f?.12:.95,.10);p.lR=LEG(1.42,f?.12:.95,.10);p.L=ARM(-1.02,.35,0,.35);p.R=ARM(-1.02,.35,0,.35);p.rate=11;if(o.music&&o.seat===2){p.hz+=sin(t*3.6)*.07;p.lR[1]+=max(0,sin(t*7.2))*.12}}
   if(o.carry){p.L=ARM(-.10,1.28,0,.25);p.R=ARM(-.10,1.28,0,.25);p.rate=max(p.rate,16)}
   const m=o.move,e=o.mt||0;
   if(m==='wave'){p.R=ARM(.72+sin(e*11)*.26,0,.10,.1);p.rz=.05;p.hz=-.12;p.hx=-.06;p.rate=22}
@@ -45,15 +46,15 @@ function target(o){
   else if(m==='jump'){p.L=ARM(.55);p.R=ARM(.55)}
   else if(m==='flip'){const k=smooth(.10,.80,e);p.rx=-PI*2*k;p.L=ARM(e<.45?.6:-.3,.6,0,.6);p.R=ARM(e<.45?.6:-.3,.6,0,.6);p.lL=p.lR=LEG(1.0*sin(k*PI),1.0*sin(k*PI));p.lift=sin(cl((e-.06)/.80,0,1)*PI)*.95;p.pivot=.92;p.rate=70;p.wrap=1}
   else if(m==='bow'){const k=sin(cl(e/1.7,0,1)*PI);p.sx=.55*k;p.hx=.30*k;p.rx=.16*k;p.L=ARM(-1.0,.95*k,0,.9*k);p.R=ARM(-1.12+.75*k,-.35*k,.35*k,0);p.lR=LEG(-.30*k,.10)}
-  else if(m==='sit'){p.y=-.27;p.lL=LEG(1.45,.10,.16);p.lR=LEG(1.45,.10,.16);p.L=ARM(-1.0,-.35,.35,0);p.R=ARM(-1.0,-.35,.35,0);p.sx=-.05;p.rate=10;p.hx-=.05;p.lL[1]+=max(0,sin(t*2.4))*.10;p.lR[1]+=max(0,-sin(t*2.4))*.10}
+  else if(m==='sit'){p.y=K.floor;p.lL=LEG(1.45,.10,.16);p.lR=LEG(1.45,.10,.16);p.L=ARM(-1.0,-.35,.35,0);p.R=ARM(-1.0,-.35,.35,0);p.sx=-.05;p.rate=10;p.hx-=.05;p.lL[1]+=max(0,sin(t*2.4))*.10;p.lR[1]+=max(0,-sin(t*2.4))*.10}
   else if(m==='nap'){const s=sin(t*1.5);p.rx=-PI/2*smooth(0,.55,e);p.y=.30*smooth(0,.55,e);p.L=ARM(-.95,.55,0,1.1);p.R=ARM(-.25,-.10,0,.1);p.sq=1;p.sx=0;p.hx=.05+s*.03;p.hz=.18;p.hy=.25;p.lL=LEG(.10,.05,.12);p.lR=LEG(.42+s*.02,.75,.02);p.rate=9;p.lie=1}
-  else if(m==='flop'){p.rx=PI/2*smooth(.12,.5,e)*(1-smooth(4.0,4.5,e));p.y=.24*smooth(.12,.5,e)*(1-smooth(4.0,4.5,e));p.L=ARM(.25,0,0,0);p.R=ARM(.25,0,0,0);p.hy=.55;p.hx=-.12;p.lL=LEG(-.12,.10,.16);p.lR=LEG(-.12,.10,.16);p.rate=26;p.lie=1}
+  else if(m==='flop'){p.rx=PI/2*smooth(.12,.5,e)*(1-smooth(4.0,4.5,e));p.y=K.flop*smooth(.12,.5,e)*(1-smooth(4.0,4.5,e));p.L=ARM(.25,0,0,0);p.R=ARM(.25,0,0,0);p.hy=.55;p.hx=-.12;p.lL=LEG(-.12,.10,.16);p.lR=LEG(-.12,.10,.16);p.rate=26;p.lie=1}
   else if(m==='march'){const s=sin(e*6.2);p.y=abs(s)*.03;p.lL=LEG(max(0,s)*1.15,max(0,s)*1.2);p.lR=LEG(max(0,-s)*1.15,max(0,-s)*1.2);p.L=ARM(-1.08,.1,s*.95,.3);p.R=ARM(-1.08,.1,-s*.95,.3);p.hx=-.12;p.sx=-.05;p.rate=26}
   else if(m==='shiver'){p.rz=sin(e*48)*.022;p.L=ARM(-.45,1.35,0,.95);p.R=ARM(-.45,1.35,0,.95);p.sq=.95;p.hx=.10;p.hz=sin(e*40)*.03;p.lL[1]=p.lR[1]=.22;p.rate=50}
   else if(m==='laugh'){const s=sin(e*21);p.sq=1+s*.03;p.sx=-.12+s*.03;p.hx=-.26;p.L=ARM(-.95,1.0,0,1.1);p.R=ARM(-.95,1.0,0,1.1);p.y=abs(s)*.02;p.rate=34}
   else if(m==='shrug'){const k=smooth(0,.25,e)*(1-smooth(1.05,1.4,e));p.L=ARM(-1.12+k*.90,.35*k,0,-.0);p.R=ARM(-1.12+k*.90,.35*k,0,0);p.hz=k*.22;p.hx=-k*.04;p.rate=18}
-  /* menu open: hands together in front, chin up, facing you */
-  const q=o.ease||0;if(q>0){const n=(a,z)=>mix(a,z,q);p.L=[n(p.L[0],.8),n(p.L[1],1.2),n(p.L[2],.2),n(p.L[3],0)];p.R=[n(p.R[0],.8),n(p.R[1],1.2),n(p.R[2],.2),n(p.R[3],0)];p.hx=n(p.hx,-.42);p.hy=n(p.hy,0);p.hz=n(p.hz,0);p.sx=n(p.sx,0)}
+  const q=o.ease||0;if(q>0&&K.dress){/* being dressed: stands easy, arms a little out so the clothes can be seen */if(!o.seat&&!m){const n=(a,z)=>mix(a,z,q),w=sin(t*.9);p.L=[n(p.L[0],-1.00+w*.02),n(p.L[1],.05),n(p.L[2],.05),n(p.L[3],.30)];p.R=[n(p.R[0],-.86),n(p.R[1],-.12),n(p.R[2],.10),n(p.R[3],1.25)];p.hx=n(p.hx,-.05);p.hy=n(p.hy,.10+w*.05);p.hz=n(p.hz,.07);p.rz=n(p.rz,-.018);p.sz=n(p.sz,.03);p.lR=[n(p.lR[0],0),n(p.lR[1],.06),n(p.lR[2],.05)]}}
+  else if(q>0){/* menu open: hands together in front, chin up, facing you */const n=(a,z)=>mix(a,z,q);p.L=[n(p.L[0],.8),n(p.L[1],1.2),n(p.L[2],.2),n(p.L[3],0)];p.R=[n(p.R[0],.8),n(p.R[1],1.2),n(p.R[2],.2),n(p.R[3],0)];p.hx=n(p.hx,-.42);p.hy=n(p.hy,0);p.hz=n(p.hz,0);p.sx=n(p.sx,0)}
   return p;
 }
 const FLAT=['x','y','z','rx','ry','rz','sq','hx','hy','hz','sx','sy','sz'],LIST=['L','R','lL','lR'];
@@ -61,12 +62,12 @@ const FLAT=['x','y','z','rx','ry','rz','sq','hx','hy','hz','sx','sy','sz'],LIST=
 function follow(c,p,dt){const a=1-Math.exp(-p.rate*dt);for(const k of FLAT)c[k]+=(p[k]-c[k])*a;for(const k of LIST)for(let i=0;i<c[k].length;i++)c[k][i]+=(p[k][i]-c[k][i])*a;c.lift=p.lift||0;c.pivot=p.pivot||0;c.lie=(c.lie||0)+((p.lie||0)-(c.lie||0))*a;return c}
 
 const A=new V3(),B=new V3(),C=new V3(),D=new V3(),q1=new THREE.Quaternion(),q2=new THREE.Quaternion(),UP0=new V3(.968,-.246,-.09).normalize();
-function headMid(P,out){const b=P.bones.head_1;if(!b||!P.headBindInv)return P.root.localToWorld(out.copy(HEAD_MID));return out.copy(HEAD_MID).applyMatrix4(P.headBindInv).applyMatrix4(b.matrixWorld)}
+function headMid(P,out){const b=P.bones.head_1;if(!b||!P.headBindInv)return P.root.localToWorld(out.copy(K.mid));return out.copy(K.mid).applyMatrix4(P.headBindInv).applyMatrix4(b.matrixWorld)}
 /* turn an arm in world space so the hand points at a spot */
 function aim(arm,to,k=1){arm.getWorldPosition(A);const wrist=arm.userData.wrist;wrist.getWorldPosition(B);B.sub(A).normalize();C.copy(to).sub(A).normalize();q1.setFromUnitVectors(B,C);if(k<1)q1.slerp(q2.identity(),1-k);arm.getWorldQuaternion(q2);q2.premultiply(q1);arm.parent.getWorldQuaternion(q1).invert();arm.quaternion.copy(q1.multiply(q2));arm.updateMatrixWorld(true)}
 function clearance(P){if(!P.ready)return 99;P.root.updateWorldMatrix(true,true);headMid(P,D);const s=P.root.getWorldScale(C).y;let m=99;for(const n of ['l_wrist_1','r_wrist_1'])m=min(m,P.bones[n].getWorldPosition(A).distanceTo(D)/s);return m}
 /* if a hand is inside the head, swing that arm out until it is not */
-function keepClear(P){headMid(P,D);for(const [a,w,s] of [['l_arm_1','l_wrist_1',1],['r_arm_1','r_wrist_1',-1]]){const arm=P.bones[a],wrist=P.bones[w];for(let i=0;i<8;i++){const h=wrist.getWorldPosition(new V3());if(h.distanceTo(D)>=HEAD_CLEAR+.004)break;const o=h.clone().sub(D);if(o.lengthSq()<1e-5)o.set(s,-.3,.3);P.root.worldToLocal(o.add(D));o.x+=s*.03;o.y-=.05;P.root.localToWorld(o);o.sub(D).normalize().multiplyScalar(HEAD_CLEAR+.05).add(D);aim(arm,o)}}}
+function keepClear(P){headMid(P,D);for(const [a,w,s] of [['l_arm_1','l_wrist_1',1],['r_arm_1','r_wrist_1',-1]]){const arm=P.bones[a],wrist=P.bones[w];for(let i=0;i<8;i++){const h=wrist.getWorldPosition(new V3());if(h.distanceTo(D)>=K.clear+.004)break;const o=h.clone().sub(D);if(o.lengthSq()<1e-5)o.set(s,-.3,.3);P.root.worldToLocal(o.add(D));o.x+=s*.03;o.y-=.05;P.root.localToWorld(o);o.sub(D).normalize().multiplyScalar(K.clear+.05).add(D);aim(arm,o)}}}
 
 /* put a pose on the bones. pup: {head:[x,y,z], hL:V3|null, hR:V3|null, k} from dragging */
 function apply(P,p,pup){
@@ -81,5 +82,5 @@ function apply(P,p,pup){
   if(pup){if(pup.hL)aim(B0.l_arm_1,pup.hL,pup.k);if(pup.hR)aim(B0.r_arm_1,pup.hR,pup.k)}
   keepClear(P);
 }
-return {MOVES,MOODS,LEN,HEAD_CLEAR,rest,target,follow,apply,clearance,headMid,aim};
+return {MOVES,MOODS,LEN,use,get HEAD_CLEAR(){return K.clear},rest,target,follow,apply,clearance,headMid,aim};
 })();

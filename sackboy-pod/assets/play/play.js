@@ -6,7 +6,7 @@ const {clamp:cl,lerp:mix,smooth,Q,V3,contact,canvas}=Kit,{snd,TAPES}=Sound,{ITEM
 const THING=2.05,TOY=2.0,R=.36,TALL=1.72,STEP=.30,BACK=-4.45,FRONT=2.7,MAX_STUCK=160,MAX_THINGS=40;
 /* inner face of the angled side walls at a given depth */
 const sideX=(z)=>3.55+(z+4.7)*.3592;
-const DEFAULTS={things:[],toys:true,tape:'embers',vol:.45,mood:'calm',dim:false,view:'room',seenTips:0};
+const DEFAULTS={things:[],toys:true,tape:'embers',vol:.45,mood:'calm',dim:false,view:'room',seenTips:0,who:'sack',light:'neon'};
 const defaults=(S)=>{for(const k in DEFAULTS)if(S[k]===undefined)S[k]=Array.isArray(DEFAULTS[k])?[]:DEFAULTS[k]};
 const el=(t,a={},...k)=>{const e=document.createElement(t);for(const q in a){if(q==='on')for(const v in a.on)e.addEventListener(v,a.on[v]);else if(q==='text')e.textContent=a[q];else if(q==='cls')e.className=a[q];else e.setAttribute(q,a[q])}e.append(...k.filter(x=>x!=null));return e};
 
@@ -21,7 +21,7 @@ function heightMap(group,x0,x1,z0,z1,n,m,fill){
 }
 
 /* ---------- the character's body: walking, jumping, sitting, hopping ---------- */
-const me={v:new V3(),air:false,coyote:0,buffer:0,held:false,goal:null,hop:null,seat:null,carry:null,speed:0,move:null,mt:0,idle:0,step:0,on:null,talk:0};
+const me={v:new V3(),air:false,coyote:0,buffer:0,held:false,goal:null,hop:null,seat:null,carry:null,speed:0,move:null,mt:0,idle:0,step:0,on:null,talk:0,fuel:0,flap:0,fs:0};
 const poseNow=Body.rest();let pup={k:0,head:null,hL:null,hR:null,on:null,keep:0};
 const blocked=()=>popitOpen||mode!=='play'&&mode!=='photo';
 function blockAt(x,z,y){for(const s of solid){if(x+R*.9<s.x0||x-R*.9>s.x1||z+R*.8<s.z0||z-R*.8>s.z1)continue;const h=s.h?s.h(x,z,R*.9):s.y1;if(h>y+STEP&&s.y0<y+TALL)return s}return null}
@@ -33,21 +33,21 @@ function doMove(k){if(me.seat&&!['wave','cheer','laugh','shiver','shrug'].includ
 function pressJump(){me.held=true;me.buffer=.13;if(me.seat)stand()}
 function movePlayer(dt){
   const p=player.position,v=me.v;let ix=joyVec.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),iz=joyVec.y+(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);if(blocked()||pup.on){ix=0;iz=0}
-  me.coyote-=dt;me.buffer-=dt;
+  me.coyote-=dt;me.buffer-=dt;me.flap=0;
   if(me.hop){const h=me.hop;h.t+=dt/h.d;const k=Math.min(1,h.t);p.lerpVectors(h.a,h.b,k);p.y=mix(h.a.y,h.b.y,k)+Math.sin(k*PI)*h.up;v.set((h.b.x-h.a.x)/h.d,Math.cos(k*PI)*4,(h.b.z-h.a.z)/h.d);me.air=true;grounded=false;moving=true;if(hyp(v.x,v.z)>.4)turn(Math.atan2(v.x,v.z),dt,12);if(k>=1){me.hop=null;v.set(0,0,0);me.air=false;grounded=true;squash(-3);snd.fxp('land',.6);if(h.then)h.then()}return}
   if(me.seat){v.set(0,0,0);moving=false;grounded=true;me.air=false;me.speed=0;turn(me.seat.yaw,dt,10);if(hyp(ix,iz)>.4)stand();return}
   let wx=0,wz=0;const mag=hyp(ix,iz);
   if(mag>.14){me.goal=null;if(me.move&&LONG.has(me.move)||me.move==='bow')endMove();if(steerBasis===null)steerBasis=camYaw;const s=Math.sin(steerBasis),c=Math.cos(steerBasis),n=Math.min(1,mag);wx=(ix*c+iz*s)/mag*n;wz=(-ix*s+iz*c)/mag*n}else steerBasis=null;
   if(me.goal){const g=me.goal,dx=g.x-p.x,dz=g.z-p.z,d=hyp(dx,dz);g.t+=dt;if(d<.10||g.t>9){me.goal=null;if(g.then&&d<.7)g.then()}else{const k=Math.min(1,d*2.6);wx=dx/d*k;wz=dz/d*k;if(hyp(p.x-g.lx,p.z-g.lz)<.35*dt){g.stuck+=dt;if(g.stuck>.12&&!me.air){me.buffer=.1;me.held=true;g.stuck=-.35;if(++g.hops>3){me.goal=null;me.held=false;if(g.then&&d<1.4)g.then()}}}else if(!me.air)me.held=false;g.lx=p.x;g.lz=p.z}}
   const top=3.0,ac=(me.air?9:20)*dt;v.x+=cl(wx*top-v.x,-ac,ac);v.z+=cl(wz*top-v.z,-ac,ac);if(!wx&&!wz&&!me.air){const f=Math.exp(-dt*12);v.x*=f;v.z*=f}
-  if(me.buffer>0&&(!me.air||me.coyote>0)){v.y=6.9;me.air=true;me.buffer=0;me.coyote=0;squash(3);snd.fxp('jump');if(LONG.has(me.move))endMove()}
-  if(me.air)v.y-=(v.y>0?(me.held?17:30):24)*dt;
+  if(me.buffer>0&&(!me.air||me.coyote>0)){v.y=6.9;me.air=true;me.buffer=0;me.coyote=0;me.fuel=1.5;squash(3);snd.fxp('jump');if(LONG.has(me.move))endMove()}
+  if(me.air){v.y-=(v.y>0?(me.held?17:30):24)*dt;/* hold on with wings: they beat, and he comes down slowly */if(Moth.flies&&me.held&&v.y<-.5&&me.fuel>0&&!me.goal){me.fuel-=dt;me.flap=1;v.y=Math.max(v.y,-1.05);me.fs-=dt;if(me.fs<0){me.fs=.13;snd.fxp('flap',.7)}}}
   /* sideways, one axis at a time, stopping at anything too tall to step onto */
   const here=blockAt(p.x,p.z,p.y);let nx=p.x+v.x*dt,nz=p.z+v.z*dt;if(!here&&blockAt(nx,p.z,p.y)){nx=p.x;v.x=0}if(!here&&blockAt(nx,nz,p.y)){nz=p.z;v.z=0}
   nz=cl(nz,BACK+.36,FRONT);const L=sideX(nz)-.52;nx=cl(nx,-L,L);p.x=nx;p.z=nz;
   const [g,s]=ground(p.x,p.z,R*.62);let ny=p.y+(me.air?v.y*dt:0);
-  if(me.air){if(ny<=g&&v.y<=0&&p.y>=g-STEP-.25){const hard=-v.y;ny=g;const soft=s&&s.soft;if(soft&&hard>2.5){v.y=Math.min(8.6,hard*(me.held?.98:.35+soft*.7));snd.fxp('boing');squash(4)}else{v.y=0;me.air=false;squash(-Math.min(5.5,hard*.62));if(hard>1.5)snd.fxp('land',cl(hard/9,.25,1))}}}
-  else if(g<p.y-.06){if(p.y-g<STEP&&v.y<=0)ny=g;else{me.air=true;me.coyote=.10;v.y=0}}else ny=p.y+(g-p.y)*Math.min(1,dt*18);
+  if(me.air){if(ny<=g&&v.y<=0&&p.y>=g-STEP-.25){const hard=-v.y;ny=g;const soft=s&&s.soft;if(soft&&hard>2.5){v.y=Math.min(8.6,hard*(me.held?.98:.35+soft*.7));me.fuel=1.5;snd.fxp('boing');squash(4)}else{v.y=0;me.air=false;squash(-Math.min(5.5,hard*.62));if(hard>1.5)snd.fxp('land',cl(hard/9,.25,1))}}}
+  else if(g<p.y-.06){if(p.y-g<STEP&&v.y<=0)ny=g;else{me.air=true;me.coyote=.10;me.fuel=1.5;v.y=0}}else ny=p.y+(g-p.y)*Math.min(1,dt*18);
   p.y=Math.max(0,ny);if(p.y+1.9>5.7&&v.y>0)v.y=0;me.on=me.air?null:s;
   me.speed=hyp(v.x,v.z);grounded=!me.air;moving=me.speed>.2||me.air;velY=v.y;
   if(me.speed>.25){heading=Math.atan2(v.x,v.z);turn(heading,dt,11);me.idle=0;walkPhase+=dt*(4.6+me.speed*2.6);if(!me.air){me.step+=dt*me.speed;if(me.step>.92){me.step=0;snd.fxp('step',.8)}}}else me.idle+=dt;
@@ -59,11 +59,12 @@ function turn(a,dt,k){let d=a-player.rotation.y;d=Math.atan2(Math.sin(d),Math.co
 function posePlayer(dt,t,ease){
   if(me.move){me.mt+=dt;const n=Body.LEN[me.move];if(n&&me.mt>n){if(poseNow.ry>PI)poseNow.ry-=PI*4;if(me.move==='spin'||me.move==='flip'){poseNow.ry=0;poseNow.rx=0}if(me.move==='flip')squash(-4);endMove()}}
   const T=Body.target({t,v:me.speed/3,walk:walkPhase,air:me.air,vy:me.v.y,move:me.move,mt:me.mt,mood:S.mood,ease,carry:me.carry&&!me.carry.pull,seat:me.seat?me.seat.seat:0,music:!!S.tape&&!muted});
+  if(me.flap){T.L=[.05+Math.sin(t*30)*.10,.1,0,.1];T.R=[.05+Math.sin(t*30)*.10,.1,0,.1];T.rate=18}
   Body.follow(poseNow,T,dt);sqv+=((T.sq-sqs)*430-sqv*17)*dt;sqs=cl(sqs+sqv*dt,.70,1.32);const p={...poseNow,sq:sqs};
   /* look toward whatever your finger is dragging */
-  const g=held&&held.held;if(g&&!pup.on){const a=player.worldToLocal(g.clone());p.hy=mix(p.hy,cl(Math.atan2(a.x,Math.max(.3,a.z)),-.8,.8),.75);p.hx=mix(p.hx,cl(-(a.y-1.4)*.35,-.4,.35),.75)}
+  let eyes=popitOpen?[0,.02]:null;const g=held&&held.held;if(g&&!pup.on){const a=player.worldToLocal(g.clone());eyes=[cl(a.x*.6,-1,1),cl((a.y-1.35)*.6,-1,1)];p.hy=mix(p.hy,cl(Math.atan2(a.x,Math.max(.3,a.z)),-.8,.8),.75);p.hx=mix(p.hx,cl(-(a.y-1.4)*.35,-.4,.35),.75)}
   const want=pup.on||pup.keep>0?1:0;pup.keep-=dt;pup.k+=(want-pup.k)*(1-Math.exp(-dt*(want?16:6)));if(!pup.on&&pup.k<.02){pup.head=pup.hL=pup.hR=null}
-  Body.apply(P,p,pup.k>.02?pup:null);
+  Body.apply(P,p,pup.k>.02?pup:null);Moth.live(dt,t,{mood:S.mood,move:me.move,speed:me.speed,air:me.air,flap:me.flap,look:eyes});
 }
 
 /* ---------- toys ---------- */
@@ -115,9 +116,9 @@ const sit=(yaw,seat)=>{endMove();me.seat={yaw,seat};heading=yaw;hint()};
 /* ---------- stickers and decorations ---------- */
 const stuck=[];let texCache={};
 function stickTex(d){const k=d.kind+'|'+(d.color||'');if(texCache[k])return texCache[k];let t;if(d.kind[0]==='+'){t=new THREE.CanvasTexture(stickerCanvas(d.kind.slice(1)));t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4}else t=stickerTexture(d.kind,d.color);return texCache[k]=t}
-const stickMats={};const stickMat=(d)=>{const k=d.kind+'|'+(d.color||'');return stickMats[k]||(stickMats[k]=new THREE.MeshStandardMaterial({map:stickTex(d),transparent:true,roughness:.5,envMapIntensity:.45,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,alphaTest:.08,side:THREE.DoubleSide}))};
+const stickMats={};const stickMat=(d,lie)=>{const k=d.kind+'|'+(d.color||'')+(lie?'|lie':'');if(stickMats[k])return stickMats[k];const m=stickMats[k]=new THREE.MeshStandardMaterial({map:stickTex(d),transparent:true,roughness:.5,envMapIntensity:.45,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,alphaTest:.08,side:THREE.DoubleSide});if(lie)m.defines.GLOW_MAP='';return m};
 /* where things can stick: the pod itself, one part of the character, or an object */
-function hostOf(d){if(d.part)return P.parts&&P.parts[d.part];if(d.host){const t=things.find(q=>q.d.k===d.host);return t&&t.g}return scene}
+function hostOf(d){if(d.part)return(d.who==='moth')===Moth.on&&P.parts?P.parts[d.part]||null:null;if(d.host){const t=things.find(q=>q.d.k===d.host);return t&&t.g}return scene}
 const basis=(n)=>{const up=Math.abs(n.y)>.92?new V3(0,0,n.y>0?-1:1):new V3(0,1,0),x=new V3().crossVectors(up,n).normalize(),y=new V3().crossVectors(n,x);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,n))};
 const meshesOf=(g,L=[])=>{g.traverse(o=>{if(o.isMesh&&!o.userData.stuck&&!(o.material&&o.material.transparent))L.push(o)});return L};
 /* only the triangles close to a sticker matter, so pick those out once instead of testing the whole shape for every point */
@@ -135,12 +136,12 @@ function buildStuck(d,rough){
   m.userData.def=d;m.userData.host=d.host;layout(m,host,n);stuck.push(m);return m;
 }
 function layout(m,host,n){const d=m.userData.def;n=n||new V3(...d.n).normalize();if(m.parent!==host)host.add(m);const hs=host===scene?1:host.getWorldScale(new V3()).x||1;m.quaternion.copy(basis(n));m.rotateZ(d.rot||0);const size=(d.scale||1)*(d.deco?1:.62)/hs;m.scale.setScalar(size);m.position.set(...d.at).addScaledVector(n,(d.deco?0:.006+(stuck.length%8)*.0011)/hs);
-  if(!d.deco&&(d.part||d.host||d.curve)){host.updateWorldMatrix(true,false);const g=m.geometry,k=m===ghost||m.userData.rough?5:9;g.copy(new THREE.PlaneGeometry(1,1,k,k));m.updateMatrix();const T=d.part?partGroup(d.part):d.host?meshesOf(things.find(q=>q.d.k===d.host).m):meshesOf(props.controller);wrap(g,m,T,host)}m.updateMatrixWorld(true)}
-const partGroup=(k)=>{const near={head:['head'],body:['body','head','lThigh','rThigh'],lArm:['lArm','lHand','body'],rArm:['rArm','rHand','body'],lHand:['lHand','lArm'],rHand:['rHand','rArm'],lThigh:['lThigh','lShin','body'],rThigh:['rThigh','rShin','body'],lShin:['lShin','lThigh'],rShin:['rShin','rThigh']}[k]||[k];return near.map(q=>P.parts[q]).filter(Boolean)};
+  if(!d.deco&&(d.part||d.host||d.curve)){host.updateWorldMatrix(true,false);const g=m.geometry,k=m===ghost||m.userData.rough?5:9;g.copy(new THREE.PlaneGeometry(1,1,k,k));m.updateMatrix();const T=d.part?partGroup(d.part):d.host?meshesOf(things.find(q=>q.d.k===d.host).m):meshesOf(props.controller);wrap(g,m,T,host)}m.updateMatrixWorld(true);if(!d.deco){const q=d.part||d.host||d.curve?null:Glow.under(m.position,n);if(q)Glow.lay(m.geometry,m,q);m.material=stickMat(d,!!q)}}
+const partGroup=(k)=>{const near={head:['head'],body:['body','head','lThigh','rThigh'],lArm:['lArm','lHand','body'],rArm:['rArm','rHand','body'],lHand:['lHand','lArm'],rHand:['rHand','rArm'],lThigh:['lThigh','lShin','body'],rThigh:['rThigh','rShin','body'],lShin:['lShin','lThigh'],rShin:['rShin','rThigh']}[k]||[k];return near.map(q=>P.parts[q]).filter(m=>m&&m.geometry.attributes.position&&m.geometry.attributes.position.count)};
 function peel(m,quiet){const d=m.userData.def,i=S.stickers.indexOf(d);if(i>=0)S.stickers.splice(i,1);stuck.splice(stuck.indexOf(m),1);m.parent&&m.parent.remove(m);if(m.userData.anim)m.traverse(q=>q.geometry&&q.geometry.dispose());else m.geometry.dispose();if(!quiet){save();snd.fxp('peel')}return d}
 /* rebuild everything stuck on; also brings stickers from older saves up to date */
 function rebuildStuck(){for(const m of stuck.slice()){m.parent&&m.parent.remove(m)}stuck.length=0;
-  for(const d of S.stickers){if(!d.at){const q=new THREE.Quaternion(...(d.q||[0,0,0,1])),n=new V3(0,0,1).applyQuaternion(q);if(d.onPlayer){if(!P.parts)continue;const o=new V3(...d.p),ax=new V3(0,o.y,0),dir=o.clone().sub(ax);if(dir.lengthSq()<1e-4)dir.copy(n);dir.normalize();const h=castBind(o.clone().addScaledVector(dir,.8),dir.clone().negate());if(h){d.part=h.part;d.at=h.at;d.n=h.n}else{d.part='body';d.at=[0,.8,.2];d.n=[0,0,1]}}else{d.at=[d.p[0]-n.x*.03,d.p[1]-n.y*.03,d.p[2]-n.z*.03];d.n=[n.x,n.y,n.z]}}
+  for(const d of S.stickers){if(!d.at){const q=new THREE.Quaternion(...(d.q||[0,0,0,1])),n=new V3(0,0,1).applyQuaternion(q);if(d.onPlayer){if(!P.parts||Moth.on)continue;const o=new V3(...d.p),ax=new V3(0,o.y,0),dir=o.clone().sub(ax);if(dir.lengthSq()<1e-4)dir.copy(n);dir.normalize();const h=castBind(o.clone().addScaledVector(dir,.8),dir.clone().negate());if(h){d.part=h.part;d.at=h.at;d.n=h.n}else{d.part='body';d.at=[0,.8,.2];d.n=[0,0,1]}}else{d.at=[d.p[0]-n.x*.03,d.p[1]-n.y*.03,d.p[2]-n.z*.03];d.n=[n.x,n.y,n.z]}}
     buildStuck(d)}}
 /* cast in the character's resting shape, used for old stickers */
 function castBind(o,dir){let b=null;const r=new THREE.Raycaster(o,dir);for(const k in P.parts){const m=P.parts[k],s=new THREE.Mesh(m.geometry,m.material),h=r.intersectObject(s,false)[0];if(h&&(!b||h.distance<b.distance))b={distance:h.distance,part:k,at:h.point.toArray()}}if(b)b.n=evenNormal(b.part,new V3(...b.at),dir.clone().negate()).toArray();return b}
@@ -172,10 +173,15 @@ function undo(){const u=past.pop();if(!u){toast('Nothing to undo');return}u.undo
 /* ---------- pointing and touching ---------- */
 const tabs={pod:'things',stickers:'stickers'};let mode='play',tool=null,sel=null,ghost=null,last=null;const pts=new Map();let pinch=null;
 const aimRay=(x,y)=>{ray.setFromCamera(new THREE.Vector2(x/innerWidth*2-1,-(y/innerHeight)*2+1),camera);ray.layers.enable(1);return ray};
-const partList=()=>P.parts?Object.values(P.parts):[];
+const partList=()=>P.parts?Object.values(P.parts).filter(m=>m.visible&&m.geometry.attributes.position&&m.geometry.attributes.position.count):[];
 const nearRay=(pad)=>{if(!S.toys)return null;let b=null,bd=1e9;const c=new V3();for(const t of toys){ray.ray.closestPointToPoint(t.p,c);if(c.distanceTo(t.p)<t.r+pad){const d=c.distanceTo(ray.ray.origin);if(d<bd){bd=d;b=t}}}return b&&{t:b,d:bd}};
 /* average the surface direction around a point, so a seam or zip does not tilt a sticker. All in resting-body space */
-function evenNormal(part,at,n){const m=P.parts[part],s=new THREE.Mesh(m.geometry,m.material),r=new THREE.Raycaster(),q=basis(n),sum=n.clone(),o=new V3(),d=new V3();for(let i=0;i<6;i++){const a=i/6*PI*2;o.set(Math.cos(a)*.075,Math.sin(a)*.075,.22).applyQuaternion(q).add(at);d.copy(n).negate();r.set(o,d);const h=r.intersectObject(s,false)[0];if(h){const k=h.face.normal.clone();if(k.dot(d)>0)k.negate();sum.add(k)}}return sum.normalize()}
+function evenNormal(part,at,n){if(Moth.on)return evenCloth(part,at,n);const m=P.parts[part],s=new THREE.Mesh(m.geometry,m.material),r=new THREE.Raycaster(),q=basis(n),sum=n.clone(),o=new V3(),d=new V3();for(let i=0;i<6;i++){const a=i/6*PI*2;o.set(Math.cos(a)*.075,Math.sin(a)*.075,.22).applyQuaternion(q).add(at);d.copy(n).negate();r.set(o,d);const h=r.intersectObject(s,false)[0];if(h){const k=h.face.normal.clone();if(k.dot(d)>0)k.negate();sum.add(k)}}return sum.normalize()}
+/* the same over cloth, which has many more folds: go round in a small ring and use the slope of the whole ring */
+function evenCloth(part,at0,n){const m=P.parts[part],W=m.matrixWorld,T=nearby([m],at0.clone().applyMatrix4(W),.35),I=W.clone().invert(),q=basis(n),sum=n.clone(),o=new V3(),p=[];for(let i=0;i<8;i++){const a=i/8*PI*2;o.set(Math.cos(a)*.07,Math.sin(a)*.07,.2).applyQuaternion(q).add(at0).applyMatrix4(W);const d=n.clone().negate().transformDirection(W),h=castNear(T,o,d,.5);p.push(h>=0?o.clone().addScaledVector(d,h).applyMatrix4(I):null)}for(let i=0;i<8;i++){const a=p[i],b=p[(i+2)%8];if(!a||!b)continue;const k=a.clone().sub(at0).cross(b.clone().sub(at0)).normalize();if(k.dot(n)<0)k.negate();sum.add(k)}return sum.normalize()}
+/* clothes changed under his stickers: move each one onto the new surface */
+function settle(){const L=S.stickers.filter(d=>d.part&&d.who==='moth'&&d.at);if(!Moth.on||!L.length)return;for(const m of stuck.slice()){const d=m.userData.def;if(!d.part||d.who!=='moth')continue;m.parent&&m.parent.remove(m);if(!m.userData.anim)m.geometry.dispose();stuck.splice(stuck.indexOf(m),1)}player.updateMatrixWorld(true);
+  for(const d of L){const m=P.parts[d.part];if(m&&m.geometry.attributes.position.count){const W=m.matrixWorld,n=new V3(...d.n).transformDirection(W),o=new V3(...d.at).applyMatrix4(W),T=nearby([m],o,.4),h=castNear(T,o.clone().addScaledVector(n,.22),n.clone().negate(),.6);if(h>=0)d.at=round(o.addScaledVector(n,.22-h).applyMatrix4(W.clone().invert()).toArray(),4)}buildStuck(d)}save()}
 /* the first thing under the finger that a sticker can go on */
 function spot(){
   const list=[...surfaces,...(props.controller?meshesOf(props.controller):[]),...things.flatMap(t=>meshesOf(t.m)),...partList()];const h=ray.intersectObjects(list,false)[0];if(!h)return null;const o=h.object,n=h.face?h.face.normal.clone():new V3(0,0,1);
@@ -185,7 +191,7 @@ function spot(){
   const at=h.point.clone();return{curve:surfaces.includes(o)?0:1,at:at.toArray(),n:n.toArray(),point:h.point}
 }
 const round=(a,k)=>a.map(v=>+v.toFixed(k));
-function placeAt(sp){const d={at:round(sp.at,4),n:round(sp.n,4),scale:tool.size,rot:tool.turn};if(sp.part)d.part=sp.part;if(sp.host)d.host=sp.host;if(sp.curve)d.curve=1;if(tool.deco)d.deco=tool.deco;else{d.kind=tool.kind;d.color=tool.color}return d}
+function placeAt(sp){const d={at:round(sp.at,4),n:round(sp.n,4),scale:tool.size,rot:tool.turn};if(sp.part){d.part=sp.part;if(Moth.on)d.who='moth'}if(sp.host)d.host=sp.host;if(sp.curve)d.curve=1;if(tool.deco)d.deco=tool.deco;else{d.kind=tool.kind;d.color=tool.color}return d}
 function showGhost(sp){if(!sp){if(ghost)ghost.visible=false;return}const d=placeAt(sp),key=(tool.deco||tool.kind)+(tool.color||'')+'|'+(d.part||d.host||(d.curve?'c':'w'));if(ghost&&ghost.userData.key!==key){dropGhost()}if(!ghost){ghost=buildStuck(d,true);if(!ghost)return;stuck.splice(stuck.indexOf(ghost),1);ghost.userData.key=key}else{ghost.userData.def=d;layout(ghost,hostOf(d))}ghost.visible=true}
 function dropGhost(){if(!ghost)return;ghost.parent&&ghost.parent.remove(ghost);if(ghost.userData.anim)ghost.traverse(q=>q.geometry&&q.geometry.dispose());else ghost.geometry.dispose();ghost=null}
 function stick(sp){if(!sp)return;if(S.stickers.length>=MAX_STUCK){toast('That is as many as the pod can hold. Peel one off first.');return}const d=placeAt(sp);dropGhost();S.stickers.push(d);const m=buildStuck(d);if(!m){S.stickers.pop();return}m.userData.pop=0;last=m;did('Peel',()=>stuck.includes(m)&&peel(m,true));save();snd.fxp('stick');if(d.part)squash(-1.6);syncTray();if(tool.once){const t=tool;tool=null;edit({stuck:m});void t}}
@@ -212,7 +218,7 @@ function moveP(e){
   if(p.k==='toy'&&held===p.o){aimRay(p.x,p.y);const h=ray.ray.intersectPlane(p.plane,new V3());if(h){const r=p.o.r;h.y=cl(h.y,r,5.3);h.z=cl(h.z,BACK+r,FRONT);const L=sideX(h.z)-r;h.x=cl(h.x,-L,L);p.o.held.copy(h)}}
   else if(p.k==='aim'){if(p.touch)p.up=Math.min(58,p.up+hyp(dx,dy)*.55);const n=performance.now();if(n-(tool.lt||0)>28){tool.lt=n;aimRay(p.x,p.y-p.up);p.sp=spot();showGhost(p.sp)}}
   else if(p.k==='thing'){p.o.drag=true;aimRay(p.x,p.y);dragThing(p.o);p.moved=true}
-  else if(p.k==='restick'){aimRay(p.x,p.y-(p.touch?40:0));const sp=spot();if(sp&&sel&&sel.stuck){const m=sel.stuck,d=m.userData.def;if(!p.from)p.from={...d};delete d.part;delete d.host;delete d.curve;d.at=round(sp.at,4);d.n=round(sp.n,4);if(sp.part)d.part=sp.part;if(sp.host)d.host=sp.host;if(sp.curve)d.curve=1;m.userData.host=d.host;if(!m.userData.anim&&(d.part||d.host||d.curve)){/* same mesh, new surface */}else if(!m.userData.anim){m.geometry.copy(new THREE.PlaneGeometry(1,1,1,1))}layout(m,hostOf(d))}}
+  else if(p.k==='restick'){aimRay(p.x,p.y-(p.touch?40:0));const sp=spot();if(sp&&sel&&sel.stuck){const m=sel.stuck,d=m.userData.def;if(!p.from)p.from={...d};delete d.part;delete d.host;delete d.curve;delete d.who;d.at=round(sp.at,4);d.n=round(sp.n,4);if(sp.part){d.part=sp.part;if(Moth.on)d.who='moth'}if(sp.host)d.host=sp.host;if(sp.curve)d.curve=1;m.userData.host=d.host;if(!m.userData.anim&&(d.part||d.host||d.curve)){/* same mesh, new surface */}else if(!m.userData.anim){m.geometry.copy(new THREE.PlaneGeometry(1,1,1,1))}layout(m,hostOf(d))}}
   else if(p.k==='boy')dragPup(p);
   else if(p.k==='turn')showcaseRot+=dx*.012;
   else if(!p.k&&!joyActive)orbit(dx,dy);
@@ -223,7 +229,7 @@ function up(e){
   if(p.k==='toy'&&p.go){drop();return}if(p.k==='boy'&&p.go){endPup();return}
   if(p.k==='aim'){if(e.type==='pointercancel'){showGhost(null);return}aimRay(p.x,p.y-(p.go?p.up:0));stick(spot());return}
   if(p.k==='thing'){p.o.drag=false;if(p.moved){setSolid();save();snd.fxp('land',.5)}return}
-  if(p.k==='restick'){if(p.from){const m=sel&&sel.stuck,f=p.from;if(m)did('Move back',()=>{const d=m.userData.def;if(!stuck.includes(m))return;delete d.part;delete d.host;delete d.curve;Object.assign(d,f);m.userData.host=d.host;if(!m.userData.anim&&!(d.part||d.host||d.curve))m.geometry.copy(new THREE.PlaneGeometry(1,1,1,1));layout(m,hostOf(d))});save();snd.fxp('stick')}return}
+  if(p.k==='restick'){if(p.from){const m=sel&&sel.stuck,f=p.from;if(m)did('Move back',()=>{const d=m.userData.def;if(!stuck.includes(m))return;delete d.part;delete d.host;delete d.curve;delete d.who;Object.assign(d,f);m.userData.host=d.host;if(!m.userData.anim&&!(d.part||d.host||d.curve))m.geometry.copy(new THREE.PlaneGeometry(1,1,1,1));layout(m,hostOf(d))});save();snd.fxp('stick')}return}
   if(quick&&p.k!=='held'&&p.k!=='done'){aimRay(p.x,p.y);tap(p)}
 }
 const screenOf=(v)=>{const q=v.clone().project(camera);return{x:(q.x+1)/2*innerWidth,y:(1-q.y)/2*innerHeight}};
@@ -256,7 +262,7 @@ function poke(){squash(-3);snd.fxp('squeak');const M={calm:['wave','laugh','shru
 function dim(){S.dim=!S.dim;save();light();snd.fxp('click')}
 
 /* ---------- lights and the view outside ---------- */
-let lamps=null;function light(){if(!lamps){lamps={hemi:null,key:null,bulb:[]};scene.children.forEach(o=>{if(o.isHemisphereLight)lamps.hemi=[o,o.intensity]});lamps.key=[key,key.intensity];if(props.lamp)props.lamp.traverse(o=>{if(o.material&&o.material.emissiveIntensity>1)lamps.bulb.push([o.material,o.material.emissiveIntensity])})}const d=S.dim;lamps.hemi[0].intensity=lamps.hemi[1]*(d?.42:1);lamps.key[0].intensity=lamps.key[1]*(d?.22:1);lamps.bulb.forEach(([m,i])=>{m.emissiveIntensity=d?.04:i});if(props.cone)props.cone.visible=S.lamp&&!d;renderer.shadowMap.needsUpdate=true}
+let lamps=null;function light(){if(Glow.on){Glow.aim();if(props.cone)props.cone.visible=lampOn();renderer.shadowMap.needsUpdate=true;return}if(!lamps){lamps={hemi:null,key:null,bulb:[]};scene.children.forEach(o=>{if(o.isHemisphereLight)lamps.hemi=[o,o.intensity]});lamps.key=[key,key.intensity];if(props.lamp)props.lamp.traverse(o=>{if(o.material&&o.material.emissiveIntensity>1)lamps.bulb.push([o.material,o.material.emissiveIntensity])})}const d=S.dim;lamps.hemi[0].intensity=lamps.hemi[1]*(d?.42:1);lamps.key[0].intensity=lamps.key[1]*(d?.22:1);lamps.bulb.forEach(([m,i])=>{m.emissiveIntensity=d?.04:i});if(props.cone)props.cone.visible=S.lamp&&!d;renderer.shadowMap.needsUpdate=true}
 const lampOn=()=>S.lamp&&!S.dim;
 const VIEWS=[['room','Craft room'],['lake','Moon lake',{top:'#0b1a3d',mid:'#27467a',low:'#8fa3c8',orb:[.66,.26,.055,'#fdf4d8'],stars:1,hill:'pines',c:['#4d6899','#34507c','#1c3352'],water:['#1c3a66','#9db8e6']}],['desert','Red desert',{top:'#37295f',mid:'#c7566a',low:'#ffb56b',orb:[.32,.50,.10,'#fff0c2'],stars:.3,hill:'mesas',c:['#d97a60','#a94d49','#702f3d'],ground:'#b9603c'}],['city','City rooftops',{top:'#0d1030',mid:'#3b2a68',low:'#c0568c',orb:[.70,.20,.045,'#e9ecff'],stars:.4,hill:'city',c:['#4a3a78','#2f2856','#191a38'],ground:'#191a38'}],['snow','North lights',{top:'#071a30',mid:'#15485c',low:'#7fb7b8',orb:[.24,.20,.035,'#f2fbff'],stars:1,aurora:1,hill:'peaks',c:['#8fb9c4','#5a8b9e','#2d5568'],ground:'#dfeaf2'}],['beach','Palm beach',{top:'#3f8fd0',mid:'#9fd3e8',low:'#ffe2b8',orb:[.64,.40,.075,'#fffbe6'],hill:'islands',c:['#9cc4d2','#6fa7ae','#4b8a80'],water:['#2a8fb0','#e8fbff']}],['moon','The Moon',{top:'#05060d',mid:'#0a0c18',low:'#191c2c',orb:[.70,.26,.115,'#6fb2ee'],planet:1,stars:1.5,hill:'craters',c:['#6e6e7a','#565662','#3c3c48'],ground:'#8a8a94'}]];
 function paintView(g,w,h,v){
@@ -272,7 +278,7 @@ function paintView(g,w,h,v){
   if(v.ground){g.fillStyle=v.ground;g.fillRect(0,h*.88,w,h*.12)}if(v.water){g.fillStyle=v.water[0];g.fillRect(0,h*.80,w,h*.20);for(let i=0;i<170;i++){const y=h*(.805+r()*.19),x=r()<.45?X+(r()-.5)*w*.16:r()*w;g.fillStyle=v.water[1];g.globalAlpha=.10+r()*.38;g.fillRect(x,y,14+r()*70,1.5+r()*1.8)}g.globalAlpha=1}
 }
 let roomMap=null,benchG=null;const viewTex={};
-function setView(id,quiet){const v=VIEWS.find(q=>q[0]===id)||VIEWS[0];S.view=v[0];if(!roomMap)roomMap=[backdrop.material.map,backdrop.material.color.getHex()];if(!benchG&&window.__benchWood)pod.children.forEach(g=>{if(g.isGroup&&g.children.some(m=>m.material===window.__benchWood))benchG=g});const room=v[0]==='room';backdrop.material.map=room?roomMap[0]:(viewTex[v[0]]||(viewTex[v[0]]=canvasTex(1100,640,(g,w,h)=>paintView(g,w,h,v[2]))));backdrop.material.color.setHex(room?roomMap[1]:0xffffff);backdrop.material.needsUpdate=true;if(benchG)benchG.visible=room;if(props.bulb)props.bulb.visible=room&&S.lamp;snd.place(room?null:v[0]);if(!quiet){save();snd.fxp('chime')}}
+function setView(id,quiet){const v=VIEWS.find(q=>q[0]===id)||VIEWS[0];S.view=v[0];if(!roomMap)roomMap=[backdrop.material.map,backdrop.material.color.getHex()];if(!benchG&&window.__benchWood)pod.children.forEach(g=>{if(g.isGroup&&g.children.some(m=>m.material===window.__benchWood))benchG=g});const room=v[0]==='room';backdrop.material.map=room?roomMap[0]:(viewTex[v[0]]||(viewTex[v[0]]=canvasTex(1100,640,(g,w,h)=>paintView(g,w,h,v[2]))));backdrop.material.color.setHex(room?roomMap[1]:0xffffff);backdrop.material.needsUpdate=true;if(Glow.on){Glow.aim();Glow.put()}if(benchG)benchG.visible=room;if(props.bulb)props.bulb.visible=room&&S.lamp;snd.place(room?null:v[0]);if(!quiet){save();snd.fxp('chime')}}
 
 /* ---------- sound ---------- */
 let awake=false;function wake(){snd.start();if(!awake){awake=true;snd.mute(muted)}}
@@ -284,10 +290,10 @@ let zoom=1;const cam={x:0,y:1.1,z:0,d:9.4,ox:0,oy:0};
 function clearArea(){const W=innerWidth,H=innerHeight;if(popitOpen){const r=(popitView==='main'?$q('#popitMain'):$q('#panel')).getBoundingClientRect();if(r.width)return popitView==='main'&&W<H?{x:0,y:0,w:W,h:Math.max(H*.40,r.top+18),low:1}:{x:0,y:0,w:Math.max(110,r.left),h:H-64}}if(mode==='stick'||mode==='edit'){const r=$q('#tray').getBoundingClientRect();return{x:0,y:0,w:W,h:r.top||H}}if(mode==='photo')return{x:0,y:0,w:W,h:H-150};return{x:0,y:0,w:W,h:H-(W<H?96:0)}}
 function frameCamera(dt){
   const tall=innerWidth<innerHeight,p=player.position,A=clearArea(),e=popitPose*popitPose*(3-2*popitPose),k=(r)=>1-Math.exp(-r*dt);
-  if(camHome&&!joyActive&&popitOpen){camYaw+=(0-camYaw)*k(3);camPitch+=(.16-camPitch)*k(3)}
-  let D=(tall?8.7:8.9)*zoom,lx=cl(p.x*(tall?.86:.55),-3.6,3.6),ly=1.18+p.y*.55,lz=cl(p.z*.42,-1.5,1.0);
+  if(camHome&&!joyActive&&popitOpen){camYaw+=(0-camYaw)*k(3);camPitch+=((Moth.frame()?.07:.16)-camPitch)*k(3)}
+  let D=(tall?7.8:8.5)*zoom,lx=cl(p.x*(tall?.86:.55),-3.6,3.6),ly=1.18+p.y*.55,lz=cl(p.z*.42,-1.5,1.0);
   if(mode==='stick'){D=(tall?9.6:8.9)*zoom;lx=cl(p.x*.5,-2.6,2.6);ly=1.9;lz=-.8}else if(mode==='edit'&&sel&&(pts.size||sel.still)){D=(tall?8.2:8)*zoom;lx=cam.x;ly=cam.y;lz=cam.z}else if(mode==='edit'&&sel){const o=sel.thing?sel.thing.g.position:sel.stuck.getWorldPosition(new V3());D=(tall?8.2:8)*zoom;lx=cl(o.x*.8,-3.6,3.6);ly=mix(1.2,o.y,.5);lz=cl(o.z*.4,-1.6,1)}else if(mode==='photo'){D=(tall?7.4:7)*zoom;ly=1.12+p.y*.8}
-  if(e>0){const T=Math.tan(camera.fov*PI/360),halfW=Math.max(.04,A.w/innerWidth*camera.aspect*T),halfH=Math.max(.04,A.h/innerHeight*T),d=cl(Math.max(.64/halfW,1.10/halfH),4.0,9);lx=mix(lx,p.x,e);ly=mix(ly,p.y+(A.low?.98:.95),e);lz=mix(lz,p.z,e);D=mix(D,d*cl(zoom,.6,1.2),e)}
+  if(e>0){const T=Math.tan(camera.fov*PI/360),halfW=Math.max(.04,A.w/innerWidth*camera.aspect*T),halfH=Math.max(.04,A.h/innerHeight*T),F=Moth.frame()||[A.low?.98:.95,1.10,.64],d=cl(Math.max(F[2]/halfW,F[1]/halfH),Moth.frame()?1.9:4.0,9);lx=mix(lx,p.x,e);ly=mix(ly,p.y+F[0],e);lz=mix(lz,p.z,e);D=mix(D,d*cl(zoom,.6,1.2),e)}
   const q=k(5);cam.x+=(lx-cam.x)*q;cam.y+=(ly-cam.y)*q;cam.z+=(lz-cam.z)*q;cam.d+=(D-cam.d)*q;const ox=(innerWidth-A.w)/2,oy=(innerHeight-A.h)/2;cam.ox+=(ox-cam.ox)*k(7);cam.oy+=(oy-cam.oy)*k(7);
   const c=Math.cos(camPitch);camera.position.set(cam.x+Math.sin(camYaw)*c*cam.d,cam.y+Math.sin(camPitch)*cam.d,cam.z+Math.cos(camYaw)*c*cam.d);camera.lookAt(cam.x,cam.y,cam.z);if(Math.abs(cam.ox)+Math.abs(cam.oy)>.5)camera.setViewOffset(innerWidth,innerHeight,cam.ox,cam.oy,innerWidth,innerHeight);else if(camera.view&&camera.view.enabled)camera.clearViewOffset();camera.updateMatrixWorld();
 }
@@ -295,8 +301,8 @@ function frameCamera(dt){
 /* ---------- every frame ---------- */
 let near0=null,hintT=0;
 function step(dt,t,ease){
-  if(P.ready&&face(S).eyes!==faceWas)buildSackboy();
-  movePlayer(dt);if(popitOpen&&!me.seat&&!me.hop)turn(showcaseRot+camYaw,dt,7);posePlayer(dt,t,ease);moveToys(dt);carryToy(dt);
+  if(!Moth.on&&P.ready&&face(S).eyes!==faceWas)buildSackboy();
+  movePlayer(dt);if(popitOpen&&!me.seat&&!me.hop)turn((Moth.turned()?PI*.86:0)+showcaseRot+camYaw,dt,7);posePlayer(dt,t,ease);moveToys(dt);carryToy(dt);
   for(const q of things){if(q.wob>0){q.wob=Math.max(0,q.wob-dt*1.6);q.m.rotation.z=Math.sin(q.wob*26)*.10*q.wob;G=1}if(q.fall>0){q.fall=Math.max(0,q.fall-dt*1.7);q.g.position.y=q.d.y+q.fall*q.fall*5;G=1;if(!q.fall){q.wob=.5;snd.fxp('land',.5)}}}
   for(const m of stuck){if(m.userData.pop<1){const k=m.userData.pop=Math.min(1,m.userData.pop+dt*6);m.scale.setScalar(sizeOf(m)*(1.55-.55*k))}if(m.userData.anim)animate3(m,dt,t)}if(ghost&&ghost.userData.anim)animate3(ghost,dt,t);
   if(ring&&ring.userData.t>0){ring.userData.t-=dt*1.6;const k=Math.max(0,ring.userData.t);ring.material.opacity=k*.9;ring.scale.setScalar(1.35-k*.35);ring.visible=k>0}
@@ -329,7 +335,7 @@ function syncTray(){
 }
 function reGhost(){if(!ghost||!ghost.visible)return;const d=ghost.userData.def;d.scale=tool.size;d.rot=tool.turn;layout(ghost,hostOf(d))}
 
-return {defaults,rig,holder,dropHolders,trash,face,at,did,under:()=>ground(player.position.x,player.position.z,R*.6)[0],rebuildStuck,doMove,pressJump,releaseJump:()=>{me.held=false},setMood,startTool,edit,undo,addThing,setView,setTape,nextTape,dim,light,lampOn,showToys,wake,VIEWS,TAPES,ITEMS,DECOS,STICKERS,paintView,stickTex,hint,quick,setMode,done,step,frameCamera,poke,
+return {defaults,rig,holder,dropHolders,trash,face,at,did,under:()=>ground(player.position.x,player.position.z,R*.6)[0],rebuildStuck,settle,pop:()=>squash(2.2),doMove,pressJump,releaseJump:()=>{me.held=false},setMood,startTool,edit,undo,addThing,setView,setTape,nextTape,dim,light,lampOn,showToys,wake,VIEWS,TAPES,ITEMS,DECOS,STICKERS,paintView,stickTex,hint,quick,setMode,done,step,frameCamera,poke,
   MOVES:Body.MOVES,MOODS:Body.MOODS,tabs,me,toys,things,stuck,pup,get mode(){return mode},get busy(){return G||me.speed>.05||me.air||!!me.move||pup.k>.05||!!me.hop},get camera(){return cam},get zoom(){return zoom},set zoom(v){zoom=v},get tool(){return tool},get sel(){return sel},
   use(){const b=$q('#useBtn');if(!b.hidden)b.click()},pose:(t,dt)=>posePlayer(dt,t,0),poseNow,
   init(){
