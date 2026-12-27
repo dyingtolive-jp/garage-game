@@ -5,17 +5,19 @@
    assets are cache-first with background revalidation, and this
    file changing at all triggers a fresh worker that purges old
    caches. Bump CACHE when assets change in a way revalidation
-   can't catch. */
-var CACHE = 'auto-dream-cache-6';
+   can't catch - and give a changed script or picture a new file
+   name too: on the first open after an update the previous worker
+   is still in charge, and it hands out the bytes it has by name. */
+var CACHE = 'auto-dream-cache-7';
 var CORE = [
   /* shell only — precaching every model would double-download on
      first load; the fetch handler runtime-caches each asset as
      the game itself loads it, so the cache fills for free */
   './', './index.html',
   'assets/three.min.js', 'assets/postprocessing.min.js',
-  'assets/remaster-kit.js', 'assets/remaster-props.js', 'assets/title-tall.webp', 'assets/title-wide.webp',
-  'assets/fonts/barlow-condensed-latin-500-normal.woff2', 'assets/fonts/barlow-condensed-latin-600-normal.woff2',
-  'assets/fonts/barlow-condensed-latin-700-normal.woff2', 'assets/fonts/barlow-condensed-latin-800-normal.woff2',
+  'assets/aero-kit.js', 'assets/remaster-kit-7.js', 'assets/remaster-props-7.js',
+  'assets/aero/title-tall.webp', 'assets/aero/title-wide.webp', 'assets/aero/sky-clouds.webp',
+  'assets/fonts/noto-sans-latin-var.woff2', 'assets/fonts/noto-sans-condensed-latin-var.woff2',
   'assets/meshopt_decoder.js', 'assets/vehicle-generator.js',
   'assets/manifest.webmanifest', 'assets/icon-192.png',
   'assets/apple-touch-icon.png'
@@ -34,7 +36,9 @@ self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(keys.map(function (k) {
-        return k === CACHE ? null : caches.delete(k);
+        /* only our own older files: the Sackboy Pod keeps its offline
+           copy on the same site */
+        return k === CACHE || k.indexOf('auto-dream-cache-') !== 0 ? null : caches.delete(k);
       }));
     }).then(function () { return self.clients.claim(); })
   );

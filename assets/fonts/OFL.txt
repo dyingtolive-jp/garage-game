@@ -1,3 +1,7 @@
+Noto Sans (noto-sans-latin-var.woff2, noto-sans-condensed-latin-var.woff2):
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
+
+Barlow Condensed (barlow-condensed-*.woff2):
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
