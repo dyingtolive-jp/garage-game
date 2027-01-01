@@ -545,6 +545,9 @@ try{
   #dial .dTrack{stroke:rgba(6,80,130,.15);stroke-width:8;}
   #dial .dRed{stroke:rgba(236,76,46,.42);stroke-width:8;}
   #dialArc{stroke:url(#dialG);stroke-width:8;stroke-dasharray:282.74 400;stroke-dashoffset:282.74;transition:stroke-dashoffset .09s linear;}
+  #dial .rTrack{stroke:rgba(6,80,130,.12);stroke-width:2.6;}
+  #revArc{stroke:#0b6fb8;stroke-width:2.6;stroke-dasharray:254.5 400;stroke-dashoffset:254.5;}
+  #speedo.redline #revArc{stroke:#f4491e;}
   #dial .dMaj{stroke:rgba(6,48,79,.72);stroke-width:1.8;} #dial .dMin{stroke:rgba(6,48,79,.34);stroke-width:1;}
   #speedMain{position:absolute;left:0;right:0;top:50%;transform:translateY(-62%);text-align:center;}
   #speedoNum{font-family:var(--body);font-size:40px;font-weight:700;line-height:.95;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--ink);}
@@ -814,7 +817,7 @@ try{
   <div id="gunTap"></div>
   <div id="nitroHud"><div class="nLabel">Nitro</div><div id="nitroWrap"><div id="nitroBar"></div></div></div>
   <div id="speedo"><svg id="dial" viewBox="0 0 148 148" aria-hidden="true"><defs><linearGradient id="dialG" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#12a3f0"/><stop offset=".48" stop-color="#8fd424"/><stop offset=".78" stop-color="#ffb21a"/><stop offset="1" stop-color="#f4491e"/></linearGradient></defs>
-      <path class="dTrack" d="M31.6 116.4A60 60 0 1 1 116.4 116.4"/><path class="dRed" d="M133.8 69.7A60 60 0 0 1 116.4 116.4"/><path id="dialArc" d="M31.6 116.4A60 60 0 1 1 116.4 116.4"/><path class="dMin" d="M22.5 81.4L25.5 81.0M24.1 59.3L27.0 60.2M34.7 39.9L37.0 41.9M52.4 26.7L53.6 29.4M74.0 22.0L74.0 25.0M95.6 26.7L94.4 29.4M113.3 39.9L111.0 41.9M123.9 59.3L121.0 60.2M125.5 81.4L122.5 81.0"/><path class="dMaj" d="M25.3 92.2L31.4 89.9M22.1 70.3L28.6 70.8M28.4 49.1L34.1 52.2M42.8 32.4L46.7 37.6M62.9 23.2L64.3 29.5M85.1 23.2L83.7 29.5M105.2 32.4L101.3 37.6M119.6 49.1L113.9 52.2M125.9 70.3L119.4 70.8M122.7 92.2L116.6 89.9"/></svg><div id="speedMain"><span id="speedoNum">0</span><small><span id="speedoGear">N</span> km/h<span id="speedoHb">Handbrake</span></small></div>
+      <path class="dTrack" d="M31.6 116.4A60 60 0 1 1 116.4 116.4"/><path class="dRed" d="M133.8 69.7A60 60 0 0 1 116.4 116.4"/><path id="dialArc" d="M31.6 116.4A60 60 0 1 1 116.4 116.4"/><path class="rTrack" d="M35.8 112.2A54 54 0 1 1 112.2 112.2"/><path id="revArc" d="M35.8 112.2A54 54 0 1 1 112.2 112.2"/><path class="dMin" d="M22.5 81.4L25.5 81.0M24.1 59.3L27.0 60.2M34.7 39.9L37.0 41.9M52.4 26.7L53.6 29.4M74.0 22.0L74.0 25.0M95.6 26.7L94.4 29.4M113.3 39.9L111.0 41.9M123.9 59.3L121.0 60.2M125.5 81.4L122.5 81.0"/><path class="dMaj" d="M25.3 92.2L31.4 89.9M22.1 70.3L28.6 70.8M28.4 49.1L34.1 52.2M42.8 32.4L46.7 37.6M62.9 23.2L64.3 29.5M85.1 23.2L83.7 29.5M105.2 32.4L101.3 37.6M119.6 49.1L113.9 52.2M125.9 70.3L119.4 70.8M122.7 92.2L116.6 89.9"/></svg><div id="speedMain"><span id="speedoNum">0</span><small><span id="speedoGear">N</span> km/h<span id="speedoHb">Handbrake</span></small></div>
     <div id="speedGauges">
     <div class="gaugeRow" id="engRow"><span class="gLabel">Eng</span><div class="gaugeWrap"><div class="gaugeBar" id="engBar"></div></div><span class="gPct" id="engPct">100%</span></div>
     <div class="gaugeRow" id="gasRow"><span class="gLabel">Gas</span><div class="gaugeWrap"><div class="gaugeBar" id="gasBar"></div></div><span class="gPct" id="gasPct">100%</span></div>
@@ -1540,8 +1543,10 @@ var LowEndSystem=(function(){
       var size=_box.getSize(new THREE.Vector3());
       var radius=Math.sqrt(size.x*size.x+size.z*size.z)/2;
       if(radius>55) return; // city-spanning group: instanced/merged already, frustum owns it
+      var up=o.parent===scene?null:o.parent;
       cands.push({o:o,cx:_c.x,cz:_c.z,r:radius,px:o.position.x,pz:o.position.z,
-        moved:false,hidden:false,top:o.parent===scene});
+        up:up,ux:up?up.position.x:0,uz:up?up.position.z:0,
+        moved:false,hidden:false,top:!up});
     }
     for(var i=0;i<scene.children.length;i++){
       var top=scene.children[i];
@@ -1563,7 +1568,11 @@ var LowEndSystem=(function(){
       var c=cands[i], o=c.o;
       if(!o.parent) continue;
       if(o.userData&&o.userData.keepHidden){ c.hidden=false; continue; }
-      if(!c.moved&&(Math.abs(o.position.x-c.px)>0.01||Math.abs(o.position.z-c.pz)>0.01)){
+      /* or its owner moved: a car's shell never moves inside the car,
+         so it was remembered as standing in the garage, and the body
+         vanished from around the driver a few blocks away */
+      if(!c.moved&&(Math.abs(o.position.x-c.px)>0.01||Math.abs(o.position.z-c.pz)>0.01
+        ||(c.up&&(Math.abs(c.up.position.x-c.ux)>0.01||Math.abs(c.up.position.z-c.uz)>0.01)))){
         c.moved=true; if(c.hidden){ o.visible=true; c.hidden=false; } continue;
       }
       if(c.moved) continue;
@@ -9753,13 +9762,14 @@ var CarLOD=(function(){
   var list=[], nextT=0, FAR=34;
   return {
     add:function(group,near,far){ if(near&&far) list.push({g:group,near:near,far:far,on:false}); },
+    join:function(group,more){ list.forEach(function(e){ if(e.g===group) e.more=more; }); }, // parts that left the near model but go with it (CarRigSystem's wheels)
     update:function(now){
       if(now<nextT) return; nextT=now+110;
       if(list.length>70) list=list.filter(function(e){ return e.g.parent; });
       var cx=camera.position.x, cz=camera.position.z;
       for(var i=0;i<list.length;i++){
         var e=list[i], p=e.g.position, dx=p.x-cx, dz=p.z-cz, lim=e.on?FAR-3:FAR, on=!e.g.userData.burnt&&dx*dx+dz*dz>lim*lim;
-        if(on!==e.on){ e.on=on; e.near.visible=!on; e.far.visible=on; }
+        if(on!==e.on){ e.on=on; e.near.visible=!on; e.far.visible=on; if(e.more) e.more.forEach(function(o){ o.visible=!on; }); }
       }
     },
     state:function(){ return {cars:list.length,far:list.filter(function(e){ return e.on; }).length}; }
@@ -11225,14 +11235,20 @@ window.__AIR__=AirTrafficSystem; // headless verification hook, same spirit as _
    cars and any traffic car — through one small shape:
    {group, spec}. Getting in removes the vehicle's parked
    collider; getting out drops a fresh one where it was left.
-   The old scalar-speed bicycle model is gone: velocity is a
-   vector, decomposed into forward/lateral each substep, and a
-   rear-grip state decides how much of the lateral part the
-   tires erase. Handbrake, power-on full lock, or brake-steer
-   break the back end loose; throttle thrust holds the angle;
-   counter-steer governs yaw; lifting off brings grip back.
-   That is DriftPhysics below — pure, testable, and tuned per
-   car character + the modification shop's build (perfFor).
+   Under it is a small real car: four tyres on two axles that
+   build grip with slip and then let go, weight that rocks onto
+   the back under power and the nose on the brakes, an engine
+   with a torque curve and a gearbox that changes up and down,
+   and front-, rear- or four-wheel drive. Every kind of car has
+   its own sheet. On top sit the helpers that make it work with
+   a thumb: full lock always means "as hard as the front tyres
+   hold", the front wheels counter-steer by themselves, and a
+   slide is an angle you hold, not a balancing act. Handbrake,
+   or staying on the gas in a low gear with the wheel over,
+   breaks the back end loose; steering in holds it; hands off
+   brings it home; opposite lock on the gas flicks it over.
+   That is DriftPhysics below — pure, testable, and built on by
+   the modification shop (perfFor).
    DriftScore owns the chain: angle x speed x multiplier,
    transitions raise the multiplier, a clean end banks cash,
    a hard hit loses the lot. DriftFX owns smoke, skid marks,
@@ -11243,153 +11259,359 @@ window.__AIR__=AirTrafficSystem; // headless verification hook, same spirit as _
    the same small interface. The bay doors live here too. */
 /* DRIFT-PHYSICS-BEGIN — pure model, no THREE/DOM: the headless
    check extracts this block and drives it through scenarios
-   (initiation, counter-steer hold, transition, lift-off,
-   spin guard, stock vs built). Keep it that way. */
+   (launch, braking, cornering, handbrake entry, held drift,
+   lift-off, transitions, stock vs built). Keep it that way. */
 var DriftPhysics=(function(){
+  var G=9.81, DEG=Math.PI/180;
   function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+  function sat(v){ return v<0?0:(v>1?1:v); }
+  function ease(a,b,v){ v=sat((v-a)/(b-a)); return v*v*(3-2*v); }   // 0 at a, 1 at b, either way round
   function wrap(a){ return ((a+Math.PI*3)%(Math.PI*2))-Math.PI; }
-  /* top/accel are per car now: every car used to share one
-     23 m/s tune and drag capped them all at ~63 km/h, so the
-     Gallardo was no faster than the Civic. Stock tops land
-     near Civic 98, S15 115, Gallardo 149 km/h; the mod shop
-     stretches them from there (built Gallardo ~190). */
-  var CHARACTERS={
-    civic:{driftEase:0.82,stability:1.06,recovery:1.22,handbrake:1.18,grip:1.05,top:0.80,accel:0.82},   // FWD: handbrake rotates it, power won't
-    s15:{driftEase:1.26,stability:1.0,recovery:0.92,handbrake:1.05,grip:0.96,top:0.94,accel:1.0},     // RWD drift car
-    lambo:{driftEase:0.68,stability:1.20,recovery:1.38,handbrake:0.9,grip:1.20,top:1.22,accel:1.28},   // AWD grip monster
-    hero:{driftEase:1.12,stability:1.05,recovery:1.0,handbrake:1.05,grip:1.02,top:1.0,accel:1.05},     // Bay 5 pilot coupe: RWD, eager but tidier than the S15
-    prius:{driftEase:0.85,stability:0.92,recovery:1.0,handbrake:1.0,grip:0.95,top:0.76,accel:0.78}
+
+  /* ---- what an engine gives at each part of its rev range:
+     pairs of (share of redline, share of peak torque) ---- */
+  var CURVES={
+    na4:   [0.10,0.55, 0.30,0.76, 0.50,0.90, 0.72,1.00, 0.88,0.97, 1.0,0.86],
+    turbo: [0.10,0.46, 0.25,0.66, 0.42,0.97, 0.55,1.00, 0.80,0.94, 1.0,0.78],
+    v6:    [0.10,0.68, 0.30,0.87, 0.55,1.00, 0.80,0.94, 1.0,0.80],
+    v8:    [0.10,0.74, 0.30,0.93, 0.50,1.00, 0.70,0.98, 0.88,0.88, 1.0,0.74],
+    v10:   [0.10,0.62, 0.30,0.80, 0.55,0.94, 0.78,1.00, 0.92,0.97, 1.0,0.90],
+    diesel:[0.15,0.66, 0.30,1.00, 0.52,1.00, 0.75,0.86, 1.0,0.58],
+    hybrid:[0.0,1.00, 1.0,1.00]
   };
-  var DEFAULT_CHAR={driftEase:0.95,stability:0.98,recovery:1.0,handbrake:1.0,grip:0.98,top:0.85,accel:0.88};
+  function torque(name,x){
+    var c=CURVES[name], i;
+    if(x<=c[0]) return c[1];
+    for(i=2;i<c.length;i+=2) if(x<=c[i]) return c[i-1]+(c[i+1]-c[i-1])*(x-c[i-2])/(c[i]-c[i-2]);
+    return c[c.length-1];
+  }
+  /* top of each gear as a share of top speed, from real
+     gearboxes. Top gear is a little tall, so a flat-out car
+     sits under the limiter instead of banging off it. */
+  var M5=[0.235,0.405,0.60,0.82,1.07], M6=[0.225,0.365,0.52,0.68,0.85,1.07],
+      A4=[0.27,0.49,0.76,1.08], A5=[0.235,0.40,0.585,0.80,1.08], E6=[0.25,0.39,0.54,0.70,0.87,1.07];
+
+  /* ---- one sheet per car ----
+     drive  how much of the torque goes to the FRONT wheels:
+            1 front-wheel drive, 0 rear, in between both
+     front  share of the weight on the front wheels at rest
+     lift   height of that weight over the wheelbase: how far it
+            rocks onto the back under power and the nose on the brakes
+     grip   how hard the tyres hold, in g
+     tail   rear grip against front: above 1 it runs wide at the
+            limit, below 1 it swings its tail
+     pull   shove off the line in first gear, m/s²; top in m/s
+     brake  m/s²; soft: how much the body leans and dives
+     tame   how much the car looks after you: 1 a family car
+            that will not spin its wheels, 0 a drift build
+     mud    what it loses when it leaves the tarmac
+     The last four are the drift character the mod shop builds on. */
+  var CHARACTERS={
+    /* the shop */
+    civic: {drive:1,   front:0.61,lift:0.19, grip:1.84,tail:1.10,pull:14.4,top:27.4,box:M5,shift:0.22,curve:'na4',  idle:850, red:7200,brake:16.2,soft:0.70,tame:0.35,mud:1,   driftEase:0.82,stability:1.06,recovery:1.22,handbrake:1.18}, // FWD: the handbrake rotates it, power pulls it straight
+    s15:   {drive:0,   front:0.54,lift:0.19, grip:1.92,tail:1.05,pull:17.4,top:32.2,box:M5,shift:0.20,curve:'turbo',idle:900, red:7400,brake:17.0,soft:0.66,tame:0.10,mud:1,   driftEase:1.26,stability:1.0, recovery:0.92,handbrake:1.05}, // RWD drift car
+    lambo: {drive:0.34,front:0.43,lift:0.165,grip:2.36,tail:1.12,pull:19.4,top:41.6,box:E6,shift:0.10,curve:'v10',  idle:1000,red:8500,brake:20.5,soft:0.42,tame:0.60,mud:1.1, driftEase:0.68,stability:1.20,recovery:1.38,handbrake:0.9},  // AWD grip monster
+    hero:  {drive:0,   front:0.52,lift:0.185,grip:2.04,tail:1.07,pull:18.4,top:34.2,box:M6,shift:0.16,curve:'turbo',idle:850, red:7200,brake:17.6,soft:0.58,tame:0.30,mud:1,   driftEase:1.12,stability:1.05,recovery:1.0, handbrake:1.05}, // Bay 5: RWD, eager but tidier than the S15
+    /* the street */
+    prius: {drive:1,   front:0.60,lift:0.20, grip:1.60,tail:1.16,pull:10.6, top:25.8,box:null,shift:0,  curve:'hybrid',idle:1000,red:5200,brake:15.0,soft:1.15,tame:1.0, mud:1,  driftEase:0.85,stability:0.98,recovery:1.0, handbrake:1.0},
+    taxi:  {drive:0,   front:0.56,lift:0.20, grip:1.56,tail:1.12,pull:12.8, top:28.4,box:A4,shift:0.30,curve:'v8',   idle:650, red:5600,brake:14.8,soft:1.50,tame:0.75,mud:1,   driftEase:1.00,stability:0.98,recovery:1.0, handbrake:1.0},
+    sedan: {drive:1,   front:0.60,lift:0.20, grip:1.70,tail:1.13,pull:13.2, top:29.4,box:A5,shift:0.20,curve:'na4',  idle:700, red:6500,brake:15.6,soft:1.10,tame:0.9, mud:1,   driftEase:0.90,stability:1.02,recovery:1.05,handbrake:1.0},
+    suv:   {drive:0.42,front:0.54,lift:0.25, grip:1.56,tail:1.14,pull:12.8, top:28.8,box:A5,shift:0.26,curve:'v6',   idle:700, red:6200,brake:14.6,soft:1.55,tame:0.9, mud:0.3, driftEase:0.88,stability:1.04,recovery:1.1, handbrake:0.95},
+    hatch: {drive:1,   front:0.63,lift:0.20, grip:1.76,tail:1.09,pull:13.6, top:28.2,box:M5,shift:0.20,curve:'turbo',idle:850, red:6500,brake:15.8,soft:0.95,tame:0.6, mud:1,   driftEase:0.90,stability:1.02,recovery:1.1, handbrake:1.1},
+    wagon: {drive:1,   front:0.60,lift:0.20, grip:1.70,tail:1.13,pull:13.6, top:30.6,box:A5,shift:0.22,curve:'turbo',idle:750, red:6300,brake:15.6,soft:1.15,tame:0.85,mud:0.8, driftEase:0.90,stability:1.02,recovery:1.05,handbrake:1.0},
+    van:   {drive:0,   front:0.53,lift:0.26, grip:1.40,tail:1.16,pull:10.8, top:25.4,box:A5,shift:0.30,curve:'diesel',idle:780,red:4400,brake:13.6,soft:1.70,tame:0.95,mud:0.9, driftEase:0.95,stability:1.0, recovery:1.0, handbrake:0.95},
+    coupe: {drive:0,   front:0.54,lift:0.185,grip:1.94,tail:1.05,pull:18.0,top:34.6,box:M6,shift:0.18,curve:'v8', idle:750, red:7000,brake:17.4,soft:0.80,tame:0.20,mud:1,   driftEase:1.14,stability:1.0, recovery:0.96,handbrake:1.05},
+    pickup:{drive:0,   front:0.58,lift:0.23, grip:1.44,tail:1.08,pull:12.6, top:28.0,box:A5,shift:0.28,curve:'v8',   idle:600, red:5600,brake:14.0,soft:1.65,tame:0.55,mud:0.35,driftEase:1.06,stability:0.98,recovery:1.0, handbrake:1.0},
+    cop:   {drive:0,   front:0.54,lift:0.20, grip:1.84,tail:1.10,pull:15.4,top:33.0,box:A5,shift:0.20,curve:'v8',   idle:700, red:6200,brake:17.0,soft:1.00,tame:0.6, mud:0.9, driftEase:1.0, stability:1.04,recovery:1.05,handbrake:1.0}
+  };
+  var DEFAULT_CHAR=CHARACTERS.sedan;
   function character(id){ return CHARACTERS[id]||DEFAULT_CHAR; }
+
   function create(x,z,heading){
     return {x:x||0,z:z||0,heading:heading||0,vx:0,vz:0,yawRate:0,steer:0,throttle:0,
-      vf:0,vl:0,speed:0,slipDeg:0,loose:0,drifting:false,steerAngle:0,rpm:0};
+      vf:0,vl:0,speed:0,slipDeg:0,loose:0,drifting:false,steerAngle:0,rpm:0,
+      /* drivetrain: gear -1 reverse, 1.. forward; rev in real rpm;
+         load 0..1 how hard the engine is pulling */
+      gear:1,rev:800,load:0,shiftT:0,shiftDir:0,shifts:0,hold:0,coast:0,cutT:0,limiter:false,stopT:0,
+      /* tyres: wheel surface speeds, wheelspin, and how loudly they complain */
+      spin:0,push:0,wheelF:0,wheelR:0,squeal:0,
+      /* body: smoothed g forces, for weight transfer and for the suspension */
+      ax:0,ay:0};
   }
-  /* tune: {top,accel,brake,grip,driftEase,stability,recovery,handbrake,power,wheelbase} */
+  /* tune: see tuneFor() */
   function step(s,input,tune,dt){
     if(dt<=0) return s;
-    var n=Math.max(1,Math.min(8,Math.ceil(dt/(1/120)))), h=dt/n, i;
+    var n=Math.max(1,Math.min(20,Math.ceil(dt*240-0.001))), h=dt/n, i;
     for(i=0;i<n;i++) substep(s,input,tune,h);
     return s;
   }
+  /* a tyre: grip builds with slip, peaks, then lets go a little.
+     x is slip as a share of the angle where it grips best */
+  function tyre(x){ return Math.sin(1.38*Math.atan(2.16*x)); }
+
   function substep(s,input,tune,h){
+    var c=tune.car, L=tune.wheelbase, b=L*c.front, a=L-b;
+    var fx=Math.sin(s.heading), fz=Math.cos(s.heading), lx=fz, lz=-fx;
+    var vf=s.vx*fx+s.vz*fz, vl=s.vx*lx+s.vz*lz, v=Math.sqrt(vf*vf+vl*vl), r=s.yawRate;
+
+    /* ---- hands ----
+       a thumb on a button is all or nothing, so the wheel itself
+       has to be smooth: quick in town, calmer at speed, and
+       always quicker coming back than going in */
     var steerT=clamp(input.steer||0,-1,1);
-    if(input.analog) steerT=Math.sign(steerT)*Math.pow(Math.abs(steerT),1.2);
-    var steerRate=input.analog?11:((Math.abs(steerT)<Math.abs(s.steer)||steerT*s.steer<0)?5.6:3.6);
-    s.steer+=clamp(steerT-s.steer,-steerRate*h,steerRate*h);
+    if(input.analog){ var am=Math.abs(steerT); steerT=am<0.05?0:Math.sign(steerT)*Math.pow((am-0.05)/0.95,1.35); }
+    var back=Math.abs(steerT)<Math.abs(s.steer)||steerT*s.steer<0;
+    var steerRate=(input.analog?10:(back?7.5:6.0-2.6*sat(v/32)))*h;
+    s.steer+=clamp(steerT-s.steer,-steerRate,steerRate);
+
+    /* ---- feet ---- */
     var thT=clamp(input.throttle||0,-1,1);
-    var thRate=thT>s.throttle?7:10;
-    s.throttle+=clamp(thT-s.throttle,-thRate*h,thRate*h);
-    var th=s.throttle, hb=!!input.handbrake;
+    s.throttle+=clamp(thT-s.throttle,-10*h,(thT>s.throttle?7:10)*h);
+    var th=s.throttle, hb=!!input.handbrake, gas=Math.max(th,0), foot=Math.max(-th,0);
+    if(foot<0.1||vf>0.5) s.stopT=0; else s.stopT+=h;       // full stop first, a beat later it backs up
+    var reversing=foot>0.1&&s.stopT>0.14;
 
-    var fx=Math.sin(s.heading), fz=Math.cos(s.heading);
-    var lx=Math.cos(s.heading), lz=-Math.sin(s.heading);
-    var vf=s.vx*fx+s.vz*fz, vl=s.vx*lx+s.vz*lz;
-    var speed=Math.sqrt(s.vx*s.vx+s.vz*s.vz);
-    var slipDeg=vf>0.5?Math.atan2(-vl,vf)*180/Math.PI:0;
-    var aSlip=Math.abs(slipDeg);
-
-    /* ---- rear grip state: how loose the back end is (0..1) ---- */
-    var looseT=0;
-    if(hb&&speed>3) looseT=1;
-    if(th>0.45&&Math.abs(s.steer)>0.60&&speed>8.5){
-      var p=((Math.abs(s.steer)-0.60)/0.40)*th*tune.driftEase*clamp((speed-8.5)/6,0,1);
-      looseT=Math.max(looseT,Math.min(0.90*tune.driftEase,p*tune.driftEase));
+    if(input.air){                                          // wheels off the ground: nothing to push against
+      engine(s,c,tune,v*1.25,v,gas,h,true,false);
+      s.heading=wrap(s.heading+r*h); s.yawRate*=Math.exp(-0.5*h);
+      s.x+=s.vx*h; s.z+=s.vz*h; s.ax*=Math.exp(-6*h); s.ay*=Math.exp(-6*h); s.squeal=0;
+      finish(s,c,tune); return;
     }
-    if(th<-0.4&&Math.abs(s.steer)>0.6&&speed>10) looseT=Math.max(looseT,0.5*tune.driftEase);
-    if(aSlip>14&&th>0.22&&speed>6) looseT=Math.max(looseT,0.70);      // throttle holds the slide
-    if(aSlip>14&&hb) looseT=1;
-    if(th<=0.1&&!hb) looseT=Math.min(looseT,0.22);                     // lift off: grip comes back
-    if(speed<4.5&&!hb) looseT=0;
-    if(looseT>s.loose) s.loose+=(looseT-s.loose)*Math.min(1,h*(hb?10:6)*tune.driftEase);
-    else s.loose+=(looseT-s.loose)*Math.min(1,h*2.4*tune.recovery);
-    s.loose=clamp(s.loose,0,1); var r=s.loose;
 
-    /* ---- steering + yaw ---- */
-    var steerMax=clamp(0.62-0.42*clamp(speed/40,0,1)+0.26*r,0.18,0.82); // tames lock at drag-strip speed, drift still gets its angle
-    var steerA=s.steer*steerMax;
-    s.steerAngle=steerA;
-    var vYaw=vf*(1-0.5*r)+(vf<0?-1:1)*speed*0.5*r;
-    var yawBicycle=(vYaw/(tune.wheelbase||2.65))*Math.tan(steerA);
-    var yawDirect=s.steer*1.28*tune.stability*clamp(speed/9,0,1);
-    var yawTarget=yawBicycle*(1-0.72*r)+yawDirect*(0.72*r);
-    if(hb&&speed>3) yawTarget*=1+0.5*tune.handbrake;
-    if(th>0.45&&Math.abs(s.steer)>0.6&&speed>8.5&&aSlip<20) yawTarget*=1+0.24*tune.driftEase; // power-on rotation
-    var yawCap=1.38*tune.stability;
-    if(aSlip>45&&Math.sign(yawTarget)===Math.sign(slipDeg)) yawTarget*=aSlip>60?0.12:0.45; // spin guard
-    if(vf<0) yawTarget*=0.55; // reverse stays calm
-    yawTarget=clamp(yawTarget,-yawCap,yawCap);
-    var yawResp=(hb?9.5:7.5)*tune.stability;
-    s.yawRate+=(yawTarget-s.yawRate)*Math.min(1,h*yawResp);
-    s.heading=wrap(s.heading+s.yawRate*h);
+    /* ---- where the weight is ---- */
+    var road=input.road===undefined?1:input.road;           // 1 dry tarmac, less on wet or grass
+    var Nf=clamp(c.front-c.lift*s.ax/G,0.16,0.84)*G, Nr=G-Nf;
+    var mu=tune.grip*road, capF=mu*Nf, capR=mu*c.tail*Nr, bitF=capF*1.22, bitR=capR*1.22; // lengthways a tyre holds more than sideways
 
-    /* recompose axes after rotation: the velocity now has a
-       lateral component — that IS the slide */
-    fx=Math.sin(s.heading); fz=Math.cos(s.heading);
-    lx=Math.cos(s.heading); lz=-Math.sin(s.heading);
+    /* ---- engine, gearbox, wheelspin ---- */
+    var sd=v>1.2?Math.atan2(b*r-vl,Math.abs(vf)):0, aSlip=Math.abs(sd)/DEG, dir=sd<0?-1:1; // measured at the back axle: a tight turn at walking pace is not a slide
+    var burn=hb&&gas>0.5&&v<3.6;                            // both pedals: a burnout
+    var backing=reversing||(vf<-0.4&&gas<0.05), D;
+    if(backing){                                            // reverse: one short gear, and the engine is heard doing it
+      D=reversing&&vf>-6.5?-6.4*Math.min(1.15,tune.accel/c.pull)*foot:(vf<-0.2?1.2:0);
+      s.gear=-1; s.shiftT=0; s.load=0.45*foot; s.limiter=false;
+      s.rev+=((c.box?c.idle+(0.52*c.red-c.idle)*sat(-vf/8+0.2*foot):0)-s.rev)*Math.min(1,h*9);
+    } else D=engine(s,c,tune,Math.abs(vf)*(1+0.35*s.spin)+s.spin*2.6,Math.abs(vf),gas,h,hb&&!burn,aSlip>14&&s.loose>0.3);
+    if(vf<-0.3&&gas>0.05) D=Math.max(D,tune.brake*0.8*gas);  // rolling back with the gas down: it bites at once
+    var dF=D*c.drive, dR=hb&&!burn?0:D*(1-c.drive);
+    var tc=c.tame*(hb?0:1);
+    var qF=Math.abs(dF)/bitF, qR=Math.abs(dR)/bitR, q=Math.max(qF,qR);
+    var spinT=burn?1:sat((q-0.90)*1.9)*(1-tc*0.85);
+    s.spin+=(spinT-s.spin)*Math.min(1,h*(spinT>s.spin?11:5.5));
+    var hold=1-0.10*tc-0.14*s.spin;
+    /* a good right foot: with the wheel over it leaves the tyres
+       something to turn with */
+    var lean=Math.abs(s.steer)*(1-s.loose)*ease(3,7,v);
+    dF=clamp(dF,-bitF*hold,bitF*hold*(1-0.40*lean)); dR=clamp(dR,-bitR*hold,bitR*hold*(1-0.34*lean));
+    if(burn){ dR=c.drive<0.9?capR*0.16*(v<1.3?1:0):0; dF=c.drive>0.9&&v<1.0?1.2:0; }
+
+    /* ---- brakes: most of it on the nose, short of locking ---- */
+    var bF=0, bR=0;
+    if(foot>0.02&&vf>0.3&&!reversing){ var B=tune.brake*foot; bF=Math.min(B*0.66,bitF*0.96); bR=Math.min(B*0.34,bitR*0.80); }
+
+    /* ---- how loose the back end is (0..1) ----
+       the handbrake or spinning wheels let it go. After that it
+       is a conversation: gas and steering in keep it out, hands
+       off lets it come home in about a second, no gas sooner.
+       Front-wheel drive always drags itself straight again. */
+    var into=s.steer*dir, k=s.loose, looseT=0;
+    if(c.drive<0.5&&gas>0.7&&Math.abs(s.steer)>0.75&&qR>0.78+0.3*c.tame&&!hb) s.push=Math.min(1,s.push+h*(1.15-0.85*c.tame));
+    else s.push=Math.max(0,s.push-h*3);
+    if(hb&&v>3) looseT=1;
+    else if(v>3.5){
+      /* more shove than the back tyres want (low gear, big engine),
+         wheel over, and you stay on it: it steps out. A quick
+         corner on the gas is over before that happens. */
+      if(s.push>0) looseT=Math.min(1,ease(0.25,0.85,s.push)*(0.7+0.3*tune.driftEase));
+      if((aSlip>20||(aSlip>10&&k>0.2))&&gas>0.2&&into>0.15) looseT=Math.max(looseT,Math.min(1,tune.driftEase*(1-0.75*c.drive)*(1-0.35*c.tame)));
+      if(k>0.3&&aSlip<14&&gas>0.4&&Math.abs(s.steer)>0.5&&c.drive<0.5) looseT=Math.max(looseT,k);                          // mid-flick, left slide to right slide
+      if(gas<0.1) looseT=Math.min(looseT,0.1);
+    }
+    k+=(looseT-k)*Math.min(1,h*(looseT>k?(hb?13:5.5*tune.driftEase):(gas>0.2?1.9:3.4)*tune.recovery));
+    k=s.loose=sat(k);
+
+    /* ---- front wheels ----
+       they point where the car is already going, plus what you
+       ask for. So full lock is always "as hard as the front
+       tyres hold", at any speed, and in a slide they counter-
+       steer by themselves and your thumb trims the angle. */
+    var lock=(31+(k>0.3?14*sat((tune.driftEase-0.8)*2):0))*DEG, pkF=8.2*DEG, pkR=(7.4+5*k)*DEG;
+    var going=ease(1.5,4.5,v)*(vf>0?1:0);
+    var gF=vf>0?Math.atan2(vl+a*r,Math.max(vf,1)):0;
+    var bite=pkF*(1.16-0.14*sat(v/30))*(1-0.25*k);
+    var steerA=(gF+s.steer*bite)*going+s.steer*31*DEG*(1-going)*(vf<0?1-0.05*Math.min(6.5,-vf):1);
+    steerA=clamp(steerA,-lock,lock); s.steerAngle=steerA;
+
+    /* ---- tyre forces, per unit of mass ---- */
+    var cd=Math.cos(steerA), sn=Math.sin(steerA);
+    var vyF=vl+a*r, vyR=vl-b*r;
+    var wx=vf*cd+vyF*sn, wy=vyF*cd-vf*sn;
+    var aF=Math.atan2(wy,Math.max(Math.abs(wx),2.6)), aR=Math.atan2(vyR,Math.max(Math.abs(vf),2.6));
+    var xF=dF-bF, xR=dR-bR;
+    var latF=Math.sqrt(Math.max(0.10,1-Math.pow(xF/bitF,2)))*(1-(c.drive>0.9?0.35:0.15)*s.spin);
+    var latR=Math.sqrt(Math.max(0.08,1-Math.pow(xR/bitR,2)))*(1-(c.drive<0.9?0.30:0)*s.spin)*(1-0.36*k);
+    var yF=-capF*latF*tyre(aF/pkF), yR;
+    if(hb&&!burn&&v>0.4){                                   // locked: they only drag, straight against the slide
+      var mk=0.60*mu*Nr*(0.85+0.15*tune.handbrake), mv=Math.sqrt(vf*vf+vyR*vyR)+0.001;
+      xR=-mk*vf/mv; yR=-mk*vyR/mv;
+    } else yR=-capR*latR*tyre(aR/pkR);
+    if(burn) yR*=0.25;
+    if(!hb){                                                // never ask the nose for more than the tail can follow: lift off or brake mid-corner and it tucks in, it does not swap ends
+      var bal=b/a*capR*latR*(1.02+0.10*(1-c.tame))*(1+4*k);
+      yF=clamp(yF,-bal,bal);
+    }
+
+    var drag=0.06*clamp(vf,-1,1)+0.00155*vf*Math.abs(vf)+(input.drag||0)*clamp(vf*0.5,-1,1);
+    var ax=xF*cd-yF*sn+xR-drag, ay=yF*cd+xF*sn+yR;
+    var turn=(a*(yF*cd+xF*sn)-b*yR)/(a*b*1.10);
+
+    /* ---- what keeps it drivable on a thumb ----
+       rv: how fast the path itself is bending. The nose may turn
+       with the path; anything more is damped, and a grip car
+       tidies up after itself. */
+    var rv=v>2.5?(vf*ay-vl*ax)/(v*v):r;
+    turn-=(r-rv)*(1.0+1.9*(1-k))*tune.stability;
+    var over=aSlip-(4+6*(1-c.tame));
+    if(over>0&&v>4&&!hb&&!burn) turn-=Math.min(over,25)*DEG*dir*(20+16*c.tame)*tune.stability*(1-k);
+    /* drifting: you hold an angle, not a balancing act. Steering
+       in asks for more, hands off for less, counter-steering for
+       none and then for the other side. The nose swings to it at
+       a human speed, so it never snaps. */
+    var m=ease(0.15,0.55,k)*(v>3.5&&!burn?1:0);
+    if(m>0){
+      var rw;
+      if(hb) rw=rv*0.4+s.steer*2.75*(0.55+0.45*tune.handbrake)*ease(2.5,6,v);
+      else {
+        var deep=(42+14*(tune.driftEase-1))*(1-0.25*c.tame), want;
+        if(into>0) want=dir*(0.57+0.43*into)*deep;
+        else if(into<-0.6&&gas>0.4&&c.drive<0.5) want=s.steer*deep;   // full opposite lock on the gas: flick it over
+        else want=dir*0.57*deep*(1+into);
+        want*=ease(0.05,0.45,gas)*(1-0.35*ease(24,42,v));
+        var swing=clamp((want-aSlip*dir)*4.2,-170,170), away=swing*dir<0;
+        if(away&&into>-0.3) swing=clamp(swing,-95*tune.recovery,95*tune.recovery);
+        else if(!away) swing=clamp(swing,-110*tune.driftEase,110*tune.driftEase);
+        rw=rv+swing*DEG;
+      }
+      turn+=((rw-r)*(hb?9:15)-turn)*m;
+    }
+    if(burn) turn+=(s.steer*(c.drive<0.9?2.1:0)-r)*9;        // doughnuts
+
+    /* ---- move ---- */
+    r+=turn*h; r=clamp(r,-3.2,3.2);
+    s.vx+=(fx*ax+lx*ay)*h; s.vz+=(fz*ax+lz*ay)*h;
+    s.heading=wrap(s.heading+r*h);
+    fx=Math.sin(s.heading); fz=Math.cos(s.heading); lx=fz; lz=-fx;
     vf=s.vx*fx+s.vz*fz; vl=s.vx*lx+s.vz*lz;
-    slipDeg=vf>0.5?Math.atan2(-vl,vf)*180/Math.PI:0; aSlip=Math.abs(slipDeg);
-
-    /* ---- longitudinal ---- */
-    if(th>0){
-      /* power curve: strong off the line, easing as vf nears
-         the car's real top speed instead of a drag wall */
-      var taper=clamp(1-0.78*Math.pow(Math.max(vf,0)/tune.top,2),0.12,1);
-      vf+=11*tune.accel*th*taper*h;
-      if(hb&&speed<3) vf=Math.min(vf,1.2); // burnout creep
-    } else if(th<0){
-      if(vf>0.6) vf=Math.max(0,vf-17*tune.brake*(-th)*h);
-      else vf=Math.max(-6.5,vf-6.5*tune.accel*(-th)*h);
+    /* at walking pace tyres simply roll where they point */
+    var roll=vf<0&&Math.abs(vl-b*r)<-0.4*vf?1:1-ease(1.4,4.2,v);
+    if(vf>0&&(s.spin>0.25||hb)) roll*=ease(2.4,1.2,v);
+    if(roll>0.001&&!burn){
+      var rk=vf*Math.tan(steerA)/L, kk=Math.min(1,h*20)*roll;
+      r+=(rk-r)*kk; vl+=(b*rk-vl)*kk;
     }
-    if(hb&&vf>0) vf=Math.max(0,vf-8.0*tune.handbrake*h);
-    vf-=vf*0.04*h;                                   // aero/rolling drag — light now, the power curve sets top speed
-    if(Math.abs(vf)<0.10&&th===0&&!hb) vf=0;
-    vf=clamp(vf,-6.5,tune.top*1.02);
-
-    /* ---- lateral grip ---- */
-    var gripRate=9.5*tune.grip*Math.exp(-3.3*r);
-    if(th<-0.4) gripRate*=1.5;                       // braking straightens
-    if(aSlip>62) gripRate+=(aSlip-62)*0.10;          // spin guard bites
-    vl*=Math.exp(-gripRate*h);
-    /* throttle thrust in a slide: rear tires shove the car
-       sideways-out of the corner, holding the angle (CarX feel) */
-    if(r>0.25&&th>0.15&&aSlip>10&&aSlip<62){
-      vl+=-Math.sign(slipDeg)*th*4.2*tune.power*tune.driftEase*r*clamp(speed/14,0,1)*h;
-    }
-    if(r>0.25&&th>0.15&&speed>5){
-      var sustain=3.4*tune.power*th*r*clamp(1-speed/(tune.top*0.88),0,1);
-      vf+=sustain*(vf/speed)*h; vl+=sustain*(vl/speed)*h;
-    }
-    /* drift scrub: sliding bleeds speed unless you feed it */
-    var scrub=0.02+0.20*r*(th>0.15?0.30:1);
-    var keep=Math.exp(-scrub*h); vf*=keep; vl*=keep;
-
-    s.vx=fx*vf+lx*vl; s.vz=fz*vf+lz*vl;
-    s.x+=s.vx*h; s.z+=s.vz*h;
-    s.vf=vf; s.vl=vl;
-    s.speed=Math.sqrt(s.vx*s.vx+s.vz*s.vz);
-    s.slipDeg=vf>0.5?Math.atan2(-vl,vf)*180/Math.PI:0;
-    s.drifting=s.speed>6&&Math.abs(s.slipDeg)>13;
-    s.rpm=clamp(0.16+Math.max(th,0)*0.52+clamp(s.speed/tune.top,0,1)*0.42+(hb&&th>0?0.22:0)+r*Math.max(th,0)*0.14,0,1);
+    /* in a drift the tail is driven round, not dragged to a stop */
+    if(k>0.25&&gas>0.15&&aSlip>10&&v>4&&!hb){ var feed=(1.5+2.9*tune.power)*gas*k*(1-0.72*c.drive)*sat(1-v/(tune.top*0.92)); vf+=feed*(vf/v)*h; vl+=feed*(vl/v)*h; }
+    if(gas<0.02&&!reversing&&vf*vf+vl*vl<0.03){ vf=0; vl*=0.8; r*=0.8; }
+    var vMax=tune.top*1.04; if(vf>vMax) vf+=(vMax-vf)*Math.min(1,h*3);
+    if(vf<-6.5) vf+=(-6.5-vf)*Math.min(1,h*4);
+    s.vx=fx*vf+lx*vl; s.vz=fz*vf+lz*vl; s.yawRate=r;
+    s.x+=s.vx*h; s.z+=s.vz*h; s.vf=vf; s.vl=vl;
+    s.ax+=(ax-s.ax)*Math.min(1,h*10); s.ay+=(ay-s.ay)*Math.min(1,h*12);
+    /* tyres, for the eyes and ears */
+    var slipF=Math.abs(aF)/pkF, slipR=Math.abs(aR)/pkR;
+    s.squeal=Math.max(ease(0.85,1.45,slipF)*ease(4,10,v)*0.55, ease(0.95,2.2,slipR)*ease(3,9,v), s.spin*0.8, hb&&v>4?0.6:0, foot>0.9&&v>7?0.25:0);
+    s.wheelF=vf+(c.drive>0.9?s.spin*(2.6+0.35*Math.abs(vf)):0);
+    s.wheelR=hb&&!burn?0:vf+(c.drive<0.9?s.spin*(2.6+0.35*Math.abs(vf))+(burn?7:0):0);
+    finish(s,c,tune);
   }
+
+  /* ---- engine and gearbox ----
+     vw: speed of the driven tyres' surface, vr: of the road under
+     them (gear changes listen to that one). Returns the shove at
+     the wheels in m/s². The car changes its own gears: late on a
+     full throttle, early on a light one, down for the brakes and
+     down again when you floor it. */
+  function engine(s,c,tune,vw,vr,gas,h,free,sliding){
+    var red=c.red, idle=c.idle;
+    if(s.cutT>0) s.cutT-=h;
+    if(!c.box){                                             // the Prius: no gears, the engine just sits where it is needed
+      var wantP=(vw<4&&gas<0.35)||gas<0.04?0:idle+(red-idle)*(0.22+0.70*gas*sat(0.45+vw/tune.gearTop));
+      if(vw>12&&gas<0.04) wantP=1150;
+      s.rev+=(wantP-s.rev)*Math.min(1,h*3.2); s.gear=1; s.load=gas; s.limiter=false;
+      if(free) return 0;
+      return tune.accel*gas*Math.min(1,7.2/Math.max(vw,0.1))*fade(vw,tune);
+    }
+    var box=c.box, n=box.length, gt=tune.gearTop, g=s.gear<1?1:s.gear;
+    var auto=box===A4||box===A5;
+    s.hold-=h; s.coast=gas<0.1?s.coast+h:0;
+    if(s.shiftT>0) s.shiftT-=h;
+    else if(s.hold<=0&&!free){
+      /* lifting off keeps the gear for a while: that is the
+         engine braking, and the next stab of gas is ready */
+      var up=sliding?0.99:(gas<0.1&&s.coast<1.8?0.97:0.58+0.385*gas*gas);
+      if(g<n&&vr/(box[g-1]*gt)>up){ g++; s.shiftT=c.shift; s.shiftDir=1; s.shifts++; s.hold=c.shift+0.30; }
+      else if(g>1&&!sliding){
+        var dn=s.throttle<-0.3?0.72:(gas>0.8?0.86:0.42), g1=g;
+        while(g>1&&vr/(box[g-2]*gt)<dn) g--;                // straight to the right one, like a hand would
+        if(g!==g1){ s.shiftT=c.shift*0.75; s.shiftDir=-1; s.shifts++; s.hold=c.shift+0.16; }
+      }
+    }
+    s.gear=g;
+    /* crank speed: geared to the wheels, except off the line,
+       where the clutch (or the converter) slips, and in neutral */
+    var geared=vw/(box[g-1]*gt)*red*(auto?1.03:1);
+    var slipRev=idle+((auto?0.40:0.54)*red-idle)*gas;
+    var want=free?idle+(red*0.97-idle)*gas:Math.max(geared,g===1?slipRev:idle*1.05);
+    if(s.cutT>0) want=Math.min(want,red*0.94);
+    var q=free?7:(s.shiftT>0?(s.shiftDir>0?9:16):(g===1&&geared<slipRev?8:30));
+    s.rev+=(want-s.rev)*Math.min(1,h*q);
+    s.limiter=false;
+    if(s.rev>red*0.992){                                    // the limiter; nitro in top gear just runs out of revs
+      s.rev=Math.min(s.rev,red);
+      if(gas>0.3&&(free||sliding||g<n)){ s.cutT=0.055; s.limiter=true; }
+    }
+    var pull=s.shiftT>0?(auto?0.40:(s.shiftDir>0?0.03:0.25)):1;
+    s.load=gas*(s.shiftT>0?(auto?0.55:0.12):1)*(s.cutT>0?0:1);
+    if(free) return 0;
+    /* closed throttle: the engine holds the car back */
+    if(gas<0.04) return vw>1.5&&s.shiftT<=0?-(0.45+1.5*s.rev/red)*(auto?0.75:1)*(s.vf>0?1:-1):0;
+    return tune.accel*Math.pow(box[0]/box[g-1],0.70)*torque(c.curve,s.rev/red)*gas*pull*fade(vw,tune);
+  }
+  function fade(vw,tune){ return 1-ease(0.965,1.05,vw/tune.top); }
+
+  function finish(s,c,tune){
+    s.speed=Math.sqrt(s.vx*s.vx+s.vz*s.vz);
+    s.slipDeg=s.vf>0.5?Math.atan2(tune.wheelbase*c.front*s.yawRate-s.vl,s.vf)/DEG:0;
+    s.drifting=s.speed>6&&Math.abs(s.slipDeg)>13;
+    s.rpm=sat((s.rev-c.idle)/(c.red-c.idle));
+  }
+
   /* collision: push-out already applied to position by caller;
-     kill the velocity into the wall, keep the slide along it.
+     kill the velocity into the wall, keep the slide along it,
+     and let the wall turn the nose the way the car is going so
+     it slides off instead of digging in.
      Returns impact speed into the wall (for damage/score). */
   function collide(s,nx,nz){
     var vn=s.vx*nx+s.vz*nz;
     if(vn>=0) return 0;
-    s.vx-=vn*nx*1.08; s.vz-=vn*nz*1.08;   // tiny bounce
+    s.vx-=vn*nx*1.10; s.vz-=vn*nz*1.10;   // tiny bounce
+    var rub=Math.exp(vn*0.022); s.vx*=rub; s.vz*=rub; // the harder it hits, the more it scrubs
     s.yawRate*=0.55;
-    s.loose*=0.6;
+    if(s.vf>1){
+      var along=Math.atan2(s.vx,s.vz), off=wrap(along-s.heading);
+      if(Math.abs(off)<1.1&&s.vx*s.vx+s.vz*s.vz>2) s.yawRate+=clamp(off*4,-1.6,1.6);
+    }
+    s.loose*=0.6; s.spin*=0.5;
     return -vn;
   }
-  function stop(s){ s.vx=0;s.vz=0;s.vf=0;s.vl=0;s.speed=0;s.yawRate=0;s.loose=0;s.drifting=false; }
+  function stop(s){ s.vx=0;s.vz=0;s.vf=0;s.vl=0;s.speed=0;s.yawRate=0;s.loose=0;s.spin=0;s.push=0;s.ax=0;s.ay=0;s.squeal=0;s.gear=1;s.drifting=false; }
+  /* the sheet plus whatever the mod shop has bolted on */
   function tuneFor(perf,charId,wheelbase){
     var c=character(charId);
     perf=perf||{};
     return {
-      top:34*c.top*(perf.top||1), accel:c.accel*(perf.accel||1), brake:perf.brake||1,
+      car:c,
+      top:c.top*(perf.top||1), gearTop:c.top*(perf.top||1), accel:c.pull*(perf.accel||1), brake:c.brake*(perf.brake||1),
       grip:(perf.grip||1)*c.grip,
       driftEase:(perf.drift||1)*c.driftEase,
       stability:(perf.stability||1)*c.stability,
@@ -11454,12 +11676,12 @@ var DriftFX=(function(){
   var hud=document.getElementById('driftHud'), angleEl=document.getElementById('driftAngle'),
       multEl=document.getElementById('driftMult'), ptsEl=document.getElementById('driftPts'),
       barEl=document.getElementById('driftBar'), speedoEl=document.getElementById('speedo'),
-      speedoNum=document.getElementById('speedoNum'), gearEl=document.getElementById('speedoGear'), dialArc=document.getElementById('dialArc');
+      speedoNum=document.getElementById('speedoNum'), gearEl=document.getElementById('speedoGear'), dialArc=document.getElementById('dialArc'), revArc=document.getElementById('revArc');
   var built=false, time=0, flashT=0, scoreActive=false;
   var smoke=[], smokeIdx=0, smokeAcc=0, smokeSide=1, tint=new THREE.Color();
   var MAXQ=900, skidHead=0, skidBirth=null, skidAlpha=null, skidPos=null, skidMesh=null;
-  var lastL=null, lastR=null, lastSkid=-99;
-  var screech=null, screechT=0, lastKmh=-1, lastGear='', lastPts=-1, lastAngle=-1, lastMult='';
+  var lastL=null, lastR=null, lastSkid=-99, wasMarking=false, wasFront=false;
+  var screech=null, screechT=0, lastKmh=-1, lastGear='', lastRev=-1, lastHot=false, lastPts=-1, lastAngle=-1, lastMult='';
   function build(){
     built=true;
     var texs=[11,29,47].map(function(sd){ return makeTex(128,128,function(g){ RemasterKit.paintPuff(g,128,'236,236,240','172,172,182',0.20,sd); }); });
@@ -11488,10 +11710,11 @@ var DriftFX=(function(){
     skidMesh=new THREE.Mesh(geo,mat);
     skidMesh.frustumCulled=false; skidMesh.renderOrder=3; skidMesh.visible=false; skidMesh.userData.keepHidden=true; skidMesh.userData.zone='global'; scene.add(skidMesh);
   }
-  function rearWheels(s,veh){
+  function rearWheels(s,veh,front){                          // or the front pair, when those are the ones complaining
     var gp=veh.group.position, h=s.heading;
     var fx=Math.sin(h), fz=Math.cos(h), lx=Math.cos(h), lz=-Math.sin(h);
-    var track=veh.spec.W/2-0.16, back=-(veh.spec.L/2-1.02);
+    var track=veh.spec.W/2-0.16, back=-(veh.spec.L/2-1.02), rw=veh._rig&&veh._rig.wheels;
+    if(rw) back=rw[front?0:2].z; else if(front) back=-back;
     return {
       l:{x:gp.x+fx*back+lx*track, z:gp.z+fz*back+lz*track},
       r:{x:gp.x+fx*back-lx*track, z:gp.z+fz*back-lz*track}
@@ -11543,14 +11766,16 @@ var DriftFX=(function(){
     drive:function(s,veh,dt,score,handbrake,throttle){
       if(!built) build();
       var aSlip=Math.abs(s.slipDeg);
-      var burnout=handbrake&&throttle>0.5&&s.speed<3;
-      var intensity=burnout?0.75:Math.max(0,Math.min(1,(aSlip-10)/30))*Math.max(0,Math.min(1,s.speed/14));
+      var burnout=handbrake&&throttle>0.5&&s.speed<3.6;
+      var intensity=burnout?0.85:Math.max(0,Math.min(1,(aSlip-10)/30))*Math.max(0,Math.min(1,s.speed/14));
       if(handbrake&&s.speed>5) intensity=Math.max(intensity,0.45);
+      var fwd=DriftPhysics.character(veh.spec.id).drive>0.9, spun=!burnout&&s.spin>0.22&&aSlip<13; // tyres lit up off the line
+      if(spun) intensity=Math.max(intensity,s.spin*0.7);
       var tier=(typeof QualitySystem!=='undefined')?QualitySystem.tier:'balanced';
       /* smoke off the rear tires */
       if(intensity>0.08&&tier!=='minimal'){
         smokeAcc+=dt*intensity*30*(tier==='lean'?0.45:1);
-        var w=rearWheels(s,veh);
+        var w=rearWheels(s,veh,fwd&&(spun||burnout));
         while(smokeAcc>=1){
           smokeAcc-=1; smokeSide=-smokeSide;
           var wp=smokeSide>0?w.l:w.r;
@@ -11558,9 +11783,10 @@ var DriftFX=(function(){
         }
       } else smokeAcc=0;
       /* skid marks while the back end is actually sliding */
-      var marking=(s.drifting||(handbrake&&s.speed>5)||burnout)&&tier!=='minimal';
+      var marking=(s.drifting||(handbrake&&s.speed>5)||burnout||spun)&&tier!=='minimal';
+      if(marking!==wasMarking||fwd!==wasFront){ wasMarking=marking; wasFront=fwd; lastL=null; lastR=null; }
       if(marking){
-        var w2=rearWheels(s,veh), step=tier==='lean'?0.55:0.32;
+        var w2=rearWheels(s,veh,fwd&&(spun||burnout)), step=tier==='lean'?0.55:0.32;
         if(lastL&&Math.hypot(w2.l.x-lastL.x,w2.l.z-lastL.z)>=step){ skidQuad(lastL,w2.l); lastL=w2.l; }
         else if(!lastL) lastL=w2.l;
         if(lastR&&Math.hypot(w2.r.x-lastR.x,w2.r.z-lastR.z)>=step){ skidQuad(lastR,w2.r); lastR=w2.r; }
@@ -11568,7 +11794,7 @@ var DriftFX=(function(){
       } else { lastL=null; lastR=null; }
       /* screech follows the slide */
       screechT-=dt;
-      if(screechT<=0){ screechT=0.08; screechSet(intensity,s); }
+      if(screechT<=0){ screechT=0.08; screechSet(Math.max(s.squeal||0,burnout?0.85:0),s); }
       /* HUD */
       scoreActive=!!(score&&score.active);
       if(hud){
@@ -11590,10 +11816,16 @@ var DriftFX=(function(){
         var kmh=Math.round(s.speed*3.6);
         if(kmh!==lastKmh){ speedoNum.textContent=kmh; lastKmh=kmh;
           if(dialArc) dialArc.style.strokeDashoffset=(282.74*(1-Math.min(1,kmh/220))).toFixed(1); }
-        var gear=s.vf>0.4?'D':(s.vf<-0.4?'R':'N');
+        var box=DriftPhysics.character(veh.spec.id).box, still=Math.abs(s.vf)<0.4&&Math.abs(s.throttle)<0.1;
+        var gear=still?'N':(s.gear<0?'R':(box?String(s.gear):'D'));
         if(gear!==lastGear){
-          if(lastGear&&(gear==='D'||gear==='R')) SfxSystem.play('gearShift',{v:0.8});
+          if(lastGear&&(gear==='R'||lastGear==='R'||lastGear==='N')) SfxSystem.play('gearShift',{v:0.7});
           gearEl.textContent=gear; lastGear=gear;
+        }
+        if(revArc){                                         // the thin inner ring: how hard the engine is turning
+          var red=DriftPhysics.character(veh.spec.id).red, rv=Math.round(Math.min(1,s.rev/red)*200);
+          if(rv!==lastRev){ lastRev=rv; revArc.style.strokeDashoffset=(254.5*(1-rv/200)).toFixed(1); }
+          var hot=s.rev>red*0.955; if(hot!==lastHot){ lastHot=hot; speedoEl.classList.toggle('redline',hot); }
         }
         speedoEl.classList.toggle('hb',!!handbrake);
       }
@@ -11647,12 +11879,191 @@ var DriftFX=(function(){
   };
 })();
 
+/* ================= CAR RIG (CarRigSystem) =================
+   Wheels that roll and steer under a body that leans. The city
+   cars and the Bay 5 pilot are built with loose wheels; the
+   Civic, the S15, the Gallardo and the Prius come as scanned
+   models with all four wheels welded into the shell, so they
+   used to slide along on frozen rims. The first time one of
+   those is driven its wheels are cut out of the model here:
+   every piece that sits wholly inside a wheel (tyre, rim, disc)
+   moves onto its own axle, calipers stay put. Nothing is
+   copied, the pieces share the model's own vertices.
+   pose() runs after everything else has moved the car: springs
+   let the body roll out of a corner, dive on the brakes and
+   squat on the gas while the tyres stay on the road, and the
+   shadow under the car stays flat on it. */
+var CarRigSystem=(function(){
+  var TYRE=/tire|tyre|tread|wheel0/i, CALIPER=/calip/i;
+  var _m=new THREE.Matrix4(), _inv=new THREE.Matrix4(), _v=new THREE.Vector3(), _q=new THREE.Quaternion(), _e=new THREE.Euler();
+  function matName(o){ return Array.isArray(o.material)?o.material.map(function(m){ return m.name; }).join(' '):(o.material?o.material.name||'':''); }
+  /* same vertices, different triangles */
+  function shell(src,idx,groups){
+    var q=new THREE.BufferGeometry(), n, top=0, i;
+    for(n in src.attributes) q.setAttribute(n,src.attributes[n]);
+    for(i=0;i<idx.length;i++) if(idx[i]>top) top=idx[i];
+    q.setIndex(new THREE.BufferAttribute(top>65535?new Uint32Array(idx):new Uint16Array(idx),1));
+    if(groups) groups.forEach(function(g){ q.addGroup(g.start,g.count,g.materialIndex); });
+    return q;
+  }
+  function parts(veh){
+    var out=[];
+    (function walk(o){
+      if(o.userData&&o.userData.modPart) return;
+      if(o.name==='car-far') return;
+      if(o.isMesh&&o.geometry&&o.geometry.index&&o.geometry.attributes.position) out.push(o);
+      o.children.forEach(walk);
+    })(veh.group);
+    return out;
+  }
+  function cut(veh){
+    var g=veh.group, list=parts(veh), tyres=list.filter(function(o){ return TYRE.test((o.name||'')+' '+matName(o)); });
+    if(!tyres.length) return null;
+    g.updateMatrixWorld(true); _inv.copy(g.matrixWorld).invert();
+    /* where the four wheels are: the tyres' own corners */
+    var box=[0,1,2,3].map(function(){ return new THREE.Box3(); }), i, k;
+    var t0=tyres[0], p0=t0.geometry.attributes.position, zMid=0, whole=new THREE.Box3();
+    _m.multiplyMatrices(_inv,t0.matrixWorld);
+    for(i=0;i<p0.count;i++) whole.expandByPoint(_v.fromBufferAttribute(p0,i).applyMatrix4(_m));
+    zMid=(whole.min.z+whole.max.z)/2;
+    for(i=0;i<p0.count;i++){ _v.fromBufferAttribute(p0,i).applyMatrix4(_m); box[(_v.z>zMid?0:2)+(_v.x>0?0:1)].expandByPoint(_v); }
+    var rim=null;
+    var hubs=box.map(function(b,n){ if(b.isEmpty()) return null; var c=b.getCenter(new THREE.Vector3());
+      return {x:c.x,y:c.y,z:c.z,r:Math.max(c.y,(b.max.y-b.min.y)/2),side:n%2?-1:1,front:n<2,in:Math.min(Math.abs(b.min.x),Math.abs(b.max.x))-0.05,out:Math.max(Math.abs(b.min.x),Math.abs(b.max.x))+0.05,bits:[]}; });
+    if(hubs.some(function(h){ return !h||h.r<0.2||h.r>0.5; })) return null;
+    list.forEach(function(o){
+      var geo=o.geometry, pos=geo.attributes.position, idx=geo.index.array, n=pos.count, tri=idx.length/3;
+      _m.multiplyMatrices(_inv,o.matrixWorld);
+      var cls=new Int8Array(n), keys=new Float64Array(n), any=false, j, h;
+      for(j=0;j<n;j++){
+        _v.fromBufferAttribute(pos,j).applyMatrix4(_m); cls[j]=-1;
+        for(h=0;h<4;h++){ var b=hubs[h], ax=_v.x*b.side; if(ax<b.in||ax>b.out) continue;
+          var dy=_v.y-b.y, dz=_v.z-b.z; if(dy*dy+dz*dz<(b.r+0.015)*(b.r+0.015)){ cls[j]=h; any=true; break; } }
+        keys[j]=(Math.round((_v.x+4)*2000)*16384+Math.round((_v.y+1)*2000))*16384+Math.round((_v.z+4)*2000);
+      }
+      if(!any) return;
+      /* join triangles that touch, and drop any piece that also
+         reaches outside the wheel: that is bodywork */
+      var id=new Map(), up=[], out=[];
+      function node(v){ var q=id.get(keys[v]); if(q===undefined){ q=up.length; id.set(keys[v],q); up.push(q); out.push(false); } return q; }
+      function root(q){ while(up[q]!==q){ up[q]=up[up[q]]; q=up[q]; } return q; }
+      var kind=new Int8Array(tri), A, B, C, ra, rb;
+      for(j=0;j<tri;j++){ A=idx[j*3]; B=idx[j*3+1]; C=idx[j*3+2];
+        if(cls[A]>=0&&cls[A]===cls[B]&&cls[A]===cls[C]){ kind[j]=cls[A]; ra=root(node(A)); rb=root(node(B)); up[rb]=ra; rb=root(node(C)); up[rb]=root(ra); }
+        else kind[j]=-1; }
+      for(j=0;j<tri;j++) if(kind[j]<0) for(k=0;k<3;k++){ A=idx[j*3+k]; if(cls[A]>=0&&id.has(keys[A])) out[id.get(keys[A])]=true; }
+      for(j=0;j<out.length;j++) if(out[j]) out[root(j)]=true;
+      var groups=geo.groups.length?geo.groups:[{start:0,count:idx.length,materialIndex:0}], rest=[], restG=[], took=0;
+      groups.forEach(function(gr){
+        var wh=[[],[],[],[]], from=rest.length;
+        for(j=gr.start/3;j<(gr.start+gr.count)/3;j++){ A=idx[j*3];
+          if(kind[j]>=0&&!out[root(id.get(keys[A]))]){ wh[kind[j]].push(A,idx[j*3+1],idx[j*3+2]); took++; } else rest.push(A,idx[j*3+1],idx[j*3+2]); }
+        restG.push({start:from,count:rest.length-from,materialIndex:gr.materialIndex});
+        var mt=Array.isArray(o.material)?o.material[gr.materialIndex]:o.material;
+        if(mt.name==='PaletteMaterial003-body'){           // the Civic's rims were part of its painted shell: give them a coat of their own, under the name the shop's wheel colours look for
+          if(!rim){ rim=new THREE.MeshStandardMaterial({map:mt.map,roughness:0.34,metalness:0.05,envMapIntensity:1.05,side:THREE.DoubleSide}); rim.name='PaletteMaterial003'; rim.shadowSide=THREE.BackSide; }
+          mt=rim;
+        }
+        wh.forEach(function(l,h){ if(l.length) hubs[h].bits.push({o:o,idx:l,mat:mt,m:_m.clone()}); });
+      });
+      if(!took) return;
+      if(rest.length) o.geometry=shell(geo,rest,geo.groups.length?restG:null); else o.visible=false;
+    });
+    var corners=hubs.map(function(b){
+      var steer=new THREE.Group(), spin=new THREE.Group(); steer.position.set(b.x,b.y,b.z); steer.add(spin); g.add(steer); steer.name='wheel';
+      b.bits.forEach(function(w){
+        var q=new THREE.Mesh(shell(w.o.geometry,w.idx),w.mat);
+        q.name=w.o.name; q.castShadow=w.o.castShadow&&w.idx.length>900; q.receiveShadow=w.o.receiveShadow; q.renderOrder=w.o.renderOrder;
+        q.matrixAutoUpdate=false; q.matrix.makeTranslation(-b.x,-b.y,-b.z).multiply(w.m);
+        (CALIPER.test(w.o.name+' '+(w.mat.name||''))?steer:spin).add(q);
+      });
+      return {steer:steer,spin:spin,x:b.x,y:b.y,z:b.z,r:b.r,front:b.front};
+    });
+    veh.spinWheels=corners.map(function(c){ return c.spin; }); veh.wheelFL=corners[0].steer; veh.wheelFR=corners[1].steer;
+    CarLOD.join(g,corners.map(function(c){ return c.steer; }));
+    renderer.shadowMap.needsUpdate=true;
+    return corners;
+  }
+  /* everything the springs need, made once per car and checked
+     every frame for next to nothing: a model can still arrive, or
+     the shop rebuild it, while somebody is sitting in it */
+  function ready(veh){
+    var rig=veh._rig, gen=veh._vgRig||null, sw=veh.spinWheels&&veh.spinWheels.length===4?veh.spinWheels:null, kids=veh.group.children.length;
+    if(rig&&rig.gen===gen&&rig.mod===veh._modGroup&&(gen||(rig.wheels?sw&&sw[0]===rig.wheels[0].spin:rig.kids===kids))) return rig;
+    if(!rig) rig=veh._rig={gen:null,wheels:null,flat:[],roll:0,rollV:0,pitch:0,pitchV:0,heave:0,heaveV:0,air:false};
+    rig.flat.forEach(function(f){ f.o.position.set(f.x,f.y,f.z); f.o.quaternion.copy(f.q); });
+    rig.gen=gen; rig.kids=kids;
+    if(gen) rig.wheels=null;
+    else if(sw){
+      if(!rig.wheels||rig.wheels[0].spin!==sw[0]) rig.wheels=sw.map(function(sp){ var st=sp.parent, p=st.position;
+        return {steer:st,spin:sp,x:p.x,y:p.y,z:p.z,r:p.y,front:p.z>0}; });
+    }else{
+      try{ rig.wheels=cut(veh); }catch(e){ ErrorGuard.report(e,'car-rig'); rig.wheels=null; }
+      if(rig.wheels&&typeof LoopSystem!=='undefined') LoopSystem.refit(veh); // bolt-on rims move to the loose wheels
+    }
+    rig.kids=veh.group.children.length; rig.mod=veh._modGroup;
+    /* what lies flat on the road under the car: its shadow, the headlight pool, underglow */
+    rig.flat=[];
+    veh.group.children.concat(rig.mod?rig.mod.children:[]).forEach(function(o){
+      if(o.isMesh&&o.material&&(o.material.map===blobTex||o===veh.pool||(o.userData.modPart&&o.renderOrder===3))) rig.flat.push({o:o,q:o.quaternion.clone(),x:o.position.x,y:o.position.y,z:o.position.z}); });
+    return rig;
+  }
+  /* wheels back on the road after the body has been moved: each
+     hub is lifted or dropped by what the lean took from it */
+  function plant(rig,group,droop,slope){
+    var p=group.rotation.x-(slope?slope.p:0), r=group.rotation.z, cp=Math.cos(p), sp=Math.sin(p), cr=Math.cos(r), sr=Math.sin(r), gy=group.position.y-(slope?slope.y:0);
+    if(rig.wheels) rig.wheels.forEach(function(w){
+      var want=w.y-gy, have=(w.x*sr+w.y*cr)*cp-w.z*sp, d=(want-have)/(cp*cr);
+      w.steer.position.y=w.y+(droop?-0.05:Math.max(-0.11,Math.min(0.11,d)));
+    });
+    if(droop){ rig.flat.forEach(function(f){ f.o.position.set(f.x,f.y-group.position.y,f.z); }); return; }
+    _e.set(p,0,r,'YXZ'); _q.setFromEuler(_e).invert();
+    rig.flat.forEach(function(f){
+      _v.set(f.x,f.y-gy,f.z).applyQuaternion(_q); f.o.position.copy(_v);
+      f.o.quaternion.copy(_q).multiply(f.q);
+    });
+  }
+  return {
+    ready:ready,
+    /* the springs: softer cars lean further and take longer about it */
+    springs:function(rig,c,s,dt){
+      var w=6.2832*(2.55-0.72*Math.min(1.6,c.soft)), z=2*(0.62-0.15*Math.min(1.6,c.soft))*w;
+      var ay=Math.max(-26,Math.min(26,s.ay)), ax=Math.max(-20,Math.min(16,s.ax));
+      rig.rollV+=((ay*0.0034*c.soft-rig.roll)*w*w-z*rig.rollV)*dt; rig.roll+=rig.rollV*dt;
+      rig.pitchV+=((-ax*0.0028*c.soft-rig.pitch)*w*w-z*rig.pitchV)*dt; rig.pitch+=rig.pitchV*dt;
+      rig.heaveV+=((0-rig.heave)*w*w-z*rig.heaveV)*dt; rig.heave=Math.max(-0.085,rig.heave+rig.heaveV*dt);
+      rig.roll=Math.max(-0.1,Math.min(0.1,rig.roll)); rig.pitch=Math.max(-0.085,Math.min(0.085,rig.pitch));
+    },
+    /* last thing before the frame is drawn */
+    pose:function(veh,air,slope){
+      var rig=veh._rig; if(!rig) return;
+      if(rig.air&&!air){ rig.heaveV-=1.15; rig.pitchV+=0.35; }      // four wheels back on the ground
+      rig.air=air;
+      if(rig.gen){ if(rig.gen.setBodyPose) rig.gen.setBodyPose(air?0:-rig.roll,air?0:-rig.pitch,air?0:rig.heave); }
+      plant(rig,veh.group,air,slope);
+    },
+    /* parked again: level, wheels where they belong */
+    rest:function(veh){
+      var rig=veh._rig; if(!rig) return;
+      rig.roll=rig.rollV=rig.pitch=rig.pitchV=rig.heave=rig.heaveV=0; rig.air=false;
+      if(rig.gen&&rig.gen.setBodyPose) rig.gen.setBodyPose(0,0,0);
+      plant(rig,veh.group,false,null);
+    },
+    /* the loose wheel on a given corner, for parts that bolt to it */
+    corner:function(veh,left,front){
+      var rig=veh._rig, f=null; if(!rig||!rig.wheels) return null;
+      rig.wheels.forEach(function(w){ if((w.x>0)===left&&w.front===front) f=w; });
+      return f;
+    }
+  };
+})();
+
 var DriveSystem={
   driving:false, veh:null, heading:0, speed:0, velMag:0,
   drifting:false, slipDeg:0, handbrake:false, phys:null,
   score:DriftScore.create(), _audio:null,
   _cam:new THREE.Vector3(), _camOk:false, _camH:0, _fov:72,
-  _roll:0, _pitch:0, _prevVf:0, _hit:0, _audioT:0,
+  _hit:0, _audioT:0, _shake:0, _camPull:0,
   _findCollider:function(veh){
     var gp=veh.group.position, s=veh.spec;
     for(var i=0;i<colliders.length;i++){
@@ -11701,7 +12112,8 @@ var DriveSystem={
     this.heading=veh.group.rotation.y; this.speed=0; this.velMag=0;
     this.drifting=false; this.slipDeg=0; this.handbrake=false;
     this.phys=DriftPhysics.create(veh.group.position.x,veh.group.position.z,this.heading);
-    this._camH=this.heading; this._roll=0; this._pitch=0; this._prevVf=0; this._hit=0; this._audioT=0;
+    this._camH=this.heading; this._hit=0; this._audioT=0; this._shake=0; this._camPull=0;
+    CarRigSystem.ready(veh);
     this._dropCollider(veh);
     if(veh._audio){ stopEngineAudio(veh); } // a toggled-on engine hands its voice over
     if(veh.spec.id!=='prius') veh.engineOn=true;
@@ -11730,8 +12142,8 @@ var DriveSystem={
       else if(veh.__dmg>0.55) warn=' Engine health '+Math.round((1-veh.__dmg)*100)+'% — a gas station can repair it.';
     }
     toast((touch
-      ? 'Driving — '+veh.spec.name+'. Hold Gas and steer. Drift breaks the back loose — counter-steer to hold it.'
-      : 'Driving — '+veh.spec.name+'. Space = handbrake, counter-steer to hold the slide. E to get out.')+warn,3400);
+      ? 'Driving — '+veh.spec.name+'. Hold Gas and steer. Tap Drift to kick the back out, steer into it to hold it, let go to straighten.'
+      : 'Driving — '+veh.spec.name+'. Tap Space to kick the back out, steer into it to hold it, let go to straighten. E to get out.')+warn,3800);
   },
   exit:function(force){
     if(!this.driving||this._anim) return false;
@@ -11792,6 +12204,7 @@ var DriveSystem={
       }
     }
     veh.group.rotation.x=0; veh.group.rotation.z=0; // body roll/pitch is a driving-only pose
+    CarRigSystem.rest(veh);
     this._parkCollider(veh);
     this.driving=false; this.veh=null; this.speed=0; this.velMag=0;
     this.drifting=false; this.slipDeg=0; this.handbrake=false; this.phys=null;
@@ -11863,8 +12276,13 @@ var DriveSystem={
     var boosting=typeof AddictSystem!=='undefined'&&AddictSystem.boosting()
       &&(typeof FuelSystem==='undefined'||(veh.__fuel>0.02&&veh.__dmg<0.82));
     if(boosting){ tune.top*=1.34; tune.accel*=1.9; } // nitro: the meter lives in AddictSystem
+    /* what is under the tyres: rain takes a little grip, grass
+       takes a lot and drags - less of both on a 4x4 */
+    var road=1-0.11*WeatherSystem.wet(), mud=0;
+    if((gp.x>40&&gp.x<54&&gp.z>57&&gp.z<69)||(gp.x>-24&&gp.x<-6&&gp.z>118&&gp.z<136)){ mud=tune.car.mud; road*=1-0.34*mud; }
+    var air=typeof AddictSystem!=='undefined'&&AddictSystem.airborne();
     s.x=gp.x; s.z=gp.z; // a cop bump may have moved the body — physics starts from where it is
-    DriftPhysics.step(s,{throttle:th,steer:st,handbrake:hb,analog:analog},tune,dt);
+    DriftPhysics.step(s,{throttle:th,steer:st,handbrake:hb,analog:analog,road:road,drag:1.6*mud,air:air},tune,dt);
     if(typeof FuelSystem!=='undefined')
       FuelSystem.consume(veh,dt,{throttle:th,speed:s.speed,boost:boosting,drift:s.drifting});
     gp.x=s.x; gp.z=s.z; this.heading=s.heading;
@@ -11924,20 +12342,20 @@ var DriveSystem={
     gp.z=Math.max(-9.3,Math.min(189.6,gp.z)); // north fence at 191.6 — the whole doubled city, not just the old south half (this clamp stayed at the old 98.6 edge when the Northside was added, so cars hit an invisible wall at the gateway)
     s.x=gp.x; s.z=gp.z;
     gp.y=0;
-    /* body language: roll out of the slide, pitch on throttle/brake */
-    var rollT=Math.max(-0.055,Math.min(0.055,s.vl*0.007+s.yawRate*0.018));
-    var pitchT=Math.max(-0.04,Math.min(0.04,-(s.vf-this._prevVf)/Math.max(dt,0.001)*0.0035));
-    this._prevVf=s.vf;
-    var bk=Math.min(1,dt*6);
-    this._roll+=(rollT-this._roll)*bk; this._pitch+=(pitchT-this._pitch)*bk;
+    /* body language: the springs take the weight the tyres moved
+       (CarRigSystem). On the pilot the body leans inside its own
+       rig, on every other car the whole car does and the wheels
+       are put back on the road in pose() */
+    var rig=CarRigSystem.ready(veh);
+    CarRigSystem.springs(rig,tune.car,s,dt);
     veh.group.rotation.order='YXZ';
-    veh.group.rotation.set(this._pitch,h,this._roll);
-    if(veh.wheelFL){ veh.wheelFL.rotation.y=s.steerAngle*1.15; veh.wheelFR.rotation.y=s.steerAngle*1.15; }
+    veh.group.rotation.set(rig.gen?0:rig.pitch,h,rig.gen?0:rig.roll);
+    if(veh.wheelFL){ veh.wheelFL.rotation.y=s.steerAngle; veh.wheelFR.rotation.y=s.steerAngle; }
     if(veh.spinWheels) for(i=0;i<veh.spinWheels.length;i++){
-      /* rear wheels lock on the handbrake and spin up in a power slide */
+      /* each axle turns at its own speed: locked on the handbrake,
+         racing ahead of the road when the gas breaks it loose */
       var rear=veh.spinWheels.length===4&&i>=2;
-      var wsp=rear?(hb?0:s.vf+s.throttle*s.loose*5):s.vf;
-      veh.spinWheels[i].rotation.x+=wsp*dt/0.33;
+      veh.spinWheels[i].rotation.x+=(rear?s.wheelR:s.wheelF)*dt/((rig.wheels&&rig.wheels[i]&&rig.wheels[i].r)||0.33);
     }
     /* Bay 5 pilot: the generator's rig steers with Ackermann,
        rolls the wheels and turns the steering wheel; brake
@@ -11953,7 +12371,7 @@ var DriveSystem={
     if(veh.__dmg>0.6&&s.speed>4) s.heading+=Math.sin(t*6.3)*0.05*((veh.__dmg-0.6)/0.32)*dt;
     if(veh._vgRig){
       veh._vgRig.setSteer(s.steerAngle);
-      veh._vgRig.update(dt,hb&&s.vf>1?0:s.vf);
+      veh._vgRig.update(dt,hb&&s.vf>1?0:Math.max(s.vf,s.wheelR));
       if(veh.tailMat) veh.tailMat.emissiveIntensity=
         (th<-0.15&&s.vf>0.5)||(hb&&s.vf>3)?3:(veh._lightsOn?1.85:0.35);
     }
@@ -11990,23 +12408,36 @@ var DriveSystem={
     var gp=veh.group.position, h=this.heading, s=this.phys;
     var speed=s?s.speed:0, slipRad=s?s.slipDeg*Math.PI/180:0;
     /* in a slide the camera swings partway toward the direction
-       of travel, so you see the angle you are holding — and it
-       pulls back a touch with speed */
-    var camHTarget=h-slipRad*0.45;
+       of travel, so you see the angle you are holding */
+    var camHTarget=h-slipRad*0.5;
     var dh=((camHTarget-this._camH+Math.PI*3)%(Math.PI*2))-Math.PI;
-    this._camH+=dh*Math.min(1,dt*3.4);
+    this._camH+=dh*Math.min(1,dt*(this.drifting?3.6:4.4));
     var ch=this._camH;
-    var dist=7.4+Math.min(3.4,speed*0.075), height=3.0+Math.min(0.9,speed*0.02);
+    /* it rides with the car (the old one trailed a fifth of a
+       second behind it, sixteen metres back at 100 km/h) and is
+       left behind a little by hard gas, pushed up by hard brakes */
+    var pull=s?Math.max(-0.75,Math.min(1.25,s.ax*0.075)):0;
+    this._camPull+=(pull-this._camPull)*Math.min(1,dt*3.2);
+    var dist=7.4+Math.min(4.0,speed*0.10)+this._camPull, height=2.95+Math.min(1.15,speed*0.030);
     var tx=gp.x-Math.sin(ch)*dist, tz=gp.z-Math.cos(ch)*dist;
     if(!this._camOk){ this._cam.set(tx,height,tz); this._camOk=true; }
-    var k=1-Math.exp(-dt*(this.drifting?3.6:4.5));
+    if(s){ this._cam.x+=s.vx*dt; this._cam.z+=s.vz*dt; }
+    var k=1-Math.exp(-dt*7);
     this._cam.x+=(tx-this._cam.x)*k;
     this._cam.z+=(tz-this._cam.z)*k;
-    this._cam.y+=(height-this._cam.y)*k;
+    this._cam.y+=(height-this._cam.y)*(1-Math.exp(-dt*4.5));
     camera.position.copy(this._cam);
+    /* a knock you can feel, and a shiver from the road at speed */
+    if(this._hit>1.2) this._shake=Math.max(this._shake,Math.min(0.24,this._hit*0.022));
+    this._shake*=Math.exp(-dt*6.5);
+    if(!reduceMotion){
+      var sh=this._shake+Math.max(0,speed-16)*0.00022;
+      camera.position.x+=(Math.random()-0.5)*sh; camera.position.y+=(Math.random()-0.5)*sh; camera.position.z+=(Math.random()-0.5)*sh;
+    }
     camera.lookAt(gp.x+Math.sin(h)*4.2,1.0,gp.z+Math.cos(h)*4.2);
     if(!reduceMotion){
-      var fovT=72+Math.max(0,Math.min(15,speed-14))*0.55+(this.drifting?2:0);
+      if(veh._rig) camera.rotateZ(-veh._rig.roll*0.22);   // leans with the car, just enough to feel
+      var fovT=72+Math.max(0,Math.min(26,speed-10))*0.36+(this.drifting?1.5:0)+(typeof AddictSystem!=='undefined'&&AddictSystem.boosting()?3:0);
       if(Math.abs(fovT-this._fov)>0.05){
         this._fov+=(fovT-this._fov)*Math.min(1,dt*3);
         camera.fov=this._fov; camera.updateProjectionMatrix();
@@ -15103,11 +15534,12 @@ var LoopSystem=(function(){
     if(veh._modGroup){
       veh.group.remove(veh._modGroup);
       veh._modGroup.traverse(function(o){ if(o.isMesh) o.geometry.dispose(); });
+      (veh._modGroup.userData.onWheels||[]).forEach(function(q){ if(q.parent) q.parent.remove(q); q.traverse(function(o){ if(o.isMesh) o.geometry.dispose(); }); });
       (veh._modGroup.userData.ownedMats||[]).forEach(function(mat){ mat.dispose(); });
     }
     veh._modSig=sig;
     var group=new THREE.Group();
-    group.name='modParts'; group.userData.modPart=true; group.userData.ownedMats=[];
+    group.name='modParts'; group.userData.modPart=true; group.userData.ownedMats=[]; group.userData.onWheels=[];
     veh._modGroup=group;
     veh.group.add(group);
     var s=veh.spec, W=s.W||1.8, L=s.L||4.5, wb=s.wb||L*0.58, wr=s.wr||0.33, tail=s.tail||0.9, kit=!!s.kit, sill=s.sill||0.12, wingZ=s.wingZ!==undefined?s.wingZ:-L/2+0.30;
@@ -15163,20 +15595,29 @@ var LoopSystem=(function(){
       var camberRad=(catalogFind(CAMBERS,m.camber)||CAMBERS[0]).deg*Math.PI/180;
       [1,-1].forEach(function(side){
         [wb/2,-wb/2].forEach(function(wz){
-          var wx=side*(W/2+(kit?-0.010:0.012));
+          /* a car with loose wheels (CarRigSystem) wears them on
+             the hub, where they steer and turn; the hub already
+             leans with the camber */
+          var hub=CarRigSystem.corner(veh,side>0,wz>0), to=hub?new THREE.Group():group, lean=hub?0:side*camberRad;
+          var wx=hub?side*(W/2+(kit?-0.010:0.012))-hub.x:side*(W/2+(kit?-0.010:0.012)), wy=hub?0:wr, wzz=hub?0:wz;
+          if(hub&&wx*side<0.07) wx=side*0.07;
+          if(hub){ to.userData.modPart=true; hub.spin.add(to); group.userData.onWheels.push(to); }
           var ring=part(new THREE.TorusGeometry(wr*0.60,tube,10,28),
-            m.wheelStyle==='track'?accentMat:wheelMat,wx,wr,wz,0,Math.PI/2,0);
-          ring.rotation.order='ZYX'; ring.rotation.z=side*camberRad;
-          var cap=part(new THREE.CylinderGeometry(0.055,0.055,0.03,14),wheelMat,wx+side*0.008,wr,wz,0,0,Math.PI/2);
-          cap.rotation.order='ZYX'; cap.rotation.z=Math.PI/2+side*camberRad;
+            m.wheelStyle==='track'?accentMat:wheelMat,wx,wy,wzz,0,Math.PI/2,0);
+          ring.rotation.order='ZYX'; ring.rotation.z=lean;
+          var cap=part(new THREE.CylinderGeometry(0.055,0.055,0.03,14),wheelMat,wx+side*0.008,wy,wzz,0,0,Math.PI/2);
+          cap.rotation.order='ZYX'; cap.rotation.z=Math.PI/2+lean;
+          var bits=[ring,cap];
           if(m.wheelStyle==='drift'||m.wheelStyle==='track'){
             for(var i=0;i<5;i++){
-              var spoke=pbox(0.018,wr*1.08,m.wheelStyle==='drift'?0.055:0.04,wheelMat,wx,wr,wz);
+              var spoke=pbox(0.018,wr*1.08,m.wheelStyle==='drift'?0.055:0.04,wheelMat,wx,wy,wzz);
               spoke.rotation.order='ZXY';
-              spoke.rotation.z=side*camberRad;
+              spoke.rotation.z=lean;
               spoke.rotation.x=i*Math.PI/5;
+              bits.push(spoke);
             }
           }
+          if(hub){ bits.forEach(function(q){ to.add(q); }); mergeModMeshes(to); }
         });
       });
     }
@@ -15223,6 +15664,7 @@ var LoopSystem=(function(){
       if(steer&&steer!==veh.group) steer.rotation.z=(steer.userData.baseCamber||0)+(steer.position.x>=0?1:-1)*camberRad;
     });
     if(buildModGroup(veh,m)) renderer.shadowMap.needsUpdate=true;
+    if(!(DriveSystem.driving&&DriveSystem.veh===veh)) CarRigSystem.rest(veh); // lowered: the body comes down, the wheels stay on the floor
   }
   function applyAllMods(){
     for(var i=0;i<cars.length;i++) applyMods(cars[i]);
@@ -15628,7 +16070,7 @@ var LoopSystem=(function(){
       var vm=modFor(DriveSystem.veh.spec.id);
       /* the pilot's drop is in its generated suspension, not the group */
       DriveSystem.veh.group.position.y=(DriveSystem.veh.spec.id==='hero'&&DriveSystem.veh._vg)
-        ?0:-(catalogFind(RIDE_HEIGHTS,vm.rideHeight)||RIDE_HEIGHTS[0]).drop;
+        ?0:-(catalogFind(RIDE_HEIGHTS,vm.rideHeight)||RIDE_HEIGHTS[0]).drop+(DriveSystem.veh._rig?DriveSystem.veh._rig.heave:0);
     }
     /* GLB bodies land after the save loads — re-scan every few
        seconds so a bought paint or rim colour still finds the
@@ -15713,6 +16155,7 @@ var LoopSystem=(function(){
   refreshHUD();
   return {
     update:update, perfFor:perfFor, onBusted:onBusted, mapBlips:mapBlips,
+    refit:function(veh){ veh._modSig=null; applyMods(veh); }, // the car's wheels have come loose (CarRigSystem): hang the bolt-on rims on them
     addRep:function(n){ rep+=n; save(); refreshHUD(); SfxSystem.play('repUp',{v:0.6}); }, // 1b: big drift chains earn rep
     openPanel:openPanel, closePanel:closePanel, togglePanel:togglePanel,
     startDelivery:startDelivery, startRace:startRace, startPhoto:startPhoto,
@@ -16246,7 +16689,7 @@ var AddictSystem=(function(){
   });
 
   /* ---------- stunt ramps (batch 2 #5) ---------- */
-  var RAMP_LEN=7.5, RAMP_H=2.0, RAMP_W=4.6;
+  var RAMP_LEN=7.5, RAMP_H=2.0, RAMP_W=4.6, ride={y:0,v:0,p:0,land:false}; // ride: the slope the driven car stands on
   var rampAngle=Math.atan2(RAMP_H,RAMP_LEN);
   /* [x,z,dirX,dirZ] — start point is the foot of the ramp */
   var RAMP_SPOTS=[
@@ -16507,14 +16950,14 @@ var AddictSystem=(function(){
 
     /* --- ramps + air time --- */
     if(driving){
-      var veh2=DriveSystem.veh, gp3=veh2.group.position;
+      var veh2=DriveSystem.veh, gp3=veh2.group.position, hwb=(veh2.spec.wb||2.6)/2;
       if(air){
         air.t+=dt; air.vy-=13.5*dt; air.y+=air.vy*dt;
         if(air.y>air.peak) air.peak=air.y;
-        veh2.group.position.y=air.y;
+        veh2.group.position.y=Math.max(0,air.y);
         veh2.group.rotation.x=clamp(-air.vy*0.045,-0.38,0.30);
-        camera.position.y+=air.y*0.45;
-        if(air.y<=0){
+        camera.position.y+=Math.max(0,air.y)*0.45;
+        if(air.y<=hwb*Math.abs(Math.sin(veh2.group.rotation.x))){ // whichever axle hangs lower touches first
           var dist=Math.hypot(gp3.x-air.sx,gp3.z-air.sz);
           var sketchy=Math.abs(DriveSystem.slipDeg)>38;
           var base=10+air.t*26+dist*1.1;
@@ -16528,10 +16971,14 @@ var AddictSystem=(function(){
           if(sketchy) SfxSystem.play('scrape',{v:0.8});
           cEvent('air4',air.t); cEvent('jump2',1);
           if(air.t>save.bestAir){ save.bestAir=Math.round(air.t*100)/100; persist(); }
-          veh2.group.position.y=0; veh2.group.rotation.x=0;
+          ride.p=veh2.group.rotation.x; ride.y=Math.max(0,air.y); ride.v=0; ride.land=true; // ...and the other end comes down after it
           air=null;
         }
       }else{
+        /* the slope under the car. Each axle stands on it where it
+           is, so the nose climbs first and the tail follows, and a
+           car that stops up there stays up there */
+        var facing=0, rideY=0, rideP=0, upT=5;
         for(var ri=0;ri<ramps.length;ri++){
           var rp=ramps[ri];
           if(rp.cool>0) rp.cool-=dt;
@@ -16541,23 +16988,35 @@ var AddictSystem=(function(){
           var v=-rx*rp.dz+rz*rp.dx;         // across the ramp
           if(Math.abs(v)>RAMP_W/2+0.3) continue;
           var dirSpeed=(DriveSystem.phys?DriveSystem.phys.vx*rp.dx+DriveSystem.phys.vz*rp.dz:0);
-          if(u>0&&u<RAMP_LEN&&dirSpeed>1){
-            /* climbing the slope — ride the surface up */
-            veh2.group.position.y=RAMP_H*(u/RAMP_LEN);
-            veh2.group.rotation.x=-rampAngle*0.85;
+          if(u>-hwb&&u<RAMP_LEN&&(dirSpeed>1||ride.y>0.1)){
+            facing=Math.sin(DriveSystem.heading)*rp.dx+Math.cos(DriveSystem.heading)*rp.dz;
+            var hF=Math.max(0,u+hwb*facing)*RAMP_H/RAMP_LEN, hR=Math.max(0,u-hwb*facing)*RAMP_H/RAMP_LEN;
+            rideY=(hF+hR)/2; rideP=-Math.atan2(hF-hR,2*hwb); upT+=Math.abs(dirSpeed)*0.4;
           }
           if(u>=RAMP_LEN-1.4&&u<RAMP_LEN+1.2&&dirSpeed>7&&rp.cool<=0){
             rp.cool=2.5;
-            air={t:0,vy:dirSpeed*Math.sin(rampAngle)*1.05+1.4,y:RAMP_H,sx:gp3.x,sz:gp3.z,peak:RAMP_H};
-            veh2.group.position.y=air.y;
+            var liftY=ride.y>0.8?ride.y:RAMP_H;
+            air={t:0,vy:dirSpeed*Math.sin(rampAngle)*1.05+1.9,y:liftY,sx:gp3.x,sz:gp3.z,peak:liftY};
+            ride.y=ride.v=ride.p=0; ride.land=false; rideY=rideP=0;
+            veh2.group.position.y=air.y; veh2.group.rotation.x=clamp(-air.vy*0.045,-0.38,0.30);
             toast('Airborne!',1100);
             SfxSystem.play('launch',{v:0.8});
             whooshStart(); setTimeout(whooshStop,650);
             break;
           }
         }
+        if(ride.land){
+          ride.p*=Math.exp(-dt*9); if(Math.abs(ride.p)<0.004){ ride.p=0; ride.land=false; }
+          ride.y=hwb*Math.abs(Math.sin(ride.p));
+        }
+        else if(rideY>0){ ride.v=0; ride.y+=clamp(rideY-ride.y,-upT*dt,upT*dt); ride.p+=clamp(rideP-ride.p,-4*dt,4*dt); }
+        else if(ride.y>0||ride.p){ ride.v-=13.5*dt; ride.y=Math.max(0,ride.y+ride.v*dt); ride.p*=Math.exp(-dt*9); if(Math.abs(ride.p)<0.002) ride.p=0; }
+        if(!air&&(ride.y>0||ride.p)){
+          veh2.group.position.y+=ride.y; veh2.group.rotation.x+=ride.p; // on top of the springs' own pose
+          camera.position.y+=ride.y*0.45;
+        }
       }
-    }else if(air){ air=null; }
+    }else{ air=null; ride.y=ride.v=ride.p=0; ride.land=false; }
 
     /* --- speed + evade contracts (polled) --- */
     if(driving&&speed*3.6>(save.contractProg.speed||0)+1) cEvent('speed',speed*3.6,true);
@@ -16701,6 +17160,8 @@ var AddictSystem=(function(){
   return {
     update:update,
     boosting:function(){ return burning; },
+    airborne:function(){ return !!air; }, // off a ramp: the tyres have nothing to push against
+    slope:function(){ return ride; },
     rivalBody:function(){ return rival; },
     startRivalRace:startRivalRace,
     state:function(){ return {
@@ -16723,8 +17184,8 @@ window.__ADDICT__=AddictSystem; // headless verification hook, same spirit as __
    The late-2000s open-world feel layer, all original: three
    generative radio stations (synthwave / funk / chill — patterns
    written for this game, no licensed music, no borrowed names),
-   a night clock that deepens the dusk grade as the evening runs
-   18:42 -> 02:42, and a phone panel in the carbon/amber HUD style
+   a clock that runs the full day (WeatherSystem paints the sky from
+   it), and a phone panel in the carbon/amber HUD style
    (clock, cash, rep, heat, radio, character). Radio plays only
    while driving, cycles with R / the RADIO touch button / the
    phone, and remembers its station in the save store. The clock
@@ -16886,8 +17347,9 @@ var RadioSystem=(function(){
 window.__RADIO__=RadioSystem; // headless verification hook
 
 /* ================= DAY/NIGHT + WEATHER (WeatherSystem) =================
-   Collin's spec: the clock runs a full day — sunrise ~6:00 AM,
-   sundown ~7:45 PM, smooth dawn/dusk, night stays night-dark.
+   Collin's spec: the clock runs a full day, and it is night from
+   6:00 PM to 7:30 AM — dark for the whole of it, with a smooth
+   dusk before and dawn after. Night stays night-dark.
    Weather is weighted and re-rolled every few in-game hours with
    smooth transitions: cloudy + sprinkling 60%, lightning + heavy
    rain 15%, foggy 12.5%, sunny 12.5% (he doesn't like clear sunny
@@ -16971,14 +17433,19 @@ var WeatherSystem=(function(){
     if(typeof skyGroup==='undefined'||!skyGroup||rainbow.parent) return;
     skyGroup.add(rainbow);
   }
-  /* ---- day curve: sunrise 6:00, sunset 19:45 ---- */
+  /* ---- the two ends of the night, in hours on the game clock. It is
+     fully dark from NIGHT_ON to NIGHT_OFF; TWILIGHT is how long before
+     that the sun sets, and how long after it comes up (17:12 and 8:18).
+     Everything that knows about day and night is drawn from these. ---- */
+  var NIGHT_ON=18, NIGHT_OFF=7.5, TWILIGHT=0.8;
+  var SUNSET=NIGHT_ON-TWILIGHT, SUNRISE=NIGHT_OFF+TWILIGHT, DAY_H=SUNSET-SUNRISE, NIGHT_H=24-DAY_H;
   function dayCurve(mins){
     var h=mins/60;
     /* sun elevation proxy: sine across the daylight span */
-    var span=19.75-6.0, u=(h-6.0)/span;
+    var u=(h-SUNRISE)/DAY_H;
     var elev=(u>0&&u<1)?Math.sin(u*Math.PI):0;
     /* dawn/dusk glow peaks near the horizon crossings */
-    var glow=Math.max(0,1-Math.abs(h-6.0)/1.1)+Math.max(0,1-Math.abs(h-19.75)/1.1);
+    var glow=Math.max(0,1-Math.abs(h-SUNRISE)/1.1)+Math.max(0,1-Math.abs(h-SUNSET)/1.1);
     glow=Math.min(1,glow);
     var day=Math.min(1,elev*2.0);           // full day well before noon
     return {elev:elev,day:day,glow:glow,u:u};
@@ -16989,9 +17456,9 @@ var WeatherSystem=(function(){
   /* sun height, signed and continuous: +1 solar noon, 0 on the
      horizon, -1 the middle of the night */
   function sunHeight(mins){
-    var h=mins/60, u=(h-6.0)/13.75;
+    var h=mins/60, u=(h-SUNRISE)/DAY_H;
     if(u>=0&&u<=1) return Math.sin(u*Math.PI);
-    var n=(h>19.75?h-19.75:h+4.25)/10.25; // 0 at sunset .. 1 at sunrise
+    var n=(h>SUNSET?h-SUNSET:h+24-SUNSET)/NIGHT_H; // 0 at sunset .. 1 at sunrise
     return -Math.sin(n*Math.PI);
   }
   /* ---- one row per sun height. Everything outside reads this. ---- */
@@ -17113,9 +17580,9 @@ var WeatherSystem=(function(){
   function aimSun(mins,px,pz,dt){
     /* the sun crosses the south sky; its angle moves in small fixed
        steps so shadows hold still between them */
-    var h=mins/60, u=Math.round((h-6.0)/13.75*320)/320, s=L.s;
+    var h=mins/60, u=Math.round((h-SUNRISE)/DAY_H*320)/320, s=L.s;
     var az=Math.PI*(0.08+0.84*clamp01(u));
-    _dir.set(Math.cos(az)*60,sunHeight((u*13.75+6)*60)*55,-34).normalize();
+    _dir.set(Math.cos(az)*60,sunHeight((u*DAY_H+SUNRISE)*60)*55,-34).normalize();
     if(skyU) skyU.uSunDir.value.copy(_dir);
     var moonUp=s<-0.05;
     if(moonUp&&skyU) _dir.copy(skyU.uMoonDir.value);
@@ -18679,7 +19146,7 @@ try{ ConsoleUI=(function(){
     +'<div class="carRow"><span class="bayNo">Town</span><span class="carName">The Borough Outside</span><span class="carTag">open streets</span></div>';
   var CONTROLS='<h3>Controls</h3>'
     +'<div class="ctlRow"><b>WASD / Stick</b><span>Walk · drive</span></div>'
-    +'<div class="ctlRow"><b>Space / Drift</b><span>Handbrake — break the back loose, counter-steer to hold the slide</span></div>'
+    +'<div class="ctlRow"><b>Space / Drift</b><span>Handbrake — tap it to kick the back out, steer into the slide to hold it</span></div>'
     +'<div class="ctlRow"><b>Gas + Brake</b><span>Touch pedals while driving; steer buttons bottom-left</span></div>'
     +'<div class="ctlRow"><b>Mouse / Drag</b><span>Look around</span></div>'
     +'<div class="ctlRow"><b>E / Interact</b><span>Use · get in &amp; out of cars</span></div>'
@@ -18694,7 +19161,7 @@ try{ ConsoleUI=(function(){
     +'<div class="ctlRow"><b>Drag the view</b><span>Look around, or use <svg class="ic"><use href="#iL"/></svg> <svg class="ic"><use href="#iR"/></svg> to turn</span></div>'
     +'<div class="ctlRow"><b>Blue drop</b><span>Bottom right: it names what you can do here. Doors, cars, jobs, lights</span></div>'
     +'<div class="ctlRow"><b>Gas, Brake</b><span>Pedals; steer with <svg class="ic"><use href="#iL"/></svg> <svg class="ic"><use href="#iR"/></svg> on the left</span></div>'
-    +'<div class="ctlRow"><b>Drift</b><span>Handbrake: break the back loose, then steer against the slide to hold it</span></div>'
+    +'<div class="ctlRow"><b>Drift</b><span>Handbrake: tap it to kick the back out, steer into the slide to hold it, let go to straighten</span></div>'
     +'<div class="ctlRow"><b>Boost</b><span>Burns nitro. Drifts, jumps and near misses fill it up</span></div>'
     +'<div class="ctlRow"><b>Gas stations</b><span>Stop beside a pump on Main Street or the Northside corner to fill up or repair</span></div>'
     +'<div class="ctlRow"><b>Phone</b><span>Cash, record, radio, picture quality and what you carry</span></div>'
@@ -19219,6 +19686,7 @@ function step(dt,t){
   SimulationSystem.guard('apt-lux',function(){ ApartmentLux.update(dt,t); }); // v69: fans, fish, fireplace, vacuum — apartment only
   if(!cosmeticSkip) SimulationSystem.guard('cool',function(){ CoolSystem.update(cosmeticDt,t); }); // fireflies, meteors, emotes, birds, near-miss, backfire
   SimulationSystem.guard('addict',function(){ AddictSystem.update(dt,t); }); // nitro, crates, combo, rival, ramps, contracts
+  if(drivingNow&&DriveSystem.veh) SimulationSystem.guard('car-rig',function(){ CarRigSystem.pose(DriveSystem.veh,AddictSystem.airborne(),AddictSystem.slope()); }); // body leans, wheels stay on the road
   SimulationSystem.guard('radio',function(){ RadioSystem.update(dt); }); // original stations, night clock, phone
   SimulationSystem.guard('weather',function(){ WeatherSystem.update(dt,t); }); // day/night + weather
   SimulationSystem.guard('street-light',function(){ StreetLightSystem.update(dt); }); // lamps, headlights, wet reflections
@@ -19747,12 +20215,18 @@ var RemasterSystem=(function(){
      lazily the first time a bed is actually audible. */
   function mkAmb(name){ var a=new Audio(); a.loop=true; a.volume=0; a.preload='none'; a.dataset.src=BASE+name+'.mp3'; return a; }
   var ambCity=mkAmb('amb-city-night'), ambGarage=mkAmb('amb-garage');
-  var ambRainL=mkAmb('amb-rain-light'), ambRainH=mkAmb('amb-rain-heavy');
+  /* rain, softer than it was. An iPhone ignores a.volume and plays
+     every bed as loud as it was recorded, so the quieter mix is in
+     the recordings themselves (-6 dB); the volumes further down only
+     trim the rest on devices that listen to them. */
+  var ambRainL=mkAmb('amb-rain-light-soft'), ambRainH=mkAmb('amb-rain-heavy-soft');
   var ambFair=mkAmb('amb-fair');
   var wasDriving=false, lastMoney=-1, thunderCd=20;
   function playSafe(a){ if(a&&!a.src&&a.dataset&&a.dataset.src) a.src=a.dataset.src; if(a&&a.paused){ var p=a.play(); if(p&&p.catch)p.catch(function(){}); } }
   function setVol(a,v){ if(!a) return; a.volume=Math.max(0,Math.min(1,v));
     if(v>0.005) playSafe(a); else if(!a.paused) a.pause(); }
+  /* the same, but drifting there over a few seconds */
+  function easeVol(a,v){ var n=a._v||0; n+=Math.max(-0.10,Math.min(0.08,v-n)); a._v=n; setVol(a,n); }
   function sfx(name,vol){ if(MUTED||!started) return;
     var a=mkAudio(name,false,vol||0.7); playSafe(a); }
   function audioTick(){
@@ -19807,8 +20281,8 @@ var RemasterSystem=(function(){
     try{ var ws=WeatherSystem.state(); rain=ws.rain; weather=ws.weather; }catch(e){}
     setVol(ambGarage,indoors?0.35:0);
     setVol(ambCity,indoors?0:0.30);
-    setVol(ambRainL,(!indoors&&rain>0.05&&rain<0.6)?0.4:0);
-    setVol(ambRainH,(!indoors&&rain>=0.6)?0.5:0);
+    easeVol(ambRainL,(!indoors&&rain>0.05&&rain<0.6)?0.44:0);
+    easeVol(ambRainH,(!indoors&&rain>=0.6)?0.56:0);
     var nearFair=(typeof player!=='undefined'&&player.z>104&&player.z<140&&Math.abs(player.x)<60);
     setVol(ambFair,(!indoors&&nearFair)?0.22:0);
     thunderCd-=0.5;
