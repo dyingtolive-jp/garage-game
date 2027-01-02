@@ -2172,6 +2172,10 @@ window.__SFX__=SfxSystem; // headless verification hook, same spirit as __GTA__
      EngineSound.update(dt)  once per frame: everything that turns
    All of it is Web Audio, so the mix also holds on an iPhone, which
    ignores the volume of an <audio> element. */
+/* a car bought from the shop goes by its own name (blank1, blank2…),
+   but it is still a van or a pickup underneath: this is what its
+   engine and its handling are picked by */
+function carKind(spec){ return spec.kind||spec.id; }
 var EngineSound=(function(){
   var DIR='assets/engines/', HALF=Math.PI/2;
   /* as loud as the radio when it is flat out. Where <audio> has a
@@ -2381,7 +2385,7 @@ var EngineSound=(function(){
      in for it: whoever drives does not need to know. */
   function start(spec,veh,running,kit){
     var ac=audio(); if(!ac) return null;
-    var b=want(spec.id), S=SHEET[b.id], X=EXTRA[b.id]||{}, e=null, old=null, over=false, age=0, catchAt=0, waited=0, oldT=0;
+    var id=carKind(spec), b=want(id), S=SHEET[b.id], X=EXTRA[b.id]||{}, e=null, old=null, over=false, age=0, catchAt=0, waited=0, oldT=0;
     var cur=null, spark=true, cut=1, s={gas:0,shiftT:0,shiftDir:0,shifts:0,limiter:false,speed:0}, rev=S.idle, gasT=0, blipT=2.2+Math.random()*1.5, v={bank:b};
     function ready(dt){
       if(e) return true;
@@ -2389,8 +2393,8 @@ var EngineSound=(function(){
         e=engine(ac,b,kit); if(old){ old.stop(); old=null; running=true; }
         age=0; catchAt=running?0:e.crank(); if(!b.crank) running=true; return true;
       }
-      waited+=dt; if(b.state==='bad') b=v.bank=want(spec.id);
-      if(!old&&spec.id!=='prius'&&(waited>2.5||b.state==='bad')) old=engineSynth(spec);
+      waited+=dt; if(b.state==='bad') b=v.bank=want(id);
+      if(!old&&id!=='prius'&&(waited>2.5||b.state==='bad')) old=engineSynth(spec);
       return false;
     }
     function far(){ // left running on its own, it stays behind when you walk off
@@ -2429,7 +2433,7 @@ var EngineSound=(function(){
   function whisper(ac){
     var best=null, bd=5.5, g, d;
     PROX.cars.forEach(function(c){ g=c.group.position; d=Math.hypot(g.x-PROX.player.x,g.z-PROX.player.z); if(d<bd&&!c.engineOn){ bd=d; best=c; } });
-    var b=best&&PROX.isStarted()?want(best.spec.id):null;
+    var b=best&&PROX.isStarted()?want(carKind(best.spec)):null;
     if(bd>3.6||!b||b.state!=='ready') best=null;
     if(near&&near.car!==best){ hush(ac,near.g,near.s,0.12); near=null; }
     if(!best) return;
@@ -2439,7 +2443,7 @@ var EngineSound=(function(){
   var TOPS=[4.4,8.6,14,21,32]; // m/s: where a car in traffic changes up
   function passing(ac,dt){
     var ear=PROX.ear(), list=[], i, j, c, q, r, t=ac.currentTime;
-    PROX.each(function(veh,loud){ var type=PASS[veh.spec.id]?veh.spec.id:(veh.spec.id==='prius'?'':'sedan'); if(!type||veh.group.visible===false||!(Math.abs(veh.speed)>0.3)) return;
+    PROX.each(function(veh,loud){ var type=carKind(veh.spec); type=PASS[type]?type:(type==='prius'?'':'sedan'); if(!type||veh.group.visible===false||!(Math.abs(veh.speed)>0.3)) return;
       var g=veh.group.position, d=Math.hypot(g.x-ear.x,g.z-ear.z); if(d<34) list.push({veh:veh,d:d/loud,type:type,loud:loud}); });
     if(!list.length&&!slots.length) return;
     list.sort(function(a,b){ return a.d-b.d; }); list.length=Math.min(2,list.length);
@@ -2454,7 +2458,7 @@ var EngineSound=(function(){
       for(j=0;j<TOPS.length-1&&v>TOPS[j];j++);
       r=Math.max(q.S.idle*1.2,q.S.red*(0.17+0.33*v/TOPS[j])); q.rev+=(r-q.rev)*(q.rev?Math.min(1,dt*7):1);
       q.s.playbackRate.setTargetAtTime(q.rev/q.rpm/(1-q.near/343),t,0.06); // higher as it comes, lower once it is past
-      q.g.gain.setTargetAtTime(q.loud*(0.45+0.55*q.gas)/(1+(d/5.5)*(d/5.5)),t,0.07);
+      q.g.gain.setTargetAtTime(Math.min(0.9,1.6*q.loud*(0.45+0.55*q.gas)/(1+(d/5.5)*(d/5.5))),t,0.07);
       q.f.frequency.setTargetAtTime(700+9000/(1+(d/8)*(d/8)),t,0.08);
       if(q.p) q.p.pan.setTargetAtTime(lim((dx*ear.rx+dz*ear.rz)/Math.max(3,d),-1,1)*0.75,t,0.08);
     }
@@ -2922,6 +2926,25 @@ function makeTex(w,h,draw){
   var c=document.createElement('canvas'); c.width=w; c.height=h;
   draw(c.getContext('2d'),w,h);
   var t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()||4); return t;
+}
+/* the glow on a car's headlights: a soft flare sitting on the glass.
+   It was a bare white rectangle hanging up to half a metre in front
+   of the car, and the nights are long now. The materials go into
+   car.glowMats, and whoever switches the lights sets their opacity */
+var lampFlareTex=null;
+function lampFlares(car,g,x,y,z){
+  if(!lampFlareTex) lampFlareTex=makeTex(128,64,function(c,w,h){
+    c.translate(w/2,h/2); c.scale(2,1);
+    var r=c.createRadialGradient(0,0,0,0,0,h/2);
+    [[0,1],[0.16,0.92],[0.34,0.42],[0.6,0.13],[1,0]].forEach(function(s){ r.addColorStop(s[0],'rgba(255,255,255,'+s[1]+')'); });
+    c.fillStyle=r; c.fillRect(-w/4,-h/2,w/2,h);
+  });
+  [-1,1].forEach(function(sd){
+    var gm=new THREE.MeshBasicMaterial({map:lampFlareTex,color:0xd6e6ff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
+    var quad=new THREE.Mesh(new THREE.PlaneGeometry(0.84,0.42),gm);
+    quad.position.set(sd*x,y,z); quad.renderOrder=6; g.add(quad);
+    car.glowMats.push(gm);
+  });
 }
 /* gloss-white tiles with aqua bays, a lime walkway line and a numbered
    gel button at the foot of every bay */
@@ -4427,14 +4450,9 @@ function buildRealCar(spec){
           } else if(m.envMapIntensity<0.85) m.envMapIntensity=0.85;
         });
       });
-      // headlight glow quads that fade in with the lights toggle
+      // headlight glow that fades in with the lights toggle
       var glowY=spec.glowY||0.6, glowX=spec.glowX||0.58;
-      [-1,1].forEach(function(sd){
-        var gm=new THREE.MeshBasicMaterial({color:0xd6e6ff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
-        var quad=new THREE.Mesh(new THREE.PlaneGeometry(0.36,0.14),gm);
-        quad.position.set(sd*glowX,glowY,spec.L/2-0.02); quad.renderOrder=6; g.add(quad);
-        car.glowMats.push(gm);
-      });
+      lampFlares(car,g,glowX,glowY,spec.glowZ||spec.L/2-0.02);
       renderer.shadowMap.needsUpdate=true;
     },undefined,fallback); };
     // the meshopt decoder compiles its wasm async — loading before it is
@@ -4553,14 +4571,9 @@ function buildGLBCar(spec){
           });
         }
       });
-      // headlight glow quads that fade in with the lights toggle
+      // headlight glow that fades in with the lights toggle
       var glowY=spec.glowY||(spec.id==='lambo'?0.58:0.62), glowX=spec.glowX||(spec.id==='lambo'?0.68:0.58);
-      [-1,1].forEach(function(sd){
-        var gm=new THREE.MeshBasicMaterial({color:0xd6e6ff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
-        var quad=new THREE.Mesh(new THREE.PlaneGeometry(0.36,0.14),gm);
-        quad.position.set(sd*glowX,glowY,spec.L/2-0.02); quad.renderOrder=6; g.add(quad);
-        car.glowMats.push(gm);
-      });
+      lampFlares(car,g,glowX,glowY,spec.glowZ||spec.L/2-0.02);
       renderer.shadowMap.needsUpdate=true;
     },undefined,fallback); };
     if(window.MeshoptDecoder&&window.MeshoptDecoder.ready) window.MeshoptDecoder.ready.then(startLoad,startLoad);
@@ -4735,28 +4748,25 @@ function buildHeroCar(spec){
     car.spinWheels=fb.spinWheels; car.wheelFL=fb.wheelFL; car.wheelFR=fb.wheelFR;
     return car;
   }
-  [-1,1].forEach(function(sd){
-    var gm=new THREE.MeshBasicMaterial({color:0xd6e6ff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
-    var quad=new THREE.Mesh(new THREE.PlaneGeometry(0.36,0.14),gm);
-    quad.position.set(sd*0.62,0.68,spec.L/2-0.02); quad.renderOrder=6; g.add(quad);
-    car.glowMats.push(gm);
-  });
+  lampFlares(car,g,0.60,0.66,spec.L/2);
   return car;
 }
 var cars=CAR_SPECS.map(function(spec){
   if(spec.id==='hero') return buildHeroCar(spec);
   if(spec.id==='lambo'){
+    spec.glowX=0.69; spec.glowY=0.56; spec.glowZ=1.93;
     spec.glb='assets/lambo.glb'; spec.fitLen=spec.L;
     return buildGLBCar(spec);
   }
   if(spec.id==='s15'){
-    spec.glb='assets/s15.glb'; spec.fitLen=spec.L; spec.glowX=0.6; spec.glowY=0.6;
+    spec.glb='assets/s15.glb'; spec.fitLen=spec.L; spec.glowX=0.6; spec.glowY=0.58; spec.glowZ=1.90;
+    spec.arch={front:0.004,rear:0.016,tuck:0.034}; // this kit already sits on its tyres: how far they can go up before they come through the wings (CarRigSystem)
     return buildGLBCar(spec);
   }
   if(spec.id==='civic'){
     spec.glb='assets/civic.glb';
     spec.fitLen=spec.L;
-    spec.glowX=0.56; spec.glowY=0.6; // the EK file already faces +Z (headlights to the aisle)
+    spec.glowX=0.60; spec.glowY=0.63; spec.glowZ=2.08; // the EK file already faces +Z (headlights to the aisle)
     return buildRealCar(spec);
   }
   return buildCar(spec); // procedural fallback if a GLB ever fails to load
@@ -10693,6 +10703,15 @@ var TrafficSystem=(function(){
       var dx=wp[0]-gp.x, dz=wp[1]-gp.z, dist=Math.sqrt(dx*dx+dz*dz);
       if(dist<2.4){ p.wp=(p.wp+1)%p.loop.length; wp=p.loop[p.wp]; dx=wp[0]-gp.x; dz=wp[1]-gp.z; }
       var want=Math.atan2(dx,dz), turn=angWrap(want-p.heading);
+      /* Ghost stands at the kerb half in this lane. Nobody moved over for
+         him: two seconds into every game the first Prius shoved his car down
+         the street and left it in the middle of the crossing. */
+      var gh=(typeof AddictSystem!=='undefined'&&AddictSystem.rivalBody)?AddictSystem.rivalBody():null;
+      if(gh&&gh.state==='parked'){
+        var ghx=gh.group.position.x-gp.x, ghz=gh.group.position.z-gp.z, gsx=Math.sin(p.heading), gcz=Math.cos(p.heading);
+        var gf=ghx*gsx+ghz*gcz, gl=ghx*gcz-ghz*gsx, room=2.3-Math.abs(gl);
+        if(gf>-5&&gf<14&&room>0) turn-=(gl>0?1:-1)*Math.min(0.3,room*0.35);
+      }
       var cruise=Math.abs(turn)>0.45?p.cruise*0.45:p.cruise; // Slice 3: each car keeps its own pace
       var fx=Math.sin(p.heading), fz=Math.cos(p.heading), blocked=false, hardBlock=false, blockers=null;
       // yield: the player on foot (this is what lets him walk up
@@ -11689,7 +11708,7 @@ var DriftPhysics=(function(){
     var burn=hb&&gas>0.5&&v<3.6;                            // both pedals: a burnout
     var backing=reversing||(vf<-0.4&&gas<0.05), D;
     if(backing){                                            // reverse: one short gear, and the engine is heard doing it
-      D=reversing&&vf>-6.5?-6.4*Math.min(1.15,tune.accel/c.pull)*foot:(vf<-0.2?1.2:0);
+      D=reversing&&vf>-6.5?-6.4*Math.min(1.15,tune.accel/c.pull)*foot:(vf<-0.2?1.8:0);
       s.gear=-1; s.shiftT=0; s.load=0.45*foot; s.limiter=false;
       s.rev+=((c.box?c.idle+(0.52*c.red-c.idle)*sat(-vf/8+0.2*foot):0)-s.rev)*Math.min(1,h*9);
     } else D=engine(s,c,tune,Math.abs(vf)*(1+0.35*s.spin)+s.spin*2.6,Math.abs(vf),gas,h,hb&&!burn,aSlip>14&&s.loose>0.3);
@@ -11813,8 +11832,9 @@ var DriftPhysics=(function(){
     /* in a drift the tail is driven round, not dragged to a stop */
     if(k>0.25&&gas>0.15&&aSlip>10&&v>4&&!hb){ var feed=(1.5+2.9*tune.power)*gas*k*(1-0.72*c.drive)*sat(1-v/(tune.top*0.92)); vf+=feed*(vf/v)*h; vl+=feed*(vl/v)*h; }
     if(gas<0.02&&!reversing&&vf*vf+vl*vl<0.03){ vf=0; vl*=0.8; r*=0.8; }
-    var vMax=tune.top*1.04; if(vf>vMax) vf+=(vMax-vf)*Math.min(1,h*3);
+    var vMax=tune.top*1.04; if(vf>vMax) vf-=Math.min((vf-vMax)*3,2.4)*h;       // over the top (nitro spent, tank dry, engine hurt): it rolls off, it does not hit a wall
     if(vf<-6.5) vf+=(-6.5-vf)*Math.min(1,h*4);
+    if(gas<0.04&&foot<0.1&&!hb){ var crawl=0.9*(1-ease(1.5,2.6,Math.abs(vf)))*h; vf=Math.abs(vf)<=crawl?0:vf-Math.sign(vf)*crawl; } // feet off at walking pace: it comes to rest, it does not creep on for half a minute
     s.vx=fx*vf+lx*vl; s.vz=fz*vf+lz*vl; s.yawRate=r;
     s.x+=s.vx*h; s.z+=s.vz*h; s.vf=vf; s.vl=vl;
     s.ax+=(ax-s.ax)*Math.min(1,h*10); s.ay+=(ay-s.ay)*Math.min(1,h*12);
@@ -11840,6 +11860,7 @@ var DriftPhysics=(function(){
       if(vw>12&&gas<0.04) wantP=1150;
       s.rev+=(wantP-s.rev)*Math.min(1,h*3.2); s.gear=1; s.load=gas; s.limiter=false;
       if(free) return 0;
+      if(gas<0.04) return vw>1.5?(s.vf>0?-0.95:0.95):0;      // off the gas a hybrid charges itself: you feel that as light braking
       return tune.accel*gas*Math.min(1,7.2/Math.max(vw,0.1))*fade(vw,tune);
     }
     var box=c.box, n=box.length, gt=tune.gearTop, g=s.gear<1?1:s.gear;
@@ -12070,7 +12091,7 @@ var DriftFX=(function(){
       var burnout=handbrake&&throttle>0.5&&s.speed<3.6;
       var intensity=burnout?0.85:Math.max(0,Math.min(1,(aSlip-10)/30))*Math.max(0,Math.min(1,s.speed/14));
       if(handbrake&&s.speed>5) intensity=Math.max(intensity,0.45);
-      var fwd=DriftPhysics.character(veh.spec.id).drive>0.9, spun=!burnout&&s.spin>0.22&&aSlip<13; // tyres lit up off the line
+      var fwd=DriftPhysics.character(carKind(veh.spec)).drive>0.9, spun=!burnout&&s.spin>0.22&&aSlip<13; // tyres lit up off the line
       if(spun) intensity=Math.max(intensity,s.spin*0.7);
       var tier=(typeof QualitySystem!=='undefined')?QualitySystem.tier:'balanced';
       /* smoke off the rear tires */
@@ -12117,14 +12138,14 @@ var DriftFX=(function(){
         var kmh=Math.round(s.speed*3.6);
         if(kmh!==lastKmh){ speedoNum.textContent=kmh; lastKmh=kmh;
           if(dialArc) dialArc.style.strokeDashoffset=(282.74*(1-Math.min(1,kmh/220))).toFixed(1); }
-        var box=DriftPhysics.character(veh.spec.id).box, still=Math.abs(s.vf)<0.4&&Math.abs(s.throttle)<0.1;
+        var box=DriftPhysics.character(carKind(veh.spec)).box, still=Math.abs(s.vf)<0.4&&Math.abs(s.throttle)<0.1;
         var gear=still?'N':(s.gear<0?'R':(box?String(s.gear):'D'));
         if(gear!==lastGear){
           if(lastGear&&(gear==='R'||lastGear==='R'||lastGear==='N')) SfxSystem.play('gearShift',{v:0.7});
           gearEl.textContent=gear; lastGear=gear;
         }
         if(revArc){                                         // the thin inner ring: how hard the engine is turning
-          var red=DriftPhysics.character(veh.spec.id).red, rv=Math.round(Math.min(1,s.rev/red)*200);
+          var red=DriftPhysics.character(carKind(veh.spec)).red, rv=Math.round(Math.min(1,s.rev/red)*200);
           if(rv!==lastRev){ lastRev=rv; revArc.style.strokeDashoffset=(254.5*(1-rv/200)).toFixed(1); }
           var hot=s.rev>red*0.955; if(hot!==lastHot){ lastHot=hot; speedoEl.classList.toggle('redline',hot); }
         }
@@ -12311,11 +12332,12 @@ var CarRigSystem=(function(){
   }
   /* wheels back on the road after the body has been moved: each
      hub is lifted or dropped by what the lean took from it */
-  function plant(rig,group,droop,slope){
+  function plant(rig,group,droop,slope,arch){
     var p=group.rotation.x-(slope?slope.p:0), r=group.rotation.z, cp=Math.cos(p), sp=Math.sin(p), cr=Math.cos(r), sr=Math.sin(r), gy=group.position.y-(slope?slope.y:0);
     if(rig.wheels) rig.wheels.forEach(function(w){
       var want=w.y-gy, have=(w.x*sr+w.y*cr)*cp-w.z*sp, d=(want-have)/(cp*cr);
-      w.steer.position.y=w.y+(droop?-0.05:Math.max(-0.11,Math.min(0.11,d)));
+      w.steer.position.y=w.y+(droop?-0.05:Math.max(-0.11,Math.min(arch?(w.front?arch.front:arch.rear):0.11,d)));
+      if(arch) w.steer.position.x=w.x-(w.x>0?1:-1)*Math.max(0,Math.min(arch.tuck,-gy)); // lowered: tucked in under the wings
     });
     if(droop){ rig.flat.forEach(function(f){ f.o.position.set(f.x,f.y-group.position.y,f.z); }); return; }
     _e.set(p,0,r,'YXZ'); _q.setFromEuler(_e).invert();
@@ -12341,14 +12363,14 @@ var CarRigSystem=(function(){
       if(rig.air&&!air){ rig.heaveV-=1.15; rig.pitchV+=0.35; }      // four wheels back on the ground
       rig.air=air;
       if(rig.gen){ if(rig.gen.setBodyPose) rig.gen.setBodyPose(air?0:-rig.roll,air?0:-rig.pitch,air?0:rig.heave); }
-      plant(rig,veh.group,air,slope);
+      plant(rig,veh.group,air,slope,veh.spec.arch);
     },
     /* parked again: level, wheels where they belong */
     rest:function(veh){
       var rig=veh._rig; if(!rig) return;
       rig.roll=rig.rollV=rig.pitch=rig.pitchV=rig.heave=rig.heaveV=0; rig.air=false;
       if(rig.gen&&rig.gen.setBodyPose) rig.gen.setBodyPose(0,0,0);
-      plant(rig,veh.group,false,null);
+      plant(rig,veh.group,false,null,veh.spec.arch);
     },
     /* the loose wheel on a given corner, for parts that bolt to it */
     corner:function(veh,left,front){
@@ -12398,7 +12420,7 @@ var DriveSystem={
   _anim:false,
   enter:function(veh){
     if(this.driving||this._anim||!veh) return;
-    EngineSound.want(veh.spec.id); // its sounds are here by the time he sits down
+    EngineSound.want(carKind(veh.spec)); // its sounds are here by the time he sits down
     /* getting in is a scene now: he walks to the door and
        slides into the seat before the wheel is his */
     if(typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.ready()&&typeof started!=='undefined'&&started){
@@ -12407,6 +12429,16 @@ var DriveSystem={
       return;
     }
     this._enterNow(veh);
+  },
+  /* headlights come on with the engine when it's dark out
+     (night, storm, fog); in daylight they stay off. Dusk can
+     come while you are driving: then they switch themselves */
+  _lamps:function(veh){
+    var darkOut=(typeof WeatherSystem==='undefined')||WeatherSystem.isDark();
+    veh._lightsOn=darkOut;
+    if(veh.headMat) veh.headMat.emissiveIntensity=darkOut?2.46:0.06;
+    if(veh.tailMat&&!Array.isArray(veh.tailMat)) veh.tailMat.emissiveIntensity=darkOut?1.85:0.35;
+    if(veh.glowMats) veh.glowMats.forEach(function(m){ m.opacity=darkOut?0.85:0; });
   },
   _enterNow:function(veh){
     if(this.driving||!veh) return;
@@ -12418,16 +12450,10 @@ var DriveSystem={
     CarRigSystem.ready(veh);
     this._dropCollider(veh);
     if(veh.spec.id!=='prius') veh.engineOn=true;
-    /* headlights come on with the engine when it's dark out
-       (night, storm, fog); in daylight they stay off */
-    var darkOut=(typeof WeatherSystem==='undefined')||WeatherSystem.isDark();
-    veh._lightsOn=darkOut;
-    if(veh.headMat) veh.headMat.emissiveIntensity=darkOut?2.46:0.06;
-    if(veh.tailMat&&!Array.isArray(veh.tailMat)) veh.tailMat.emissiveIntensity=darkOut?1.85:0.35;
-    if(veh.glowMats) veh.glowMats.forEach(function(m){ m.opacity=darkOut?0.85:0; });
+    this._lamps(veh);
     /* an engine that is already running - switched on in the shop, or
        taken from traffic - hands its voice over; the rest are started */
-    try{ this._audio=veh._audio||startEngineAudio({id:veh.spec.id,idleHz:veh.spec.idleHz||55,crankHz:veh.spec.crankHz||30},veh,veh.state==='stolen',LoopSystem.perfFor(veh.spec.id)); }
+    try{ this._audio=veh._audio||startEngineAudio({id:carKind(veh.spec),idleHz:veh.spec.idleHz||55,crankHz:veh.spec.crankHz||30},veh,veh.state==='stolen',LoopSystem.perfFor(veh.spec.id)); }
     catch(e){ this._audio=null; }
     veh._audio=null;
     player.x=veh.group.position.x; player.z=veh.group.position.z;
@@ -12574,7 +12600,7 @@ var DriveSystem={
        parts drives on its character alone (Civic = handbrake
        car, S15 = natural slider, Gallardo = grip). */
     var perf=(typeof LoopSystem!=='undefined')?LoopSystem.perfFor(veh.spec.id):null;
-    var tune=DriftPhysics.tuneFor(perf,veh.spec.id,veh.spec.wb||2.65);
+    var tune=DriftPhysics.tuneFor(perf,carKind(veh.spec),veh.spec.wb||2.65);
     tune.accel*=fuelPower;
     tune.top*=0.38+0.62*fuelPower;
     var boosting=typeof AddictSystem!=='undefined'&&AddictSystem.boosting()
@@ -12664,6 +12690,7 @@ var DriveSystem={
     /* Bay 5 pilot: the generator's rig steers with Ackermann,
        rolls the wheels and turns the steering wheel; brake
        light flares on the pedal (or the handbrake at speed) */
+    if(typeof WeatherSystem!=='undefined'&&WeatherSystem.isDark()!==veh._lightsOn) this._lamps(veh);
     /* brake flare on every car, not just the pilot */
     if(veh.tailMat&&!veh._vgRig){
       var braking=(th<-0.15&&s.vf>0.5)||(hb&&s.vf>3);
@@ -16079,7 +16106,7 @@ var LoopSystem=(function(){
     var n=ownedBlanks.length+1;
     /* a bought car gets its own id so its mods never leak onto
        traffic cars (or a stolen one) sharing the body type */
-    p.spec={id:'blank'+n,name:p.spec.name,short:p.spec.short,W:p.spec.W,L:p.spec.L,idleHz:p.spec.idleHz,crankHz:p.spec.crankHz,
+    p.spec={id:'blank'+n,kind:kind,name:p.spec.name,short:p.spec.short,W:p.spec.W,L:p.spec.L,idleHz:p.spec.idleHz,crankHz:p.spec.crankHz,
       color:color,rimColor:0x9aa0a8,wb:p.spec.wb||2.4,wr:p.spec.wr||0.36,
       tail:p.spec.tail||1.2,roof:p.spec.roof,kit:p.spec.kit,sill:p.spec.sill,wingZ:p.spec.wingZ};
     p._loopId=p.spec.id;
@@ -19675,7 +19702,7 @@ PROX={cars:cars,player:player,isStarted:function(){return started;},
   inside:function(){ return player.z<12&&player.z>-20&&Math.abs(player.x)<15; },
   /* everyone else on the road, and how loud they are */
   each:function(fn){
-    TrafficSystem.vehicles().forEach(function(v){ if(v.state==='traffic'&&!v._exploded) fn(v,1); });
+    TrafficSystem.vehicles().forEach(function(v){ if(v.state==='traffic'&&!v._exploded&&v!==DriveSystem.veh) fn(v,1); });
     GTASystem.copsList().forEach(function(c){ if(!c._exploded) fn(c,1.5); });
     var ghost=AddictSystem.rivalBody(); if(ghost.state!=='parked') fn(ghost,1.6);
   }};
