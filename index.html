@@ -2256,7 +2256,7 @@ var EngineSound=(function(){
     if(!bus||inside===bus.inside) return; bus.inside=inside;
     if(inside){ if(!bus.off) bus.to.connect(bus.echo); bus.off=0; }
     else bus.off=clock+1.2;
-    bus.wet.gain.setTargetAtTime(inside?0.34:0,bus.ac.currentTime,0.18);
+    bus.wet.gain.setTargetAtTime(inside?0.50:0,bus.ac.currentTime,0.18);
   }
 
   /* ---- loading ----
