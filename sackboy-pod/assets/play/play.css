@@ -81,3 +81,4 @@ button.barLabel{display:flex;align-items:center;justify-content:space-between;wi
 @media(prefers-reduced-motion:reduce){.it,.cosPic,button.barLabel::after{transition:none}.wdock{animation:none}}
 @media(max-aspect-ratio:1/1){#panel[data-view=custom] h2{font-size:min(25px,4.4vw);white-space:nowrap}}
 @media(max-height:480px){#panel[data-view=custom] h2{font-size:19px;margin-bottom:0}#panel[data-view=custom] .fnLabel{display:none}.fn8{grid-template-columns:repeat(8,minmax(0,1fr));margin:4px -5px}.fn8 button{min-height:44px;font-size:10px}.wtabs button{min-height:38px}.wdock{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 10px}.wdock b{margin:0 2px;max-width:88px}.wdock .ptray{grid-column:1/-1;max-height:30dvh}}
+/* the pot that matches whatever he is made of */.dye.him::after{content:'';position:absolute;width:9px;height:4px;margin-top:5px;border:2px solid #3a2418cc;border-top:0;border-radius:0 0 9px 9px}

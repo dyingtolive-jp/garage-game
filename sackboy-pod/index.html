@@ -827,7 +827,7 @@ function ownKnit(img){const cv=document.createElement('canvas');cv.width=cv.heig
 /* put a whole look on somebody: what they are made of, their face, and their clothes */
 function dressUp(P,L){Skins.wear(P,L,P.own,Glow.on);
   const f=JSON.stringify([L.eyes,L.eyesC,L.mouth,L.mouthC]);if(P.faceKey!==f){P.faceKey=f;Face.sew(P,L)}
-  return P.rail.set(L.wear)}
+  P.rail.skin=L.body;return P.rail.set(L.wear)}
 function buildSackboy(){
   if(P.ready){const f=Play.face(S),before={...P.rail.keys};Play.dropHolders();
     if(dressUp(P,{...S,eyes:f.eyes,eyesC:f.eyes===S.eyes?S.eyesC:''})){const ch=new Set(Object.keys(P.rail.keys).filter(k=>P.rail.keys[k]!==before[k]));if(ch.has('hide'))ch.add('skin');Play.redress(ch);renderer.shadowMap.needsUpdate=true}
@@ -1107,6 +1107,6 @@ if(_query.has('selftest'))(function ready(){if(!P.ready)return setTimeout(ready,
   for(const v of ['stickers','pod','emotes','planet']){showView(v);ok(v,$('#panelBody').children.length>3)}closePanel();ok('closes',!popitOpen);
  }catch(e){R.push('ERROR '+e.message)}window.__TEST__=R.join(' ');document.title='SELFTEST '+window.__TEST__;showBanner(window.__TEST__)})();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
- navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='which version?'&&e.ports[0])e.ports[0].postMessage('sackboy-pod-v14')});
+ navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='which version?'&&e.ports[0])e.ports[0].postMessage('sackboy-pod-v15')});
  navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{})}
 </script></body></html>

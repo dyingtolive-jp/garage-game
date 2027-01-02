@@ -1,6 +1,6 @@
 /* Keeps the pod working offline. Every version has its own full set of files, so old and new never mix.
    Change V whenever any file in the list changes. */
-const V='sackboy-pod-v14',MINE='sackboy-pod-';
+const V='sackboy-pod-v15',MINE='sackboy-pod-';
 const A=['.','index.html','assets/three.min.js','assets/meshopt_decoder.js','assets/sackboy.glb','manifest.webmanifest','icon.png',
 'assets/play/kit.js','assets/play/sound.js','assets/play/stickers.js','assets/play/things.js','assets/play/body.js','assets/play/play.js','assets/play/menu.js','assets/play/play.css','assets/play/glow.js','assets/play/light/light.bin','assets/play/light/a.webp','assets/play/light/b.webp',
 'assets/play/cloth.js','assets/play/form.js','assets/play/wear.js','assets/play/extra.js','assets/play/outfit.js','assets/play/skins.js','assets/play/face.js','assets/play/decal.js','assets/play/looks.js','assets/play/pics.js','assets/play/wardrobe.js','assets/play/items.webp',

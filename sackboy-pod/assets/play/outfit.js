@@ -3,15 +3,17 @@
 window.Outfit=(()=>{'use strict';
 const {clamp:cl,lerp:mix,smooth,V3,canvas}=Kit,{join,shell,hex}=Cloth,{IX,BONES,Bits,Locks,yarnMat,hard,fabric,v,Y,S:Sl,grow,legP,wLeg,mirror,ease,WR,SHL}=Form,PI=Math.PI,TAU=PI*2,sin=Math.sin,cos=Math.cos,abs=Math.abs;
 /* every slot, in the order things are put on: [key, name, what there is] */
-const SLOTS=[['jacket','Jackets',Wear.JACKETS],['top','Shirts',Wear.TOPS],['bottom','Legs',Wear.BOTTOMS],['shoes','Feet',Wear.SHOES],['hands','Hands',Extra.HANDS],['neck','Neck',Extra.NECKS],['waist','Waist',Extra.WAISTS],['back','Back',Extra.BACKS],['hat','Hats',Extra.HATS],['hair','Hair',Extra.HAIR],['specs','Glasses',Extra.SPECS],['stache','Mustache',Extra.STACHES]];
+const SLOTS=[['jacket','Jackets',Wear.JACKETS],['top','Shirts',Wear.TOPS],['bottom','Legs',Wear.BOTTOMS],['shoes','Feet',Wear.SHOES],['hands','Hands',Extra.HANDS],['neck','Neck',Extra.NECKS],['waist','Waist',Extra.WAISTS],['back','Back',Extra.BACKS],['hat','Hats',Extra.HATS],['hair','Hair',Extra.HAIR],['specs','Glasses',Extra.SPECS],['stache','Mustache',Extra.STACHES],['nose','Nose',Extra.NOSES],['cheeks','Cheeks',Extra.CHEEKS]];
 const LIST={};SLOTS.forEach(([k,,L])=>{LIST[k]=L});
 /* nothing on, and the colours each slot starts with */
-const BARE={};for(const [k,a,b] of [['hair','#7a3a1f','#d98a4a'],['hat','#e8413c','#f6efe4'],['specs','#1d1814','#ff8a3d'],['stache','#5b3a24','#8a5a34'],['neck','#e8413c','#ffd25e'],['top','#f6efe4','#e8413c'],['jacket','#34507f','#ffb347'],['waist','#6d4a2f','#e8b84a'],['hands','#4fa3d8','#f6efe4'],['bottom','#34507f','#34507f'],['shoes','#e8413c','#f6efe4'],['back','#2f6f73','#ffb347']])Object.assign(BARE,{[k]:'none',[k+'C']:[a,b],[k+'P']:'plain',[k+'M']:''});BARE.print='none';
+const BARE={};for(const [k,a,b] of [['hair','#7a3a1f','#d98a4a'],['hat','#e8413c','#f6efe4'],['specs','#1d1814','#ff8a3d'],['stache','#5b3a24','#8a5a34'],['nose','skin','#3a2418'],['cheeks','#80431f','#e8607a'],['neck','#e8413c','#ffd25e'],['top','#f6efe4','#e8413c'],['jacket','#34507f','#ffb347'],['waist','#6d4a2f','#e8b84a'],['hands','#4fa3d8','#f6efe4'],['bottom','#34507f','#34507f'],['shoes','#e8413c','#f6efe4'],['back','#2f6f73','#ffb347']])Object.assign(BARE,{[k]:'none',[k+'C']:[a,b],[k+'P']:'plain',[k+'M']:''});BARE.print='none';
 /* how each piece comes before you dye it: main colour, second colour, and sometimes a pattern or a picture */
-const AS={hair:{swoop:'7a3a1f d98a4a',spikes:'1f4f9c 4fc3ff',cloud:'2b1a14 6a4230',puffs:'d1266e ff9ac0',bob:'1d1a22 4a4458',bowl:'b5802f ffdf9a',long:'7a3a1f e0a24a',pony:'b5622a ffc97a',bun:'4a2f20 9a6a40',mohawk:'d1266e ffb04a',braids:'b5432a f08a4a',locs:'2b1a14 8a5a34',mullet:'8a6a3a e8c988',curls:'5a2a1a b5653a',buzz:'3a2a1f 6a4a34'},
+const AS={hair:{swoop:'7a3a1f d98a4a',shag:'2b140d 5f3322',spikes:'1f4f9c 4fc3ff',cloud:'2b1a14 6a4230',puffs:'d1266e ff9ac0',bob:'1d1a22 4a4458',bowl:'b5802f ffdf9a',long:'7a3a1f e0a24a',pony:'b5622a ffc97a',bun:'4a2f20 9a6a40',mohawk:'d1266e ffb04a',braids:'b5432a f08a4a',locs:'2b1a14 8a5a34',mullet:'8a6a3a e8c988',curls:'5a2a1a b5653a',buzz:'3a2a1f 6a4a34'},
   hat:{beanie:'e8413c f6efe4',bobble:'2f6f73 f6efe4',cap:'34507f ffb347',snap:'23202a ff7a2f',prop:'e8413c 4fa3d8',bucket:'7fb069 f6efe4',phones:'f6efe4 ff7a2f',bandana:'c2332f ffffff',crown:'f2c14e e8413c',helmet:'4fa3d8 23202a',tophat:'2b2732 c2183f',wizard:'4a3a8a ffd25e',pirate:'2b3044 e8b84a',cowboy:'8a5a34 3a2418',party:'ff5a8a ffd25e',chef:'ffffff e8413c',straw:'e8c988 e8413c',viking:'aab3bd f6ead4',cat:'2f2b38 ff9ac0',bear:'8a5a34 f0c8a0',bunny:'f6efe4 ff9ac0',flowers:'ff8fb0 8f7ae6',miner:'ffcf3f 3a3f45',trapper:'8a4a34 f6ead4',dino:'58a872 ff9a3a',frog:'7fb84a ffa0b0',space:'eef1f4 ff7a2f',halo:'ffd25e ffffff'},
   specs:{round:'1d1814 cfeaf6',square:'23202a 39414f',slim:'e8413c 5a1a2a',heart:'ff5a8a c2183f',star:'ffd25e ff7a2f',card:'ffffff e8413c',shield:'23202a ff7a2f',goggles:'b87a3a ffd25e',snorkel:'ff7a2f ffd25e',patch:'2b2530 2b2530',mono:'e8b84a dff4ff',hero:'5a4a9c ffb347',sleep:'5a6ab8 ffd25e'},
   stache:{curl:'3a2418 8a5a34',walrus:'8a5a34 d9b48a',pencil:'2b2018 2b2018',brush:'5b3a24 9a6a40',goatee:'b5432a f08a4a',beard:'7a3a1f c9784a',wizard:'c8c4bc ffffff'},
+  nose:{clown:'e8413c ffffff',pig:'f2a0b0 a8485c',cat:'e8788c 2b2732',carrot:'ff8a2a c85a14',dog:'1d1a1e 000000'},
+  cheeks:{freckles:'80431f e8607a',blush:'ef6a80 ffffff',both:'80431f ef6a80',stripes:'e8413c ffffff',stars:'ffd25e ffffff',tears:'5ab8f0 ffffff',scar:'b5485a 3a2418',hearts:'e8413c ffb0c0'},
   neck:{scarf:'e2607a ffffff',bow:'4fa3d8 ffffff',tie:'2f8f5a ffd25e',cape:'c2183f ffd25e',chain:'e8b84a e6f2ff',beads:'ff7fb6 ffd25e',medal:'4fa3d8 ffffff',phones:'f6efe4 ff7a2f',kerchief:'c2332f fff6e4',ruff:'ffd25e e8413c',bell:'2f6f73 e8b84a',choker:'2b2732 e6e2dc'},
   top:{tee:'4fa3d8 ffffff - star',long:'f6efe4 c23b3b stripe',tank:'e8413c ffffff - num',hoodie:'7b6a9c f6efe4',knit:'b5432a f6efe4',jersey:'2f8f5a ffd25e',shirt:'2fa39a ffcf5a',dress:'e8556a fff6e4',suit:'eef1f4 ff7a2f'},
   jacket:{puffer:'ff7a2f 23304f',bomber:'4a5a3a d98a4a',denim:'4a6fa5 e8413c',leather:'2b2732 e8413c',varsity:'c2183f f6efe4',flannel:'b5322f 23304f',rain:'ffcf3f 2f6f73',vest:'7fb069 f2a922',waist:'6d4a2f c98d4e',blazer:'2a3a5c c9a24a',coat:'8a2a34 23283a',lab:'ffffff 4fa3d8',poncho:'d9603a 2f6f73'},
@@ -28,7 +30,7 @@ const copy=(o)=>JSON.parse(JSON.stringify(o));
 const tidy=(o)=>{const w=Object.assign(copy(BARE),o||{});for(const [k] of SLOTS){w[k]=find(k,w[k])[0];if(!Array.isArray(w[k+'C'])||w[k+'C'].length<2)w[k+'C']=copy(BARE[k+'C'])}if(!Wear.PRINTS.some(q=>q[0]===w.print))w.print='none';return w};
 
 /* hair that hangs down past the hairline */
-const HANGS=['long','bob','locs','curls','mullet','cloud'];
+const HANGS=['shag','long','bob','locs','curls','mullet','cloud'];
 class Rail{
   /* P: his root, bones, resting places and skin */
   constructor(P){this.P=P;const k=Form.skeleton(P);this.skel=k.skel;this.loose=k.loose;this.bind=k.bind;this.hold={};this.slots={};this.defs={};this.keys={};this.pieces={};this.live_=[];this.fx={}}
@@ -42,7 +44,7 @@ class Rail{
     if(d.hand)d.L.push(...this.hands(d.hand));if(d.L.length){const m=add(this.put(k,join(d.L),d.m,1));if(d.m.alphaTest)m.customDepthMaterial=undefined}
     if(B.L.length)add(this.put(k,join(B.L),hard(),0));
     const head=()=>this.holder('head_1');
-    if(d.lens){const m=new THREE.Mesh(d.lens,d.lm);m.renderOrder=4;head().add(add(m))}
+    if(d.lens){const m=new THREE.Mesh(d.lens,d.lm);m.renderOrder=d.flat?1:4;head().add(add(m))}
     if(d.glow){const m=new THREE.Mesh(d.glow.g,new THREE.MeshStandardMaterial({color:0x100c10,emissive:d.glow.c,emissiveIntensity:d.glow.i}));head().add(add(m))}
     for(const [b,o] of d.add||[])this.holder(b).add(add(o));
     const wool=k==='hair'?q[2]:q[3];if(wool){const L=new Locks();wool(L);d.cap=L.hairline;const C=S[k+'C'],g=L.geo(k==='hair'&&x.under),m=new THREE.Mesh(g,yarnMat(C[0],C[1]));m.castShadow=m.receiveShadow=true;head().add(add(m));d.sway=m.material.userData.u;(this.pieces[k]=this.pieces[k]||[]).push({slot:k,mesh:m,bone:'head_1',soft:1})}
@@ -58,7 +60,7 @@ class Rail{
     const to=T?T.off*grow*thin:0,hasLegs=S.bottom!=='none',tall=['boots','wellies','cowboy'].includes(S.shoes),Bt=go('bottom',{o:to,tuck:T&&!bib&&!T.skirt?1:0,boot:tall},bib&&to,!!T,tall);
     const o=Math.max(.004,to+.004,J?J.off*grow:0,bib?to+.020:0),h=Math.max(hasLegs?.024:.006,to+.006,J?J.off*grow*.95:0),x={o:+o.toFixed(3),h:+h.toFixed(3)};
     const Sh=go('shoes',{leg:Bt&&Bt.leg},Bt&&Bt.leg?S.bottom:0,tall),Hd=go('hands',{});go('neck',x,x.o);go('waist',x,x.h);go('back',x,x.o);
-    const sits=['phones','cat','bear','bunny','flowers','halo'].includes(S.hat)&&S.hair,Ht=go('hat',{},sits);go('hair',{under:Ht&&Ht.under},S.hat!=='none'&&S.hat);go('specs',{},S.hair,S.hat);go('stache',{});
+    const sits=['phones','cat','bear','bunny','flowers','halo'].includes(S.hat)&&S.hair,Ht=go('hat',{},sits);go('hair',{under:Ht&&Ht.under},S.hat!=='none'&&S.hat);go('specs',{},S.hair,S.hat);go('stache',{});go('nose',{skin:this.skin},S.noseC.includes('skin')&&this.skin);go('cheeks',{});
     /* a sock where the shin would show */
     const bare=!Bt||Bt.skirt||(Bt.c.l||0)>.2,sock=Sh&&Sh.sock&&bare?Sh.sock:null;if(this.run('sock',[sock,S.shoesC[1]],()=>{if(!sock)return null;const G=shell(IX,(u,w,p)=>{const y=mix(.15,.285,w);legP(y,u*TAU,.011+.004*sin(w*PI),p);return wLeg(y)},24,8,{th:.008,size:[.72,.14],v0:false}),m=fabric(canvas(16,128,(g)=>{g.fillStyle=sock;g.fillRect(0,0,16,128);g.fillStyle=S.shoesC[1];g.fillRect(0,22,16,16);g.fillRect(0,50,16,16)}),'rib');this.slots.sock.push(this.put('shoes',join([G,mirror(G)]),m,1));return{}}))ch=true;
     /* what of him is out of sight */
