@@ -1,5 +1,7 @@
 /* Building blocks for the things in the pod: painted textures and a builder that joins
    bevelled, turned and bent parts into one mesh per surface. */
+/* rounded boxes, for phones whose browser cannot draw them yet */
+{const C=window.CanvasRenderingContext2D&&CanvasRenderingContext2D.prototype;if(C&&!C.roundRect)C.roundRect=function(x,y,w,h,r){r=Math.min((Array.isArray(r)?r[0]:r)||0,w/2,h/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()}}
 window.Kit=(()=>{'use strict';
 const PI = Math.PI, V3 = THREE.Vector3;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
@@ -8,6 +10,8 @@ function rng(seed) { let s = seed >>> 0; return () => { s = (Math.imul(s, 166452
 const pick = (r, a) => a[(r() * a.length) | 0];
 
 function canvas(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; if (draw) draw(c.getContext('2d'), w, h); return c; }
+/* a painted sheet for clothes. For small pictures of them it is painted smaller, which is much quicker */
+let small = 1, base = 1; const sheet = (w, h, draw) => { const s = small === 1 ? base : small; return s === 1 ? canvas(w, h, draw) : canvas(Math.max(8, w * s | 0), Math.max(8, h * s | 0), (g) => { g.scale(s, s); draw(g, w, h); }); };
 function tex(w, h, draw, rep) {
   const t = new THREE.CanvasTexture(canvas(w, h, draw)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t;
@@ -92,5 +96,5 @@ const ST = { r: 0.34, m: 0.85 }, DK = { r: 0.5, m: 0.55 }, CH = { r: 0.16, m: 1 
 /* soft round shadow for things that should sit on the floor */
 let aoT = null; function contact(w, d, op = 0.5) { aoT = aoT || tex(64, 64, (g) => { const q = g.createRadialGradient(32, 32, 2, 32, 32, 32); q.addColorStop(0, 'rgba(0,0,0,.8)'); q.addColorStop(0.55, 'rgba(0,0,0,.35)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: aoT, transparent: true, opacity: op, depthWrite: false, color: 0x000000 })); m.rotation.x = -PI / 2; m.renderOrder = 1; return m; }
 
-return {PI,clamp,smooth,rng,pick,canvas,tex,shade,css,star,grain,surface,glowMat,glass,fuse,fuseMat,rbox,leafGeo,blob,taper,Q,ST,contact,V3,lerp,DK,CH,BR};
+return {sheet,set small(k){small=k},set base(k){base=k},PI,clamp,smooth,rng,pick,canvas,tex,shade,css,star,grain,surface,glowMat,glass,fuse,fuseMat,rbox,leafGeo,blob,taper,Q,ST,contact,V3,lerp,DK,CH,BR};
 })();

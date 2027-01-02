@@ -175,17 +175,18 @@ body.popit:not([data-popitview="main"]) #cornerTL,body.popit:not([data-popitview
 <div id="flash" aria-hidden="true"></div>
 <div id="shot" hidden><img id="photoImg" alt="Your photo"><div><button id="share" type="button">Share</button><button id="keep" type="button">Save</button><button id="again" type="button">Take another</button></div></div>
 <script src="assets/three.min.js"></script><script src="assets/meshopt_decoder.js"></script>
-<script src="assets/play/kit.js"></script><script src="assets/play/glow.js"></script><script src="assets/play/sound.js"></script><script src="assets/play/stickers.js"></script><script src="assets/play/things.js"></script><script src="assets/play/body.js"></script><script src="assets/play/cloth.js"></script><script src="assets/play/hero.js"></script><script src="assets/play/wear.js"></script><script src="assets/play/extra.js"></script><script src="assets/play/dress.js"></script><script src="assets/play/looks.js"></script><script src="assets/play/pics.js"></script><script src="assets/play/moth.js"></script><script src="assets/play/play.js"></script><script src="assets/play/menu.js"></script>
+<script src="assets/play/kit.js"></script><script src="assets/play/glow.js"></script><script src="assets/play/sound.js"></script><script src="assets/play/stickers.js"></script><script src="assets/play/things.js"></script><script src="assets/play/body.js"></script><script src="assets/play/cloth.js"></script><script src="assets/play/form.js"></script><script src="assets/play/wear.js"></script><script src="assets/play/extra.js"></script><script src="assets/play/outfit.js"></script><script src="assets/play/skins.js"></script><script src="assets/play/face.js"></script><script src="assets/play/decal.js"></script><script src="assets/play/looks.js"></script><script src="assets/play/pics.js"></script><script src="assets/play/wardrobe.js"></script><script src="assets/play/play.js"></script><script src="assets/play/menu.js"></script>
 <script>
 'use strict';
 const $=s=>document.querySelector(s), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,t)=>a+(b-a)*t;
 const SAVE_KEY='sackboy-pod-v1';
-let S={body:'#d8b98f',head:'#d8b98f',arms:'#b98a5e',legs:'#a87c52',hands:'#c79a6b',feet:'#8a6544',material:'sack',eyes:'button',mouth:'smile',hat:'none',hatColor:'#e74c3c',glasses:'none',scarf:'none',scarfColor:'#3498db',shoes:'none',shoeColor:'#e74c3c',gloves:'none',gloveColor:'#ffffff',wall:'#5f705f',floor:'#66705f',rug:'#66705f',lamp:true,plant:false,bunting:false,stickers:[],matPattern:'knit',favorites:[],customCostumes:[],costumeName:'Plain Sack',shirt:'none'};
+let S={body:'#d8b98f',material:'sack',matPattern:'knit',eyes:'button',eyesC:'',mouth:'smile',mouthC:'',wall:'#5f705f',floor:'#66705f',rug:'#66705f',lamp:true,plant:false,bunting:false,stickers:[],favorites:[],customCostumes:[],costumeName:'Plain Sack'};
 try{Object.assign(S,JSON.parse(localStorage.getItem(SAVE_KEY)||'{}'))}catch(e){}
 if(!S.podV4){if(S.body==='#c79a6b')S.body='#d8b98f';if(S.rug==='#5c6656')S.rug='#66705f';S.bunting=false;S.podV4=true}
 if(!S.podV2){if(S.wall==='#33406e'||S.wall==='#7d8a76')S.wall='#5f705f';if(S.floor==='#6b4a2f'||S.floor==='#7a8271')S.floor='#66705f';
  if(S.rug==='#c0392b'||S.rug==='#6d7763')S.rug='#5c6656';S.plant=false;S.bunting=false;S.podV2=true}
 Play.defaults(S);
+Wardrobe.bringAlong(S);
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
 
 /* tiny synthesized Popit sounds — original, no audio assets */
@@ -217,6 +218,7 @@ function toast(t,ms=1800,top=false){const e=$('#toast');e.textContent=t;e.classL
 const TIER=new URLSearchParams(location.search).get('q')||
  (((navigator.hardwareConcurrency||4)<=4&&(navigator.deviceMemory||4)<=2)?'low':
   (Math.min(screen.width,screen.height)<500?'med':'high'));
+if(TIER==='low')Kit.base=.5;/* clothes are painted at half size on slow phones */
 const renderer=new THREE.WebGLRenderer({canvas:$('#c'),antialias:true,preserveDrawingBuffer:true});
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
 /* ACES filmic tone mapping, exposure tuned so LBP2 craft colors stay
@@ -373,22 +375,6 @@ function addRimSSS(material,rim,rimAmt,sss,sssAmt){
       totalEmissiveRadiance+=uRimColor*fres*uRimAmt+uSSSColor*back*fres*uSSSAmt; }`);
   rimShaders.push(sh)};
  material.customProgramCacheKey=()=>'rimsss';return material}
-
-/* stitched sack texture (original, drawn) */
-function sackTexture(base){return canvasTex(256,256,(g,w,h)=>{
- g.fillStyle=base;g.fillRect(0,0,w,h);
- for(let i=0;i<5200;i++){g.fillStyle=`rgba(${Math.random()<.5?255:40},${Math.random()<.5?238:26},205,${Math.random()*.055})`;g.fillRect(Math.random()*w,Math.random()*h,2.4,1.1)}
- g.lineWidth=1;
- for(let y=0;y<h;y+=4){g.strokeStyle=`rgba(70,42,18,${.022+((y/4)%2)*.02})`;g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}
- for(let x=0;x<w;x+=4){g.strokeStyle=`rgba(255,240,214,${.016+((x/4)%2)*.018})`;g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke()}
-})}
-const MATS={sack:{rough:.95},denim:{rough:.9},felt:{rough:1},shiny:{rough:.32},metal:{rough:.28,metal:.75},glow:{rough:.5,emissive:.28}};
-function partMaterial(color){const m=MATS[S.material]||MATS.sack;
- const mm=new THREE.MeshStandardMaterial({map:sackTexture(color),roughness:m.rough,metalness:m.metal||0});
- applyCraft(mm,S.material==='felt'?'felt':'weave',3,S.material==='sack'?.4:.18);
- mm.roughness=m.rough;mm.envMapIntensity=S.material==='metal'||S.material==='shiny'?1.1:.35;
- addRimSSS(mm,0xffe0b3,.16,0xff9a5c,.22);
- if(m.emissive){mm.emissive=new THREE.Color(color);mm.emissiveIntensity=m.emissive}return mm}
 
 /* ---------- POD — LBP2 replica (original code/assets, layout from
    reference screenshots): three big windows in a dark arched shell,
@@ -754,7 +740,7 @@ function roundedBox(w,h,d,c,x,y,z,ry=0,parent=pod){const o=mesh(new THREE.BoxGeo
 
 /* ---------- MODULAR SACKBOY ---------- */
 const player=new THREE.Group();scene.add(player);
-const P={bones:{},follow:[],ready:false};let accessories=new THREE.Group();
+const P={bones:{},follow:[],ready:false};
 /* REAL Sackboy model (same GLB as Auto Dream), rigged, no anim clips:
    bones posed procedurally. Face fix + solidify ported from Auto Dream:
    bind pose mouth hangs open with tongue out; geometry morph closes it
@@ -800,233 +786,53 @@ const root=new THREE.Group();player.add(root);P.root=root;
 const proxy=mesh(new THREE.CapsuleGeometry(.44,.85,6,14),
   new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,colorWrite:false}),0,.95,0,root);
 proxy.castShadow=false;proxy.receiveShadow=false;proxy.name='surface';P.body=proxy;P.headMesh=proxy;
+/* get a freshly loaded body ready: mouth closed, solid all round, bones found, skin measured for clothes */
+function bodyFrom(model,P){
+  model.scale.setScalar(MODEL_SCALE);
+  fixSackboyFace(model);
+  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;
+    (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{
+      m.transparent=false;m.opacity=1;m.depthWrite=true;m.alphaTest=0;m.side=THREE.DoubleSide;m.needsUpdate=true})}});
+  const tongue=model.getObjectByName('tongue_1_0');if(tongue)tongue.scale.setScalar(.001);
+  P.root.add(model);P.model=model;
+  P.knit=model.getObjectByName('SackboyMesh').material;
+  const eyes=model.getObjectByName('SackboyEyes');if(eyes)eyes.visible=false; /* flat oval GLB eyes replaced by round glossy buttons */
+  ['head_1','neck_1','l_arm_1','r_arm_1','l_elbow_1','r_elbow_1','l_wrist_1','r_wrist_1',
+   'l_leg_1','r_leg_1','l_knee_1','r_knee_1','l_ankle_1','r_ankle_1','spine00']
+   .forEach(n=>P.bones[n]=model.getObjectByName(n));
+  /* bind-pose head transform (root space) so the face can be
+     parented to the head bone and follow every animation/pose */
+  P.root.updateWorldMatrix(true,false);P.root.updateMatrixWorld(true);/* both: only the second one brings the skin itself up to date */
+  P.headBindInv=P.root.matrixWorld.clone().invert().multiply(P.bones.head_1.matrixWorld).invert();
+  Play.rig(model,P);
+  P.own={src:P.knit.map.image,map:ownKnit(P.knit.map.image)};
+  applyCraft(P.knit,'weave',4,.12);addRimSSS(P.knit,0xffdfae,.12,0xffb37a,.12);
+  Skins.fit(P,P.skin);P.rail=new Outfit.Rail(P);P.ready=true}
 (function loadSackboy(){
   const ld=new THREE.GLTFLoader();
   if(window.MeshoptDecoder)ld.setMeshoptDecoder(window.MeshoptDecoder);
-  const go=()=>ld.load('assets/sackboy.glb',gltf=>{
-    Moth.out();
-    const model=gltf.scene;model.scale.setScalar(MODEL_SCALE);
-    fixSackboyFace(model);
-    model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;
-      (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{
-        m.transparent=false;m.opacity=1;m.depthWrite=true;m.alphaTest=0;m.side=THREE.DoubleSide;m.needsUpdate=true})}});
-    const tongue=model.getObjectByName('tongue_1_0');if(tongue)tongue.scale.setScalar(.001);
-    root.add(model);P.model=model;
-    P.knit=model.getObjectByName('SackboyMesh').material;
-    P.eyesMesh=model.getObjectByName('SackboyEyes');
-    ['head_1','neck_1','l_arm_1','r_arm_1','l_elbow_1','r_elbow_1','l_wrist_1','r_wrist_1',
-     'l_leg_1','r_leg_1','l_knee_1','r_knee_1','l_ankle_1','r_ankle_1','spine00']
-     .forEach(n=>P.bones[n]=model.getObjectByName(n));
-    /* bind-pose head transform (root space) so eye overlays can be
-       parented to the head bone and follow every animation/pose */
-    player.updateMatrixWorld(true);
-    if(P.bones.head_1)P.headBindInv=root.matrixWorld.clone().invert()
-      .multiply(P.bones.head_1.matrixWorld).invert();
-    Play.rig(model);
-    P.ready=true;buildSackboy();Moth.back();refreshStickers();
-  },undefined,e=>toast('Sackboy failed to load — check connection'));
+  const go=()=>ld.load('assets/sackboy.glb',gltf=>{bodyFrom(gltf.scene,P);buildSackboy();refreshStickers()},
+    undefined,e=>toast('Sackboy failed to load — check connection'));
   if(window.MeshoptDecoder&&window.MeshoptDecoder.ready)window.MeshoptDecoder.ready.then(go,go);else go();
 })();
-/* customization on the real model: whole-body tint over the knit texture
-   (normalized so the default color = the model's own sack color),
-   material finish, eye/mouth overlays, accessories. Per-part colors are
-   gone — one mesh, one tint; that's the honest trade for exact likeness. */
-
-/* ---------- MATERIALS LIBRARY (LBP2 Materials panel) ----------
-   20 sack materials: CC0 photo textures where we have them, procedural
-   patterns drawn in code for the rest. Applied over the model's own
-   knit map so zipper/face detail survives. */
-const MATERIAL_DEFS=[
- ['knit','Knit Sack','#d8b98f','knit'],['greyknit','Grey Knit','#8a8f96','knit'],
- ['checker','Checker','#3fae8a','checker'],['pinkfelt','Pink Felt','#e8a0b4','felt'],
- ['corduroy','Corduroy','#a83a44','tex:corduroy-color'],['plaid','Plaid','#c94a5a','tex:plaid-color'],
- ['camo','Camo','#6a7a4e','camo'],['sun','Sun Swirl','#f2c14e','swirl'],
- ['moss','Moss','#5e7a3c','felt'],['stripes','Stripes','#7a9a8a','stripes'],
- ['denim','Denim','#3a4a6b','denim'],['magenta','Magenta Plaid','#c22a8a','plaid2'],
- ['roses','Roses','#d94a5a','dots2'],['blush','Blush','#f0c8c8','felt'],
- ['scales','Scales','#c8b88a','scales'],['polka','Polka','#f2d13c','polka'],
- ['tweed','Tweed','#8a9a92','tweed'],['charcoal','Charcoal Weave','#4a4a52','weave2'],
- ['cream','Cream Felt','#e8dcc0','felt'],['leather','Leather','#6b4232','tex:leather-color'],
- ['lbpknit','LBP Knit','#a87a80','tex:lbp-knit-diffuse'],['stars','Starfall','#2a2a4a','tex:lbp-stars']];
-function drawPattern(g,kind,base,w,h){
- g.fillStyle=base;g.fillRect(0,0,w,h);
- const dk='rgba(0,0,0,.28)',lt='rgba(255,255,255,.3)';
- if(kind.startsWith('tex:')){const img=TEXIMG[kind.slice(4)];
-   if(img){g.drawImage(img,0,0,w,h);return}}
- if(kind==='knit'||kind==='weave2'){for(let y=0;y<h;y+=7){g.fillStyle=(y/7)%2?dk:lt;
-   for(let x=0;x<w;x+=7)g.fillRect(x+((y/7)%2)*3,y,4,3)}}
- else if(kind==='checker'){const n=6;for(let i=0;i<n;i++)for(let j=0;j<n;j++)
-   if((i+j)%2){g.fillStyle='rgba(20,60,50,.75)';g.fillRect(i*w/n,j*h/n,w/n,h/n)}}
- else if(kind==='felt'){for(let i=0;i<2600;i++){g.fillStyle=Math.random()<.5?dk:lt;
-   g.globalAlpha=.16;g.fillRect(Math.random()*w,Math.random()*h,2.4,1.2)}g.globalAlpha=1}
- else if(kind==='camo'){['#4e5e36','#7a8a52','#3c4a2c','#97a86a'].forEach(c=>{g.fillStyle=c;
-   for(let i=0;i<16;i++){g.beginPath();g.ellipse(Math.random()*w,Math.random()*h,18+Math.random()*38,11+Math.random()*22,Math.random()*3,0,7);g.fill()}})}
- else if(kind==='swirl'){g.strokeStyle='rgba(180,110,20,.65)';g.lineWidth=6;
-   for(let r=12;r<w;r+=17){g.beginPath();g.arc(w/2,h/2,r,0,7);g.stroke()}}
- else if(kind==='stripes'){for(let y=0;y<h;y+=26){g.fillStyle='rgba(240,240,225,.8)';g.fillRect(0,y,w,9);
-   g.fillStyle='rgba(60,90,80,.7)';g.fillRect(0,y+15,w,5)}}
- else if(kind==='denim'){for(let i=-h;i<w;i+=5){g.strokeStyle=i%10?dk:lt;g.globalAlpha=.35;
-   g.beginPath();g.moveTo(i,0);g.lineTo(i+h,h);g.stroke()}g.globalAlpha=1}
- else if(kind==='plaid2'){g.globalAlpha=.55;g.fillStyle='#7a1a5e';
-   for(let x=0;x<w;x+=44)g.fillRect(x,0,20,h);for(let y=0;y<h;y+=44)g.fillRect(0,y,w,20);g.globalAlpha=1}
- else if(kind==='dots2'||kind==='polka'){g.fillStyle=kind==='polka'?'#3a3a8a':'rgba(255,220,225,.85)';
-   for(let y=18;y<h;y+=42)for(let x=18;x<w;x+=42){g.beginPath();
-     g.arc(x+((y/42)%2)*20,y,kind==='polka'?6:11,0,7);g.fill()}}
- else if(kind==='scales'){g.strokeStyle='rgba(120,95,50,.7)';g.lineWidth=4;
-   for(let y=0;y<h+30;y+=26)for(let x=0;x<w+30;x+=34){g.beginPath();g.arc(x+((y/26)%2)*17,y,19,0,Math.PI);g.stroke()}}
- else if(kind==='tweed'){for(let i=0;i<3400;i++){g.fillStyle=['#5e6e66','#a8b8ae','#7a8a80','#c8d4ca'][i%4];
-   g.globalAlpha=.5;g.fillRect(Math.random()*w,Math.random()*h,5,1.8)}g.globalAlpha=1}
-}
-const _swatchCache={};
-function materialSwatch(def){if(_swatchCache[def[0]])return _swatchCache[def[0]];
- const cv=document.createElement('canvas');cv.width=cv.height=128;
- drawPattern(cv.getContext('2d'),def[3],def[2],128,128);
- return _swatchCache[def[0]]=cv.toDataURL()}
-const _patCache={};
-function applyMaterialPattern(){
- if(!P.ready||!P.knit)return;
- const _pk=S.matPattern;if(P.knit.userData.patKey===_pk&&P.knit.map)return;P.knit.userData.patKey=_pk;
- if(_patCache[_pk]){P.knit.map=_patCache[_pk];P.knit.needsUpdate=true;return}
- const def=MATERIAL_DEFS.find(d=>d[0]===S.matPattern)||MATERIAL_DEFS[0];
- if(!P.knitOrig)P.knitOrig=P.knit.map;
- const orig=P.knitOrig;
- /* color-grade the model atlas to LBP2 tan: luminance-tint kills the
-    orange-brown cast and pink dress region bleeding into head UVs,
-    keeps knit shading + zipper */
- if(!P.knitGraded&&orig&&orig.image){const gc=document.createElement('canvas');gc.width=gc.height=512;
-   const gg=gc.getContext('2d');gg.drawImage(orig.image,0,0,512,512);
-   try{const id=gg.getImageData(0,0,512,512),d=id.data;
-     for(let i=0;i<d.length;i+=4){const lum=(d[i]*.35+d[i+1]*.45+d[i+2]*.2)/255;
-       const v=.66+lum*.52;d[i]=Math.min(255,228*v);d[i+1]=Math.min(255,198*v);d[i+2]=Math.min(255,160*v)}
-     gg.putImageData(id,0,0)}catch(e){}
-   P.knitGraded=gc}
- {const cv=document.createElement('canvas');cv.width=cv.height=512;const g=cv.getContext('2d');
-   if(P.knitGraded)g.drawImage(P.knitGraded,0,0,512,512);
-   else if(orig&&orig.image)g.drawImage(orig.image,0,0,512,512);else{g.fillStyle=def[2];g.fillRect(0,0,512,512)}
-   const pc=document.createElement('canvas');pc.width=pc.height=256;
-   drawPattern(pc.getContext('2d'),def[3],def[2],256,256);
-   g.globalAlpha=def[0]==='knit'?.05:.5;g.globalCompositeOperation='multiply';
-   const pat=g.createPattern(pc,'repeat');g.fillStyle=pat;g.fillRect(0,0,512,512);
-   g.globalCompositeOperation='source-over';g.globalAlpha=1;
-   const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;
-   t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=2;P.knit.map=t;_patCache[_pk]=t}
- /* downloaded ribbed knit-normal/AO made him look corduroy-dark vs LBP2 — craft weave normal only */
- if(TEX['knit-rough']){const r=TEX['knit-rough'].clone();r.repeat.set(6,6);r.needsUpdate=true;P.knit.roughnessMap=r}
- P.knit.needsUpdate=true;
-}
+/* his own knit, colour-graded to sack tan: luminance-tint kills the
+   orange-brown cast, keeps knit shading + zipper. It is the picture that
+   came with the model, so it goes on the same way up as the model expects */
+function ownKnit(img){const cv=document.createElement('canvas');cv.width=cv.height=512;const g=cv.getContext('2d');g.drawImage(img,0,0,512,512);
+  try{const id=g.getImageData(0,0,512,512),d=id.data;
+    for(let i=0;i<d.length;i+=4){const lum=(d[i]*.35+d[i+1]*.45+d[i+2]*.2)/255;
+      const v=.66+lum*.52;d[i]=Math.min(255,228*v);d[i+1]=Math.min(255,198*v);d[i+2]=Math.min(255,160*v)}
+    g.putImageData(id,0,0)}catch(e){}
+  const t=new THREE.CanvasTexture(cv);t.flipY=false;t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t}
+/* put a whole look on somebody: what they are made of, their face, and their clothes */
+function dressUp(P,L){Skins.wear(P,L,P.own,Glow.on);
+  const f=JSON.stringify([L.eyes,L.eyesC,L.mouth,L.mouthC]);if(P.faceKey!==f){P.faceKey=f;Face.sew(P,L)}
+  return P.rail.set(L.wear)}
 function buildSackboy(){
-  if(Moth.on){applyPodTheme();return}
-  Play.trash(accessories);root.remove(accessories);accessories=new THREE.Group();root.add(accessories);Play.dropHolders();
-  /* what he wears rides on his bones, so it follows every nod and step */
-  const headAcc=Play.holder('head_1',accessories),neckAcc=Play.holder('sternum03',accessories),chestAcc=Play.holder('sternum',accessories),face=Play.face(S);
-  if(P.ready&&P.knit){
-    if(Glow.on)Glow.faceOut(P.model);
-    const base=new THREE.Color('#c9a87c'),want=new THREE.Color(S.body),m=MATS[S.material]||MATS.sack;
-    P.knit.color.setRGB(Math.min(2.2,want.r/base.r*1.12),Math.min(2.2,want.g/base.g*1.12),Math.min(2.2,want.b/base.b*1.12)).multiplyScalar(Glow.on?.74:1); /* the new lamps are stronger than the old ones */
-    if(!P.knit.userData.craft){applyCraft(P.knit,'weave',4,.12);P.knit.userData.craft=true;
-      addRimSSS(P.knit,0xffdfae,.12,0xffb37a,.12)}
-    P.knit.roughness=m.rough;P.knit.metalness=m.metal||0;
-    P.knit.normalScale.setScalar(S.material==='sack'?.02:S.material==='felt'?.14:.08);
-    P.knit.envMapIntensity=S.material==='metal'||S.material==='shiny'?1.25:.38;
-    if(P.knit.emissive){P.knit.emissive.set(S.material==='glow'?S.body:'#000000');
-      P.knit.emissiveIntensity=S.material==='glow'?.28:0}
-    P.knit.needsUpdate=true;applyMaterialPattern();
-    if(P.eyesMesh)P.eyesMesh.visible=false; /* flat oval GLB eyes replaced by round glossy buttons */
-  }
-  /* eyes: parented to the head bone via bind transform so they follow
-     idle/walk/emotes/Popit head-up. Default = round domed glossy
-     button, like real Sackboy. */
-  if(P.eyeGroup&&P.eyeGroup.parent){Play.trash(P.eyeGroup);P.eyeGroup.parent.remove(P.eyeGroup)}
-  const eyeGroup=new THREE.Group();eyeGroup.scale.setScalar(.68);P.eyeGroup=eyeGroup;
-  const eyeY=1.52,eyeZ=.295;
-  if(face.eyes==='button'){
-    const buttonMat=new THREE.MeshPhysicalMaterial({color:0x17100b,roughness:.07,metalness:0,
-      clearcoat:1,clearcoatRoughness:.06,envMapIntensity:2.6});
-    const rimMat=new THREE.MeshPhysicalMaterial({color:0x2a1c12,roughness:.16,metalness:0,
-      clearcoat:1,clearcoatRoughness:.1,envMapIntensity:2.2});
-    [-1,1].forEach(s=>{
-      const e=new THREE.Group();e.position.set(s*.216,eyeY,eyeZ);
-      e.rotation.set(-.05,s*.16,0);eyeGroup.add(e);
-      const dome=mesh(new THREE.SphereGeometry(.086,36,26),buttonMat,0,0,0,e);
-      dome.scale.set(1,1,.58);dome.castShadow=false;
-      const rim=mesh(new THREE.TorusGeometry(.08,.013,12,40),rimMat,0,0,.02,e);
-      rim.castShadow=false;
-      /* four tiny button holes */
-      [[-.026,-.026],[.026,-.026],[-.026,.026],[.026,.026]].forEach(h=>{
-        const hole=mesh(new THREE.CircleGeometry(.0095,12),
-          new THREE.MeshBasicMaterial({color:0x050302}),h[0],h[1],.0495,e);
-        hole.castShadow=false});
-      /* painted specular catchlight, upper-left like LBP renders */
-      const hl=mesh(new THREE.CircleGeometry(.021,20),
-        new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.92}),-.03,.034,.051,e);
-      hl.scale.set(.72,1.25,1);hl.rotation.z=.5;hl.castShadow=false;
-      const hl2=mesh(new THREE.CircleGeometry(.008,14),
-        new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55}),.032,-.04,.05,e);
-      hl2.castShadow=false});
-  }
-  else if(face.eyes==='bead'){[-1,1].forEach(s=>{mesh(new THREE.SphereGeometry(.062,18,14),mat(0x140f0a,.2),s*.216,eyeY,eyeZ,eyeGroup);
-    mesh(new THREE.SphereGeometry(.02,10,8),new THREE.MeshBasicMaterial({color:0xffffff}),s*.216-.024,eyeY+.028,eyeZ+.05,eyeGroup)})}
-  else if(face.eyes==='sleepy'){[-1,1].forEach(s=>{const e=mesh(new THREE.TorusGeometry(.07,.017,8,20,Math.PI),mat(0x2a1a0e,.8),s*.216,eyeY+.02,eyeZ+.02,eyeGroup);e.rotation.z=Math.PI})}
-  else if(face.eyes==='star'){[-1,1].forEach(s=>{const e=mesh(new THREE.CylinderGeometry(.085,.085,.03,5),mat(0xf2c14e,.4),s*.216,eyeY,eyeZ,eyeGroup);e.rotation.x=Math.PI/2})}
-  else if(face.eyes==='heart'){[-1,1].forEach(s=>{const e=mesh(new THREE.SphereGeometry(.075,16,12),mat(0xe74c6b,.45),s*.216,eyeY,eyeZ,eyeGroup);e.scale.set(1,1.1,.45)})}
-  if(P.ready&&P.bones.head_1&&P.headBindInv){
-    const m=P.headBindInv.clone();
-    m.decompose(eyeGroup.position,eyeGroup.quaternion,eyeGroup.scale);
-    P.bones.head_1.add(eyeGroup);
-  }else accessories.add(eyeGroup);
-  /* mouth overlays; 'smile' = the model's own closed stitched smile */
-  if(S.mouth==='grin'){const pts=[];for(let i=0;i<=14;i++){const t=i/14,a=lerp(Math.PI*1.14,Math.PI*1.86,t);
-      pts.push(new THREE.Vector3(Math.cos(a)*.17,1.30+Math.sin(a)*.085,.345))}
-    mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,.028,8),mat(0x3a2412,.85),0,0,0,headAcc)}
-  else if(S.mouth==='o'){mesh(new THREE.TorusGeometry(.062,.021,8,22),mat(0x3a2412,.85),0,1.24,.35,headAcc)}
-  else if(S.mouth==='cat'){[-1,1].forEach(s=>{const pts=[];for(let i=0;i<=8;i++){const t=i/8,a=lerp(Math.PI*1.15,Math.PI*1.85,t);
-      pts.push(new THREE.Vector3(s*.075+Math.cos(a)*.075,1.28+Math.sin(a)*.06,.345))}
-    mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),16,.015,8),mat(0x3a2412,.85),0,0,0,headAcc)})}
-  else if(S.mouth==='zip'){mesh(new THREE.BoxGeometry(.27,.034,.02),mat(0x8f9bb3,.35,.7),0,1.26,.35,headAcc);
-    for(let i=0;i<6;i++)mesh(new THREE.BoxGeometry(.026,.058,.022),mat(0xc7d0e0,.3,.8),-.115+i*.046,1.26,.355,headAcc)}
-  /* hats, fitted to the real head (top ~1.85, center ~1.42) */
-  if(S.hat==='cap'){const g=new THREE.Group();g.position.set(0,1.74,-.02);g.rotation.x=-.12;headAcc.add(g);
-    const dome=mesh(new THREE.SphereGeometry(.45,28,16,0,Math.PI*2,0,Math.PI/2),partMaterial(S.hatColor),0,0,0,g);dome.scale.set(.95,.72,.92);
-    const brim=mesh(new THREE.CircleGeometry(.34,24),partMaterial(S.hatColor),0,.02,.5,g);brim.rotation.x=-Math.PI/2.25;brim.scale.set(1,.72,1)}
-  if(S.hat==='beanie'){const g=new THREE.Group();g.position.set(0,1.72,-.02);headAcc.add(g);
-    const dome=mesh(new THREE.SphereGeometry(.46,28,18,0,Math.PI*2,0,Math.PI/1.7),partMaterial(S.hatColor),0,0,0,g);dome.scale.set(.96,.82,.93);
-    mesh(new THREE.TorusGeometry(.42,.075,10,30),partMaterial(S.hatColor),0,.02,0,g).rotation.x=Math.PI/2;
-    mesh(new THREE.SphereGeometry(.11,16,12),mat(0xffffff,1),0,.42,0,g)}
-  if(S.hat==='crown'){const g=new THREE.Group();g.position.set(0,1.86,-.02);g.rotation.z=.08;headAcc.add(g);
-    mesh(new THREE.CylinderGeometry(.34,.37,.24,24,1,true),mat(0xf2c14e,.25,.85),0,0,0,g);
-    for(let i=0;i<6;i++){const a=i/6*Math.PI*2;mesh(new THREE.ConeGeometry(.09,.26,4),mat(0xf2c14e,.25,.85),Math.cos(a)*.33,.22,Math.sin(a)*.33,g)}
-    mesh(new THREE.SphereGeometry(.06,12,10),mat(0xe74c3c,.3),0,0,.37,g)}
-  if(S.hat==='party'){const g=new THREE.Group();g.position.set(.12,1.78,-.02);g.rotation.z=-.22;headAcc.add(g);
-    mesh(new THREE.ConeGeometry(.3,.72,26),partMaterial(S.hatColor),0,.3,0,g);
-    mesh(new THREE.SphereGeometry(.09,14,10),mat(0xffffff,1),0,.7,0,g)}
-  if(S.hat==='halo'){const h=mesh(new THREE.TorusGeometry(.34,.045,10,36),new THREE.MeshStandardMaterial({color:0xffe98a,emissive:0xffc93c,emissiveIntensity:.55,roughness:.4}),0,2.04,0,headAcc);h.rotation.x=Math.PI/2.15}
-  if(S.glasses!=='none'){const g=new THREE.Group();g.position.set(0,1.53,.33);headAcc.add(g);
-    const gc=S.glasses==='shades'?0x141824:0x333333;
-    [-1,1].forEach(s=>{if(S.glasses==='shades'){const l=mesh(new THREE.BoxGeometry(.25,.18,.035),mat(gc,.25),s*.22,0,0,g);l.rotation.y=s*-.12}
-      else{mesh(new THREE.TorusGeometry(.12,.021,8,26),mat(gc,.4,.4),s*.22,0,0,g)}});
-    mesh(new THREE.BoxGeometry(.13,.03,.03),mat(gc,.4),0,.03,0,g)}
-  if(S.scarf!=='none'){const sc=mesh(new THREE.TorusGeometry(.31,.105,12,30),partMaterial(S.scarfColor),0,1.0,-.02,neckAcc);sc.rotation.x=Math.PI/2.1;sc.scale.set(1,1,.9);
-    const tail=mesh(new THREE.BoxGeometry(.2,.5,.06),partMaterial(S.scarfColor),.2,.72,.27,neckAcc);tail.rotation.x=.14;tail.rotation.z=-.1;
-    for(let i=0;i<4;i++)mesh(new THREE.BoxGeometry(.035,.12,.02),partMaterial(S.scarfColor),.13+i*.055,.44,.30,neckAcc)}
-  /* gloves and shoes sit on the wrist and ankle bones */
-  if(S.gloves!=='none')['l_wrist_1','r_wrist_1'].forEach(n=>{const h=Play.holder(n,accessories),a=Play.at(n);
-    const o=mesh(new THREE.SphereGeometry(.135,18,14),partMaterial(S.gloveColor),a.x+Math.sign(a.x)*.03,a.y-.11,a.z+.05,h);o.scale.set(.95,1.2,1)});
-  if(S.shoes!=='none')['l_ankle_1','r_ankle_1'].forEach(n=>{const h=Play.holder(n,accessories),a=Play.at(n);
-    const o=mesh(new THREE.SphereGeometry(.15,18,14),partMaterial(S.shoeColor),a.x,a.y+.045,a.z+.055,h);o.scale.set(1,.72,1.5);
-    if(S.shoes==='sneakers')mesh(new THREE.BoxGeometry(.27,.05,.44),mat(0xffffff,.7),a.x,a.y-.035,a.z+.055,h)});
-  if(S.shirt==='launch'){const tee=mesh(new THREE.CylinderGeometry(.34,.4,.52,24,1,true),
-     mat(0x1c1c20,.85),0,.78,.02,chestAcc);tee.scale.set(1,1,.82);
-    const img=TEXIMG['launchshirt-diffuse'];
-    if(img){const cv=document.createElement('canvas');cv.width=cv.height=256;const g=cv.getContext('2d');
-      g.fillStyle='#1c1c20';g.fillRect(0,0,256,256);
-      g.drawImage(img,28,118,120,120,68,58,120,120);
-      const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;
-      const front=mesh(new THREE.PlaneGeometry(.44,.44),
-        new THREE.MeshStandardMaterial({map:t,roughness:.85,transparent:false}),0,.8,.315,chestAcc);
-      front.rotation.x=-.06}
-    else{const logo=mesh(new THREE.CircleGeometry(.11,5),mat(0x7ed321,.6),0,.84,.32,chestAcc)}}
-  applyPodTheme();
-}
+  if(P.ready){const f=Play.face(S),before={...P.rail.keys};Play.dropHolders();
+    if(dressUp(P,{...S,eyes:f.eyes,eyesC:f.eyes===S.eyes?S.eyesC:''})){const ch=new Set(Object.keys(P.rail.keys).filter(k=>P.rail.keys[k]!==before[k]));if(ch.has('hide'))ch.add('skin');Play.redress(ch);renderer.shadowMap.needsUpdate=true}
+    Body.fit.bulk=P.rail.bulk}
+  applyPodTheme()}
 let floorWas=null;
 function applyPodTheme(){wallMat.color.set(S.wall);rugMat.color.set(S.rug);
  if(floorWas!==S.floor||!floorMat.map){floorWas=S.floor;const o=floorMat.map,t=new THREE.CanvasTexture(Glow.carpet(S.floor));t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;floorMat.map=t;floorMat.needsUpdate=true;if(o)o.dispose()}
@@ -1116,38 +922,13 @@ const CATS=[
  ['stickers','Stickers','star'],['emotes','Emotes','cursor'],['photo','Photo','sticker'],
  ['pod','Pod Decorate','joystick'],['savecostume','Save Costume','sackgear'],['planet','My Pod','globe']];
 function swatches(key,cols){return `<div class="grid">${cols.map(c=>`<button class="swatch ${S[key]===c?'on':''}" data-set="${key}" data-val="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`}
-function picks(key,opts){return `<div class="grid3">${opts.map(o=>`<button class="pick ${S[key]===o[0]?'on':''}" data-set="${key}" data-val="${o[0]}">${o[1]}</button>`).join('')}</div>`}
 const FUNCS=Menu.FUNCS;
-/* costume presets: full outfit combos */
-const COSTUMES=[
- ['Plain Sack',{body:'#d8b98f',matPattern:'knit',hat:'none',glasses:'none',scarf:'none',shoes:'none',gloves:'none',eyes:'button',mouth:'smile',material:'sack'}],
- ['Plaid Punk',{body:'#c94a5a',matPattern:'plaid',hat:'cap',hatColor:'#222222',glasses:'shades',scarf:'none',shoes:'sneakers',shoeColor:'#222222',gloves:'gloves',gloveColor:'#222222',eyes:'button',mouth:'grin',material:'sack'}],
- ['Royal',{body:'#8a5ab8',matPattern:'magenta',hat:'crown',glasses:'none',scarf:'scarf',scarfColor:'#c2183f',shoes:'boots',shoeColor:'#5b3a1e',gloves:'gloves',gloveColor:'#ffffff',eyes:'button',mouth:'smile',material:'shiny'}],
- ['Beanie Kid',{body:'#7a9a8a',matPattern:'stripes',hat:'beanie',hatColor:'#2fa39a',glasses:'round',scarf:'scarf',scarfColor:'#f2c14e',shoes:'sneakers',shoeColor:'#e74c3c',gloves:'none',eyes:'button',mouth:'cat',material:'sack'}],
- ['Party Time',{body:'#f2c14e',matPattern:'polka',hat:'party',hatColor:'#e84393',glasses:'none',scarf:'none',shoes:'sneakers',shoeColor:'#3498db',gloves:'gloves',gloveColor:'#ff8fc7',eyes:'star',mouth:'grin',material:'sack'}],
- ['Angel',{body:'#f0e8d8',matPattern:'cream',hat:'halo',glasses:'none',scarf:'none',shoes:'none',gloves:'none',eyes:'heart',mouth:'smile',material:'glow'}],
- ['Denim Dude',{body:'#3a4a6b',matPattern:'denim',hat:'cap',hatColor:'#c2183f',glasses:'shades',scarf:'none',shoes:'boots',shoeColor:'#6b4232',gloves:'none',eyes:'button',mouth:'zip',material:'denim'}],
- ['Camo Scout',{body:'#6a7a4e',matPattern:'camo',hat:'beanie',hatColor:'#4e5e36',glasses:'none',scarf:'scarf',scarfColor:'#6a7a4e',shoes:'boots',shoeColor:'#3c2c1c',gloves:'gloves',gloveColor:'#4e5e36',eyes:'bead',mouth:'smile',material:'felt'}],
- ['Rose',{body:'#e8a0b4',matPattern:'roses',hat:'none',glasses:'round',scarf:'scarf',scarfColor:'#ff5c7a',shoes:'sneakers',shoeColor:'#ffffff',gloves:'none',eyes:'heart',mouth:'cat',material:'felt'}],
- ['Metal Bot',{body:'#9aa4ae',matPattern:'charcoal',hat:'none',glasses:'shades',scarf:'none',shoes:'boots',shoeColor:'#34495e',gloves:'gloves',gloveColor:'#9aa4ae',eyes:'bead',mouth:'zip',material:'metal'}],
- ['Sunny',{body:'#f2c14e',matPattern:'sun',hat:'cap',hatColor:'#e67e22',glasses:'shades',scarf:'none',shoes:'sneakers',shoeColor:'#ffffff',gloves:'none',eyes:'button',mouth:'grin',material:'shiny'}],
- ['Launch Day Shirt',{body:'#c79a6b',matPattern:'knit',hat:'none',glasses:'none',scarf:'none',shoes:'sneakers',shoeColor:'#222222',gloves:'none',eyes:'button',mouth:'smile',material:'sack',shirt:'launch'}],
- ['Sleepy',{body:'#8a8f96',matPattern:'greyknit',hat:'beanie',hatColor:'#5b5bd6',glasses:'none',scarf:'scarf',scarfColor:'#9b59b6',shoes:'none',gloves:'none',eyes:'sleepy',mouth:'o',material:'felt'}]];
-function costumeThumb(c){const o=c[1],hat=o.hat==='crown'?'<path d="M26 22l4-12 6 8 4-12 4 12 6-8 4 12Z" fill="#f2c14e"/>':
- o.hat==='cap'?`<path d="M24 24a16 12 0 0 1 32 0Z" fill="${o.hatColor||'#e74c3c'}"/><rect x="48" y="22" width="16" height="5" rx="2" fill="${o.hatColor||'#e74c3c'}"/>`:
- o.hat==='beanie'?`<path d="M23 26a17 14 0 0 1 34 0Z" fill="${o.hatColor||'#2fa39a'}"/><circle cx="40" cy="10" r="5" fill="#fff"/>`:
- o.hat==='party'?`<path d="M40 2l11 24H29Z" fill="${o.hatColor||'#e84393'}"/><circle cx="40" cy="4" r="4.6" fill="#fff"/>`:
- o.hat==='halo'?'<ellipse cx="40" cy="8" rx="14" ry="4.4" fill="none" stroke="#ffe98a" stroke-width="3.4"/>':'';
- const gl=o.glasses==='shades'?'<rect x="24" y="32" width="14" height="9" rx="2" fill="#141824"/><rect x="42" y="32" width="14" height="9" rx="2" fill="#141824"/>':
- o.glasses==='round'?'<circle cx="31" cy="36" r="7" fill="none" stroke="#333" stroke-width="2.6"/><circle cx="49" cy="36" r="7" fill="none" stroke="#333" stroke-width="2.6"/>':'';
- const sc=o.scarf==='scarf'?`<rect x="28" y="56" width="24" height="8" rx="4" fill="${o.scarfColor||'#3498db'}"/>`:'';
- return `<svg viewBox="0 0 80 92"><circle cx="40" cy="38" r="19" fill="${o.body}"/><path d="M28 56q12-6 24 0l3 22H25Z" fill="${o.body}"/>${hat}${gl}${sc}<circle cx="33" cy="37" r="2.6" fill="#17100b"/><circle cx="47" cy="37" r="2.6" fill="#17100b"/><path d="M34 47q6 4 12 0" stroke="#3a2412" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>`}
+const COSTUMES=Looks.costumes();
 /* hearts first, then the ones you saved, then the rest */
-function allCostumes(){const L=(S.customCostumes||[]).map(c=>[c.name,c.look,true]).concat(COSTUMES),f=S.favorites||[];return L.filter(c=>f.includes(c[0])).concat(L.filter(c=>!f.includes(c[0])))}
-function applyCostume(c){Menu.keepLook();S.shirt='none';Object.assign(S,JSON.parse(JSON.stringify(c[1])));S.costumeName=c[0];
- save();buildSackboy();sfxEquip();toast(c[0]+' on!')}
+function allCostumes(){const L=(S.customCostumes||[]).map(c=>[c.name,c.look,true,c.pic]).concat(COSTUMES),f=S.favorites||[];return L.filter(c=>f.includes(c[0])).concat(L.filter(c=>!f.includes(c[0])))}
+function applyCostume(c){Wardrobe.putOn(c[1],c[0]);sfxEquip();toast(c[0]+' on!')}
 function renderMain(){
- $('#catGrid').innerHTML=CATS.map(c=>`<button class="cat ${selCat===c[0]?'sel':''}" data-cat="${c[0]}" aria-label="${c[1]}">${ICONS[c[2]]}${c[0]==='custom'&&!S.seenMoth?'<i class="fresh"></i>':''}</button>`).join('');
+ $('#catGrid').innerHTML=CATS.map(c=>`<button class="cat ${selCat===c[0]?'sel':''}" data-cat="${c[0]}" aria-label="${c[1]}">${ICONS[c[2]]}${c[0]==='custom'&&!S.seenCloset?'<i class="fresh"></i>':''}</button>`).join('');
  document.querySelectorAll('[data-cat]').forEach(b=>{
   /* hover (mouse only) just moves the highlight/label — never rebuild the
      grid here: replacing innerHTML on pointerenter destroys the button
@@ -1165,67 +946,33 @@ function positionSpeech(){const cat=CATS.find(c=>c[0]===selCat),sp=$('#speech');
  sp.textContent=cat[1];sp.style.display='block';
 }
 function openCat(id){
- if(id==='custom'&&!S.seenMoth){S.seenMoth=1;save()}
+ if(id==='custom'&&!S.seenCloset){S.seenCloset=1;save()}
  if(id==='photo'){Menu.openPhoto();return}
- if(id==='savecostume'){if(Moth.on)Moth.keep();else saveCurrentCostume();return}
+ if(id==='savecostume'){Wardrobe.keep();return}
  showView(id);
 }
-function saveCurrentCostume(){
- const look={};['body','matPattern','material','eyes','mouth','hat','hatColor','glasses','scarf','scarfColor','shoes','shoeColor','gloves','gloveColor','shirt'].forEach(k=>look[k]=S[k]);
- S.customCostumes=S.customCostumes||[];
- const name='My Costume '+(S.customCostumes.length+1);
- S.customCostumes.push({name,look});S.costumeName=name;save();sfxPlace();
- toast('Saved "'+name+'" — find it in Costumes');showView('costumes')}
 function showView(view){popitView=view;document.body.dataset.popitview=view;
  $('#popitMain').classList.toggle('open',view==='main');
  const pn=$('#panel');pn.dataset.view=view;
  pn.classList.toggle('open',view!=='main');
- $('#speech').style.display='none';
+ $('#speech').style.display='none';Wardrobe.look(view);
  $('#useLabels').style.display=view==='costumes'?'block':'none';
- $('#deletePill').style.display=(view==='costumes'&&!Moth.on&&selCostume&&selCostume[2])?'block':'none';
+ $('#deletePill').style.display=(view==='costumes'&&selCostume&&selCostume[2])?'block':'none';
  if(view!=='main')renderPanel();else renderMain();requestAnimationFrame(cachePanelRect);
 }
 function renderPanel(){
  const titles={custom:'Customize Character',costumes:'Costumes',materials:'Materials',stickers:'Stickers',pod:'Pod Decorate',emotes:'Moves',planet:'Where to?'};
- $('#panelTitle').textContent=Moth.title(popitView)||titles[popitView]||'Popit';
- const B=$('#panelBody'),mothy=Moth.html(popitView);
- if(mothy){B.innerHTML=FUNCS+mothy;bindPanel();return}
- if(popitView==='custom')B.innerHTML=FUNCS+Moth.who()+`
-  <div class="sec">Sack color</div>${swatches('body',COLORS)}
-  <div class="sec">Finish</div>${picks('material',[['sack','Sack'],['denim','Denim'],['felt','Felt'],['shiny','Shiny'],['metal','Metal'],['glow','Glow']])}
-  <div class="sec">Eyes</div>${picks('eyes',[['button','Button'],['bead','Bead'],['sleepy','Sleepy'],['star','Star'],['heart','Heart']])}
-  <div class="sec">Mouth</div>${picks('mouth',[['smile','Stitched'],['grin','Grin'],['o','Ooh'],['cat','Cat'],['zip','Zipper']])}
-  <div class="sec">Hat</div>${picks('hat',[['none','None'],['cap','Cap'],['beanie','Beanie'],['crown','Crown'],['party','Party'],['halo','Halo']])}${swatches('hatColor',COLORS)}
-  <div class="sec">Glasses</div>${picks('glasses',[['none','None'],['round','Round'],['shades','Shades']])}
-  <div class="sec">Scarf</div>${picks('scarf',[['none','None'],['scarf','Scarf']])}${swatches('scarfColor',COLORS)}
-  <div class="sec">Shoes</div>${picks('shoes',[['none','Bare feet'],['sneakers','Sneakers'],['boots','Boots']])}${swatches('shoeColor',COLORS)}
-  <div class="sec">Gloves</div>${picks('gloves',[['none','None'],['gloves','Gloves']])}${swatches('gloveColor',COLORS)}`;
- else if(popitView==='materials'){const per=20,pages=Math.ceil(MATERIAL_DEFS.length/per);
-  const items=MATERIAL_DEFS.slice(matPage*per,matPage*per+per);
-  B.innerHTML=FUNCS+'<div class="barLabel">MATERIALS</div><div class="matGrid">'+
-   items.map(d=>`<button class="matTile ${S.matPattern===d[0]?'sel':''}" data-mat="${d[0]}" title="${d[1]}" aria-label="${d[1]}" style="background-image:url(${materialSwatch(d)})"></button>`).join('')+
-   '</div><div class="dots">'+Array.from({length:pages},(_,i)=>`<i data-matpage="${i}" class="${i===matPage?'on':''}"></i>`).join('')+'</div>'+
-   ''}
- else if(popitView==='costumes'){const all=allCostumes(),per=12,pages=Math.ceil(all.length/per);
-  cosPage=clamp(cosPage,0,pages-1);
-  const items=all.slice(cosPage*per,cosPage*per+per);
-  B.innerHTML=FUNCS+'<div class="cosGrid">'+items.map((c,i)=>{
-   const fav=(S.favorites||[]).includes(c[0]);
-   return `<div class="cosTile ${S.costumeName===c[0]?'sel':''}" data-cos="${cosPage*per+i}">${costumeThumb(c)}<div class="nm">${c[0]}</div><button class="heart ${fav?'fav':''}" data-fav="${c[0]}" aria-label="Favorite">♥</button></div>`}).join('')+
-   '</div><div class="dots">'+Array.from({length:pages},(_,i)=>`<i data-cospage="${i}" class="${i===cosPage?'on':''}"></i>`).join('')+'</div>'+
-   '<div class="row" style="margin-top:8px"><button class="pick" id="saveCos">Save current outfit</button></div>'}
- else B.innerHTML=FUNCS+Menu.html(popitView);
+ $('#panelTitle').textContent=titles[popitView]||'Popit';
+ const B=$('#panelBody');
+ B.innerHTML=popitView==='custom'?Wardrobe.html():FUNCS+(popitView==='materials'?Wardrobe.materials():popitView==='costumes'?Wardrobe.costumes():Menu.html(popitView));
  bindPanel();
 }
 function bindPanel(){
- document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{if(!Moth.up())showView('main')});
+ document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>showView('main'));
  document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{sfxPick();const k=b.dataset.set,was=S[k];Play.did('Change back',()=>{S[k]=was;buildSackboy();if(popitOpen&&popitView!=='main')renderPanel()});S[k]=b.dataset.val;
    save();buildSackboy();
    document.querySelectorAll('[data-set="'+b.dataset.set+'"]').forEach(x=>x.classList.toggle('on',x===b))});
  document.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>{S[b.dataset.toggle]=!S[b.dataset.toggle];save();applyPodTheme();Play.showToys();Play.light();b.classList.toggle('on',S[b.dataset.toggle])});
- document.querySelectorAll('[data-mat]').forEach(b=>b.onclick=()=>{const d=MATERIAL_DEFS.find(x=>x[0]===b.dataset.mat);
-   Menu.keepLook();S.matPattern=d[0];S.body=d[2];save();buildSackboy();sfxPick();
-   document.querySelectorAll('[data-mat]').forEach(x=>x.classList.toggle('sel',x===b));toast(d[1])});
  document.querySelectorAll('[data-matpage]').forEach(b=>b.onclick=()=>{matPage=+b.dataset.matpage;renderPanel()});
  document.querySelectorAll('[data-cos]').forEach(b=>b.onclick=e=>{if(e.target.dataset.fav)return;
    selCostume=allCostumes()[+b.dataset.cos];applyCostume(selCostume);
@@ -1236,14 +983,14 @@ function bindPanel(){
    S.favorites=S.favorites.includes(n)?S.favorites.filter(x=>x!==n):[...S.favorites,n];
    save();sfxPick();renderPanel()});
  document.querySelectorAll('[data-cospage]').forEach(b=>b.onclick=()=>{cosPage=+b.dataset.cospage;renderPanel()});
- const sv=$('#saveCos');if(sv)sv.onclick=saveCurrentCostume;
- Menu.bind();Moth.bind();
+ const sv=$('#saveCos');if(sv)sv.onclick=()=>Wardrobe.keep();
+ Menu.bind();Wardrobe.bind();
 }
 function showBanner(t){const b=$('#banner');b.textContent=t;b.style.display='block'}
 function hideBanner(){$('#banner').style.display='none'}
 $('#banner').onclick=hideBanner;
 let zoomWas=1;
-function openPanel(){if(!popitOpen){sfxOpen();zoomWas=Play.zoom;Play.zoom=1;showcaseRot=0}if(Play.mode!=='play')Play.setMode('play');popitOpen=true;camHome=true;Moth.slot=null;Play.hint();{const t=$('#toast');if(t.classList.contains('top'))t.style.display='none'}
+function openPanel(){if(!popitOpen){sfxOpen();zoomWas=Play.zoom;Play.zoom=1;showcaseRot=0}if(Play.mode!=='play')Play.setMode('play');popitOpen=true;camHome=true;Play.hint();{const t=$('#toast');if(t.classList.contains('top'))t.style.display='none'}
  document.body.classList.add('popit');showView('main')}
 function closePanel(){if(popitOpen){sfxClose();Play.zoom=zoomWas;heading=player.rotation.y}popitOpen=false;Play.hint();
  document.body.classList.remove('popit');
@@ -1256,7 +1003,7 @@ $('#cornerTR').onclick=()=>{popitView==='main'?closePanel():showView('main')};
 $('#cornerTL').onclick=()=>showView('pod');
 $('#deletePill').onclick=()=>{if(selCostume&&selCostume[2])Menu.dropCostume(selCostume)};
 $('#useLabels').innerHTML='<button type="button" id="useCos">USE! ✕</button><button type="button" id="moreCos" class="more">More! ▢</button>';
-$('#useCos').onclick=()=>{if(Moth.on){Moth.useNow();return}applyCostume(selCostume||allCostumes().find(c=>c[0]===S.costumeName)||COSTUMES[0]);renderPanel();Play.doMove('spin')};$('#moreCos').onclick=()=>Moth.on?Moth.card():Menu.costumeCard(selCostume||allCostumes().find(c=>c[0]===S.costumeName));
+$('#useCos').onclick=()=>{applyCostume(selCostume||allCostumes().find(c=>c[0]===S.costumeName)||COSTUMES[0]);renderPanel();Play.doMove('spin')};$('#moreCos').onclick=()=>Menu.costumeCard(selCostume||allCostumes().find(c=>c[0]===S.costumeName));
 $('#photoBtn').onclick=()=>Menu.openPhoto();
 $('#muteBtn').onclick=()=>{muted=!muted;Play.wake();Sound.snd.mute(muted);$('#muteBtn').textContent=muted?'✕':'♪';toast(muted?'Sound off':'Sound on')};
 
@@ -1304,7 +1051,7 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  popitPose+=clamp((popitOpen?1:0)-popitPose,-dt*2.4,dt*2.4);
  const pp=popitPose,ease=pp*pp*(3-2*pp);
  Play.step(dt,t,ease);
- const showBalloon=pp>.02&&!Moth.on;
+ const showBalloon=pp>.02;
  popitGroup.visible=false; /* LBP2: the panel IS the popit, on a red string */
  popitString.visible=false;if(stringTube)stringTube.visible=showBalloon;
  if(showBalloon){
@@ -1312,7 +1059,7 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
    if(P.ready&&P.bones.l_wrist_1){player.updateMatrixWorld(true);const B=P.bones;
      const wl=new THREE.Vector3(),wr=new THREE.Vector3();
      B.l_wrist_1.getWorldPosition(wl);B.r_wrist_1.getWorldPosition(wr);
-     hands=wl.add(wr).multiplyScalar(.5)}
+     hands=wr.add(wl).multiplyScalar(.5).lerp(wl,Body.fit.look)}
    else{hands=player.position.clone();hands.y=1.2+player.position.y}
    /* anchor: left edge of whichever panel is open, unprojected at his depth */
    if(!panelRect)cachePanelRect();const r=panelRect;
@@ -1347,19 +1094,19 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  if(Play.busy||(stringTick++%4)===0)renderer.shadowMap.needsUpdate=true;
  renderFrame();
 }
-resize();Moth.init();Play.init();renderPanel();Glow.init().catch(e=>console.warn('light',e)).then(()=>{buildSackboy();document.body.classList.add('lit');animate();if(!S.seenMoth)setTimeout(()=>{if(!popitOpen&&Play.mode==='play')toast('New in the menu: a second character to dress up',5500,true)},4500)});
+resize();Play.init();renderPanel();Glow.init().catch(e=>console.warn('light',e)).then(()=>{buildSackboy();document.body.classList.add('lit');animate();if(!S.seenCloset)setTimeout(()=>{if(!popitOpen&&Play.mode==='play')toast('New in the menu: a full wardrobe',5000,true)},4500)});
 /* for checking the page: ?open=costumes opens a menu, ?selftest runs through the basics */
 const _query=new URLSearchParams(location.search),_open=_query.get('open');if(_open){openPanel();if(_open!=='main')showView(_open)}
-window.__POD__={S,player,P,Play,Body,Moth,Glow,scene,camera,renderer,keys,joyVec,tier:TIER,buildSackboy,refreshStickers,emote,openPanel,closePanel,showView,renderPanel,applyCostume,COSTUMES,MATERIAL_DEFS,resize,
+window.__POD__={S,player,P,Play,Body,Wardrobe,Glow,scene,camera,renderer,keys,joyVec,tier:TIER,buildSackboy,refreshStickers,emote,openPanel,closePanel,showView,renderPanel,applyCostume,COSTUMES,resize,
  get bloomOn(){return bloomOn},get popitOpen(){return popitOpen},get popitView(){return popitView},get popitPose(){return popitPose},get camYaw(){return camYaw},set camYaw(v){camYaw=v},get camPitch(){return camPitch},set camPitch(v){camPitch=v},get heading(){return heading},get joyActive(){return joyActive}};
 if(_query.has('selftest'))(function ready(){if(!P.ready)return setTimeout(ready,200);const R=[],ok=(n,v)=>R.push(n+':'+(v?'ok':'FAIL'));
- try{Moth.use('sack',true);let m=99;for(const mood of Play.MOODS)for(const move of [null,...Play.MOVES.map(q=>q[0])])for(let i=0;i<24;i++){const t=i*.23;Body.apply(P,Body.target({t,v:move?0:(i%3)/2,walk:t*8,air:move==='jump',vy:3-i*.3,move,mt:i*.1,mood:mood[0],ease:0}));m=Math.min(m,Body.clearance(P))}
+ try{let m=99;for(const mood of Play.MOODS)for(const move of [null,...Play.MOVES.map(q=>q[0])])for(let i=0;i<24;i++){const t=i*.23;Body.apply(P,Body.target({t,v:move?0:(i%3)/2,walk:t*8,air:move==='jump',vy:3-i*.3,move,mt:i*.1,mood:mood[0],ease:0}));m=Math.min(m,Body.clearance(P))}
   ok('hands('+m.toFixed(2)+')',m>=Body.HEAD_CLEAR-.01);openPanel();ok('menu',popitOpen&&document.querySelectorAll('.cat').length===9);
-  document.querySelector('[data-cat="custom"]').click();ok('one tap opens',popitView==='custom');const was=S.hat;document.querySelector('[data-set="hat"][data-val="crown"]').click();ok('hat',S.hat==='crown');Play.undo();ok('undo',S.hat===was);
+  document.querySelector('[data-cat="custom"]').click();ok('one tap opens',popitView==='custom');{const w=S.wear.hat,T=()=>document.querySelector('[data-it="hat:crown"]');Wardrobe.go('face');if(w==='crown')T().click();T().click();ok('tap on',S.wear.hat==='crown');T().click();ok('tap off',S.wear.hat==='none');Play.undo();Play.undo();ok('undo',S.wear.hat===w||w==='crown')}
   showView('materials');document.querySelector('[data-mat="plaid"]').click();ok('material',S.matPattern==='plaid');showView('costumes');{const n=allCostumes()[1][0];document.querySelector('[data-cos="1"]').click();ok('costume',S.costumeName===n)}Play.undo();Play.undo();
   for(const v of ['stickers','pod','emotes','planet']){showView(v);ok(v,$('#panelBody').children.length>3)}closePanel();ok('closes',!popitOpen);
  }catch(e){R.push('ERROR '+e.message)}window.__TEST__=R.join(' ');document.title='SELFTEST '+window.__TEST__;showBanner(window.__TEST__)})();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
- navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='which version?'&&e.ports[0])e.ports[0].postMessage('sackboy-pod-v13')});
+ navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='which version?'&&e.ports[0])e.ports[0].postMessage('sackboy-pod-v14')});
  navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{})}
 </script></body></html>

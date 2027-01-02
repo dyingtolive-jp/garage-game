@@ -2,8 +2,10 @@
    and the rule that hands never end up inside the head. The model itself is untouched. */
 window.Body=(()=>{'use strict';
 const {clamp:cl,lerp:mix,smooth,V3}=Kit,PI=Math.PI,sin=Math.sin,cos=Math.cos,abs=Math.abs,max=Math.max,min=Math.min;
-/* the two characters are built a little differently: head size and height, and how far down sitting is */
-const SHAPES={sack:{clear:.52,mid:new V3(0,1.42,0),floor:-.27,chair:-.30,flop:.24},moth:{clear:.47,mid:new V3(0,1.345,0),floor:-.375,chair:-.385,flop:.34,dress:1}};let K=SHAPES.sack;const use=(k)=>{K=SHAPES[k]||SHAPES.sack};
+/* his own sizes: how far hands stay from the middle of his head, and how far down sitting is */
+const K={clear:.52,mid:new V3(0,1.42,0),floor:-.27,chair:-.30,flop:.24};
+/* look: 1 while he is being dressed. bulk: how far thick sleeves hold his arms out. hat: how far a tall hat keeps hands away */
+const fit={look:0,bulk:0};
 /* arm: [raise, forward, swing, elbow bend]   leg: [lift, knee, outward] */
 const ARM=(u,f=0,s=0,e=.2)=>[u,f,s,e],LEG=(l=0,k=0,o=0)=>[l,k,o];
 const rest=()=>({x:0,y:0,z:0,rx:0,ry:0,rz:0,sq:1,hx:0,hy:0,hz:0,sx:0,sy:0,sz:0,L:ARM(-1.12),R:ARM(-1.12),lL:LEG(),lR:LEG(),rate:14});
@@ -34,6 +36,8 @@ function target(o){
     if(mood==='scared'){p.L=ARM(.75+s*.12,0,0,0);p.R=ARM(.75-s*.12,0,0,0)}
     if(mood==='angry'){p.y*=.5;p.hx=.12}if(mood==='sad'){p.L=ARM(-1.34,0,s*.25,.1);p.R=ARM(-1.34,0,-s*.25,.1);p.sx=.12}
   }
+  /* held still while things are stuck on him */
+  if(o.still){const q=rest();q.L=ARM(-.72,.06,0,.12);q.R=ARM(-.72,.06,0,.12);q.rate=10;return q}
   if(o.air){const up=cl((o.vy||0)/6,-1,1);p.rate=18;p.sq=1+up*.07;p.rx=.04-up*.05;p.L=ARM(.15-up*.55,.1,0,.15);p.R=ARM(.15-up*.55,.1,0,.15);p.lL=LEG(.35+up*.25,.55);p.lR=LEG(-.10+up*.15,.35);p.hx=-up*.10}
   if(o.seat){const f=o.seat===1;p.y=f?K.floor:K.chair;p.lL=LEG(1.42,f?.12:.95,.10);p.lR=LEG(1.42,f?.12:.95,.10);p.L=ARM(-1.02,.35,0,.35);p.R=ARM(-1.02,.35,0,.35);p.rate=11;if(o.music&&o.seat===2){p.hz+=sin(t*3.6)*.07;p.lR[1]+=max(0,sin(t*7.2))*.12}}
   if(o.carry){p.L=ARM(-.10,1.28,0,.25);p.R=ARM(-.10,1.28,0,.25);p.rate=max(p.rate,16)}
@@ -53,8 +57,11 @@ function target(o){
   else if(m==='shiver'){p.rz=sin(e*48)*.022;p.L=ARM(-.45,1.35,0,.95);p.R=ARM(-.45,1.35,0,.95);p.sq=.95;p.hx=.10;p.hz=sin(e*40)*.03;p.lL[1]=p.lR[1]=.22;p.rate=50}
   else if(m==='laugh'){const s=sin(e*21);p.sq=1+s*.03;p.sx=-.12+s*.03;p.hx=-.26;p.L=ARM(-.95,1.0,0,1.1);p.R=ARM(-.95,1.0,0,1.1);p.y=abs(s)*.02;p.rate=34}
   else if(m==='shrug'){const k=smooth(0,.25,e)*(1-smooth(1.05,1.4,e));p.L=ARM(-1.12+k*.90,.35*k,0,-.0);p.R=ARM(-1.12+k*.90,.35*k,0,0);p.hz=k*.22;p.hx=-k*.04;p.rate=18}
-  const q=o.ease||0;if(q>0&&K.dress){/* being dressed: stands easy, arms a little out so the clothes can be seen */if(!o.seat&&!m){const n=(a,z)=>mix(a,z,q),w=sin(t*.9);p.L=[n(p.L[0],-1.00+w*.02),n(p.L[1],.05),n(p.L[2],.05),n(p.L[3],.30)];p.R=[n(p.R[0],-.86),n(p.R[1],-.12),n(p.R[2],.10),n(p.R[3],1.25)];p.hx=n(p.hx,-.05);p.hy=n(p.hy,.10+w*.05);p.hz=n(p.hz,.07);p.rz=n(p.rz,-.018);p.sz=n(p.sz,.03);p.lR=[n(p.lR[0],0),n(p.lR[1],.06),n(p.lR[2],.05)]}}
-  else if(q>0){/* menu open: hands together in front, chin up, facing you */const n=(a,z)=>mix(a,z,q);p.L=[n(p.L[0],.8),n(p.L[1],1.2),n(p.L[2],.2),n(p.L[3],0)];p.R=[n(p.R[0],.8),n(p.R[1],1.2),n(p.R[2],.2),n(p.R[3],0)];p.hx=n(p.hx,-.42);p.hy=n(p.hy,0);p.hz=n(p.hz,0);p.sx=n(p.sx,0)}
+  /* thick sleeves hold his arms away from his sides */
+  if(fit.bulk)for(const a of [p.L,p.R])if(a[0]<-.55)a[0]+=fit.bulk*smooth(-.55,-1.0,a[0]);
+  const q=o.ease||0;if(q>0&&!o.seat&&!m){const n=(a,z)=>mix(a,z,q),w=sin(t*.9),d=fit.look;
+    /* menu open: hands together in front, chin up, facing you. Being dressed: stands easy with one hand on the string, so the clothes can be seen */
+    const L=[mix(.8,-.62+w*.02,d),mix(1.2,.55,d),mix(.2,.05,d),mix(0,.75,d)],R=[mix(.8,-.92-fit.bulk*-.6,d),mix(1.2,-.02,d),mix(.2,.06,d),mix(0,.22,d)];p.L=p.L.map((a,i)=>n(a,L[i]));p.R=p.R.map((a,i)=>n(a,R[i]));p.hx=n(p.hx,mix(-.42,-.10,d));p.hy=n(p.hy,d*(.06+w*.06));p.hz=n(p.hz,d*.05);p.sx=n(p.sx,0);if(d)p.lR=[n(p.lR[0],0),n(p.lR[1],.05),n(p.lR[2],.04)]}
   return p;
 }
 const FLAT=['x','y','z','rx','ry','rz','sq','hx','hy','hz','sx','sy','sz'],LIST=['L','R','lL','lR'];
@@ -82,5 +89,5 @@ function apply(P,p,pup){
   if(pup){if(pup.hL)aim(B0.l_arm_1,pup.hL,pup.k);if(pup.hR)aim(B0.r_arm_1,pup.hR,pup.k)}
   keepClear(P);
 }
-return {MOVES,MOODS,LEN,use,get HEAD_CLEAR(){return K.clear},rest,target,follow,apply,clearance,headMid,aim};
+return {MOVES,MOODS,LEN,fit,HEAD_CLEAR:K.clear,rest,target,follow,apply,clearance,headMid,aim};
 })();
