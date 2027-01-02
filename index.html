@@ -1656,7 +1656,7 @@ function audio(){
      device"), and an uncaught rejection is what put the red
      promise-error banner over the game. Swallow it — silent
      audio beats a banner, and the next gesture retries. */
-  if(AC&&AC.state==='suspended'&&!MUTED){
+  if(AC&&(AC.state==='suspended'||AC.state==='interrupted')&&!MUTED){ // 'interrupted': an iPhone after a phone call
     try{ var p=AC.resume(); if(p&&p.catch) p.catch(function(){}); }catch(e){}
   }
   return AC;
@@ -2148,7 +2148,341 @@ var SfxSystem=(function(){
 })();
 window.__SFX__=SfxSystem; // headless verification hook, same spirit as __GTA__
 
-function startEngineAudio(car){
+/* ================= ENGINE SOUNDS =================
+   Every kind of car has an engine of its own. The files in
+   assets/engines are not recordings and not a synth tone: they come
+   out of a simulation of the engine itself - fuel burning in each
+   cylinder in its real firing order, the pressure waves running down
+   the pipes, through the muffler and out of the back - rendered at a
+   ladder of engine speeds, once on the gas and once off it.
+     civic 1.6 four · s15 2.0 turbo four · lambo 5.2 V10 with its
+     uneven beat · hero 2.0 turbo four · prius 1.8 · taxi 4.6 V8 ·
+     sedan 2.5 four · suv 4.0 V6 · hatch 1.2 turbo three · wagon 2.5
+     five · van 2.5 diesel · coupe 5.0 V8 · pickup 5.7 V8
+   While an engine runs, every rung of both ladders turns in step
+   with one crank. Each frame they are sped up or slowed down to the
+   real revs (DriftPhysics), the two nearest are mixed, and on-gas is
+   faded against off-gas by the real load - so gear changes, engine
+   braking and the limiter are heard because they happen.
+   One file per car, fetched when you walk up to it. Should it not
+   arrive, engineSynth() below - the old voice - steps in.
+     startEngineAudio(spec,veh,running,kit)
+        -> {drive(s,spark,power), bang(), stop()}
+     EngineSound.want(id)    fetch a car's sounds ahead of time
+     EngineSound.update(dt)  once per frame: everything that turns
+   All of it is Web Audio, so the mix also holds on an iPhone, which
+   ignores the volume of an <audio> element. */
+var EngineSound=(function(){
+  var DIR='assets/engines/', HALF=Math.PI/2;
+  /* as loud as the radio when it is flat out. Where <audio> has a
+     working volume, radio and city are turned down - and so is this. */
+  var LOUD=(function(){ try{ var a=new Audio(); a.volume=0.5; return a.volume===0.5?1.0:1.35; }catch(e){ return 1.35; } })();
+  /* where things are in each file, in hundredths of a second after
+     the click at its front. Loops: [start, length, engine cycles].
+     idle and red match the sheets in DriftPhysics. */
+  var SHEET={
+    civic:{idle:850,red:7200,on:[[20,185,19],[222,203,28],[442,162,30],[621,121,30],[759,114,38],[890,114,51],[1021,115,69]],
+      off:[[1153,325,23],[1495,195,29],[1707,153,32],[1877,119,35],[2013,116,48],[2146,115,67]],
+      crank:[2271,90,74],pop:[[2363,50],[2415,50],[2467,50]],bov:[2519,62]},
+    s15:{idle:900,red:7400,on:[[20,193,21],[230,200,29],[447,165,32],[629,112,29],[758,107,37],[882,117,54],[1016,120,74]],
+      off:[[1153,320,24],[1490,197,31],[1704,141,31],[1862,114,35],[1993,112,48],[2122,117,70]],
+      crank:[2249,90,74],pop:[[2341,50],[2393,50],[2445,50]],bov:[2497,72]},
+    lambo:{idle:1000,red:8500,on:[[20,207,25],[244,185,30],[446,133,29],[596,116,34],[729,112,44],[858,110,58],[985,113,80]],
+      off:[[1115,324,27],[1456,177,31],[1650,126,31],[1793,124,43],[1934,117,57],[2068,115,79]],
+      crank:[2193,90,74],pop:[[2285,50],[2337,50],[2389,50]],bov:[2441,62]},
+    hero:{idle:850,red:7200,on:[[20,185,19],[222,203,28],[442,162,30],[621,121,30],[759,114,38],[890,114,51],[1021,115,69]],
+      off:[[1153,325,23],[1495,195,29],[1707,153,32],[1877,119,35],[2013,116,48],[2146,115,67]],
+      crank:[2271,90,74],pop:[[2363,50],[2415,50],[2467,50]],bov:[2519,62]},
+    prius:{idle:1000,red:5200,on:[[20,207,25],[244,186,29],[447,149,30],[613,123,32],[753,116,39],[886,120,52]],
+      off:[[1023,324,27],[1364,177,31],[1558,118,32],[1693,119,50]]},
+    taxi:{idle:650,red:5600,on:[[20,191,15],[228,208,22],[453,204,29],[674,162,31],[853,128,33],[998,124,43],[1139,120,56]],
+      off:[[1276,314,17],[1607,202,23],[1826,193,31],[2036,141,32],[2194,106,34],[2317,115,52]],
+      crank:[2442,90,74],pop:[[2534,50],[2586,50],[2638,50]]},
+    sedan:{idle:700,red:6500,on:[[20,201,17],[238,199,22],[454,202,29],[673,160,30],[850,127,31],[994,113,36],[1124,118,49],[1259,120,65]],
+      off:[[1396,326,19],[1739,204,25],[1960,170,30],[2147,122,31],[2286,115,42],[2418,118,62]],
+      crank:[2546,90,74],pop:[[2638,50],[2690,50],[2742,50]]},
+    suv:{idle:700,red:6200,on:[[20,201,17],[238,201,23],[456,194,30],[667,153,32],[837,113,32],[967,115,44],[1099,120,62]],
+      off:[[1236,326,19],[1579,204,25],[1800,178,31],[1995,121,30],[2133,122,43],[2272,116,58]],
+      crank:[2398,90,74],pop:[[2490,50],[2542,50],[2594,50]]},
+    hatch:{idle:850,red:6500,on:[[20,185,19],[222,199,27],[438,168,30],[623,123,29],[763,119,37],[899,112,46],[1028,120,65]],
+      off:[[1165,325,23],[1507,195,29],[1719,128,29],[1864,116,40],[1997,118,62]],
+      crank:[2125,90,74],pop:[[2217,50],[2269,50],[2321,50]],bov:[2373,62]},
+    wagon:{idle:750,red:6300,on:[[20,199,18],[236,206,25],[459,184,30],[660,133,29],[810,113,33],[940,115,45],[1072,120,63]],
+      off:[[1209,320,20],[1546,198,26],[1761,163,30],[1941,116,30],[2074,113,41],[2204,114,58]],
+      crank:[2328,90,74],pop:[[2420,50],[2472,50],[2524,50]]},
+    van:{idle:780,red:4400,on:[[20,191,18],[228,202,25],[447,191,31],[655,141,30],[813,111,31],[941,120,44]],
+      off:[[1078,323,21],[1418,205,28],[1640,165,31],[1822,116,30],[1955,118,42]],
+      crank:[2083,108,92]},
+    coupe:{idle:750,red:7000,on:[[20,199,18],[236,203,24],[456,201,31],[674,149,30],[840,118,31],[975,108,37],[1100,114,51],[1231,120,70]],
+      off:[[1368,320,20],[1705,198,26],[1920,164,31],[2101,110,30],[2228,112,44],[2357,115,65]],
+      crank:[2482,90,74],pop:[[2574,50],[2626,50],[2678,50]]},
+    pickup:{idle:600,red:5600,on:[[20,207,15],[244,201,19],[462,203,25],[682,180,29],[879,138,29],[1034,113,31],[1164,109,39],[1290,120,56]],
+      off:[[1427,320,16],[1764,200,21],[1981,205,31],[2203,133,29],[2353,121,38],[2491,115,52]],
+      crank:[2616,90,74],pop:[[2708,50],[2760,50],[2812,50]]},
+    cop:{idle:650,red:6200}
+  };
+  /* traffic.mp3: one loop per kind, for cars that only drive past */
+  var PASS={
+    taxi:[20,130,19], sedan:[167,127,20], suv:[311,127,20], hatch:[455,136,26], wagon:[608,136,23], van:[761,131,23], coupe:[909,136,23], pickup:[1062,126,17], cop:[1205,130,19]
+  };
+  /* turbo: how much you hear of it · pops: how much fuel it spits
+     into the pipes · motor: electric whine · blip: seconds between
+     blips when parked. Boost and engine parts from the shop add to
+     the first two, so a built car sounds built. */
+  var EXTRA={civic:{pops:0.35,blip:[4.5,7]},s15:{pops:0.8,turbo:1,blip:[5,8]},lambo:{pops:0.7,blip:[3.5,6]},
+    hero:{pops:1,turbo:0.8,blip:[4,7]},coupe:{pops:0.7},pickup:{pops:0.3},hatch:{turbo:0.45},van:{turbo:0.4},prius:{motor:1}};
+  function trim(id,kit){ var X=EXTRA[id]||{}, k=kit||{}, t=X.turbo||0;
+    return {pops:(X.pops||0)+0.14*(k.engine||0),turbo:k.turbo?Math.max(t,0.35)+0.18*k.turbo:t,motor:X.motor||0,loud:1+0.04*(k.engine||0)}; }
+  var bus=null, banks={}, voices=[], clock=0, errors=0, BL={a:1,b:0};
+  function lim(x,a,b){ return x<a?a:x>b?b:x; }
+  function oops(){ errors++; }
+  function hush(ac,g,src,tau){ g.gain.setTargetAtTime(0,ac.currentTime,tau); try{ src.stop(ac.currentTime+tau*6); }catch(e){ oops(); } }
+
+  /* ---- where it all goes: a soft ceiling, and the garage answering
+     back with a short hard echo while you are in there ---- */
+  function output(ac){
+    if(bus&&bus.ac===ac) return bus;
+    var c=ac.createDynamicsCompressor(), g=ac.createGain(), w=ac.createGain(), v=ac.createConvolver(), sr=ac.sampleRate, n=Math.round(sr*0.75), b=ac.createBuffer(1,n,sr), d=b.getChannelData(0), lp=0, i;
+    c.threshold.value=-9; c.knee.value=9; c.ratio.value=5; c.attack.value=0.003; c.release.value=0.14;
+    for(i=0;i<n;i++){ lp+=0.42*((Math.random()*2-1)*(i<sr*0.009?0:1)*Math.exp(-i/sr/0.12)-lp); d[i]=lp; }
+    v.buffer=b; w.gain.value=0; v.connect(w); w.connect(c); g.connect(c); c.connect(ac.destination);
+    bus={ac:ac,to:g,echo:v,wet:w,inside:false,off:0}; return bus;
+  }
+  function walls(inside){
+    if(!bus||inside===bus.inside) return; bus.inside=inside;
+    if(inside){ if(!bus.off) bus.to.connect(bus.echo); bus.off=0; }
+    else bus.off=clock+1.2;
+    bus.wet.gain.setTargetAtTime(inside?0.34:0,bus.ac.currentTime,0.18);
+  }
+
+  /* ---- loading ----
+     mp3 players put a little silence in front, every browser its own
+     amount: the click says where zero really is. Each loop becomes a
+     buffer whose end is melted into the run-up to its start. */
+  function unpack(ac,b,buf){
+    var d=buf.getChannelData(0), sr=buf.sampleRate, m=SHEET[b.id], zero=0, top=0, i, n=Math.min(d.length,Math.round(sr*0.35));
+    for(i=0;i<n;i++) if(Math.abs(d[i])>top){ top=Math.abs(d[i]); zero=i; }
+    if(top<0.2) throw new Error('no click in '+b.id);
+    function piece(at,len,loop){
+      var a=zero+Math.round(at*sr/100), k=Math.round(len*sr/100), out=ac.createBuffer(1,k,sr), o=out.getChannelData(0), f=loop?Math.round(sr*0.012):0, j, u;
+      for(j=0;j<k;j++) o[j]=d[a+j]||0;
+      for(j=0;j<f;j++){ u=(j+1)/f; o[k-f+j]=o[k-f+j]*(1-u)+(d[a-f+j]||0)*u; }
+      return out;
+    }
+    function rung(r){ var rpm=r[2]*12000/r[1]; return {rpm:rpm,ln:Math.log(rpm),buf:piece(r[0],r[1],true)}; }
+    if(!m){ b.pass={}; for(var k in PASS) b.pass[k]=rung(PASS[k]); return; }
+    b.on=m.on.map(rung); b.off=m.off.map(rung);
+    b.crank=m.crank?{buf:piece(m.crank[0],m.crank[1]),t:m.crank[2]/100}:null;
+    b.pop=(m.pop||[]).map(function(p){ return piece(p[0],p[1]); });
+    b.bov=m.bov?piece(m.bov[0],m.bov[1]):null;
+  }
+  function spoiled(b){ oops(); b.state='bad'; b.at=clock; }
+  function decode(b){
+    var ac=AC, raw=b.raw, done=false; if(!ac||!raw) return; // no audio before the first tap: keep the bytes until then
+    b.raw=null; b.state='decode';
+    function bad(){ if(!done){ done=true; spoiled(b); } }
+    try{
+      var p=ac.decodeAudioData(raw,function(buf){ if(done) return; done=true;
+        try{ unpack(ac,b,buf); b.state='ready'; tidy(); }catch(e){ spoiled(b); } },bad);
+      if(p&&p.catch) p.catch(bad);
+    }catch(e){ bad(); }
+  }
+  /* decoded sound is big (about 5 MB a car): keep the last few */
+  function tidy(){
+    var spare=Object.keys(banks).filter(function(k){ var b=banks[k]; return b.state==='ready'&&k!=='traffic'&&!voices.some(function(v){ return v.bank===b; })&&!(near&&near.bank===b); });
+    spare.sort(function(a,b){ return banks[a].used-banks[b].used; });
+    while(spare.length>3) delete banks[spare.shift()];
+  }
+  function want(id){
+    var key=id==='traffic'||(SHEET[id]&&SHEET[id].on)?id:'sedan', b=banks[key];
+    if(b&&b.state==='bad'&&clock-b.at>20) b=null; // no signal back then? ask again
+    if(b){ b.used=clock; if(b.raw) decode(b); return b; }
+    b=banks[key]={id:key,state:'load',used:clock,at:clock,raw:null};
+    try{
+      fetch(DIR+key+'.mp3').then(function(r){ if(!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then(function(a){ b.raw=a; decode(b); },function(){ spoiled(b); });
+    }catch(e){ spoiled(b); }
+    return b;
+  }
+
+  /* ---- one running engine ---- */
+  function engine(ac,b,kit){
+    var S=SHEET[b.id], X=trim(b.id,kit), o=output(ac), t0=ac.currentTime+0.03, srcs=[], on=[], off=[], starter=null, whistle=null, motor=null;
+    var tone=ac.createBiquadFilter(), gain=ac.createGain();
+    tone.type='lowpass'; tone.frequency.value=18000; tone.Q.value=0.5; gain.gain.value=0; tone.connect(gain); gain.connect(o.to);
+    function rungs(list,into){ list.forEach(function(r){
+      var s=ac.createBufferSource(), g=ac.createGain(); s.buffer=r.buf; s.loop=true; s.playbackRate.value=S.idle/r.rpm; g.gain.value=0; s.connect(g); g.connect(tone); s.start(t0); srcs.push(s);
+      into.push({rpm:r.rpm,ln:r.ln,g:g.gain,rate:s.playbackRate,now:0}); }); }
+    rungs(b.on,on); rungs(b.off,off);
+    function osc(type,to){ var q={o:ac.createOscillator(),g:ac.createGain()}; q.o.type=type; q.g.gain.value=0; q.o.connect(q.g); q.g.connect(to); q.o.start(t0); srcs.push(q.o); return q; }
+    if(X.turbo) whistle=osc('sine',gain);
+    if(X.motor) motor=osc('triangle',o.to);
+    var boost=0, wob=0, wobV=0, was=0, shifts=0, bovT=0, popT=0, dull=0, e={rev:S.idle,load:0,vol:0};
+    function play(buf,to,vol,after,rate){ var s=ac.createBufferSource(), g=ac.createGain(); s.buffer=buf; s.playbackRate.value=rate||1; g.gain.value=vol; s.connect(g); g.connect(to); s.start(ac.currentTime+(after||0)); return {s:s,g:g}; }
+    function pop(vol,after){ if(b.pop.length) play(b.pop[Math.floor(Math.random()*b.pop.length)],gain,vol,after,0.86+Math.random()*0.3); }
+    /* the rungs are cut to pull the same way, so half and half is
+       louder than either: take that bump out again */
+    function blend(u){ var a=Math.cos(u*HALF), b=Math.sin(u*HALF), k=1/Math.sqrt(1+1.1*a*b); BL.a=a*k; BL.b=b*k; return BL; }
+    function mix(a,x,share,t){
+      var n=a.length, i=0, j, u, v;
+      while(i<n-2&&x>a[i+1].ln) i++;
+      u=blend(lim(((x-a[i].ln)/(a[i+1].ln-a[i].ln)-0.15)/0.7,0,1));
+      for(j=0;j<n;j++){
+        v=j===i?u.a*share:(j===i+1?u.b*share:0);
+        if(Math.abs(v-a[j].now)>0.004||(v===0&&a[j].now!==0)){ a[j].now=v; a[j].g.setTargetAtTime(v,t,0.014); }
+      }
+    }
+    function turn(a,rpm,t,tau){ for(var j=0;j<a.length;j++) a[j].rate.setTargetAtTime(rpm/a[j].rpm,t,tau); }
+    /* revs, load 0..1, how far away, and what the driver is doing */
+    e.set=function(rev,load,far,dt,s){
+      var t=ac.currentTime, u, u2, x, v, h=Math.min(0.05,dt); rev=Math.max(90,rev||0); load=lim(load||0,0,1);
+      wobV+=(Math.random()-0.5)*9*Math.sqrt(h*60)*0.5-(wobV*6+wob*30)*h; wob+=wobV*h; // no engine turns perfectly evenly
+      u=lim((rev-S.idle)/(S.red-S.idle),0,1); e.rev=rev; e.load=load; e.vol=1/(1+(far/5.5)*(far/5.5));
+      if(MUTED) return; // the audio clock stands still: queue nothing
+      x=rev*(1+lim(wob,-1,1)*(0.012-0.008*u)); turn(on,x,t,0.016); turn(off,x,t,0.016);
+      x=Math.log(x); v=blend(load); u2=v.a; mix(on,x,v.b,t); mix(off,x,u2,t);
+      gain.gain.setTargetAtTime(LOUD*X.loud*e.vol*(0.50+0.50*Math.pow(u,0.8))*(0.62+0.38*load)*lim((rev-S.idle*0.35)/(S.idle*0.4),0,1),t,0.02);
+      if(Math.abs(far-dull)>0.3){ dull=far; tone.frequency.setTargetAtTime(700+17300/(1+far*far/40),t,0.1); }
+      if(s) events(s,u,load,dt);
+      if(whistle){ v=load*lim((rev-1700)/2300,0,1); boost+=(v-boost)*Math.min(1,dt*(v>boost?3.2:6));
+        whistle.o.frequency.setTargetAtTime(1900+boost*5600+rev*0.12,t,0.05); whistle.g.gain.setTargetAtTime(X.turbo*0.011*boost*boost,t,0.05); }
+      if(motor){ v=s?s.speed:0; motor.o.frequency.setTargetAtTime(260+v*78,t,0.05); motor.g.gain.setTargetAtTime(0.020*lim(v/2.5,0,1)*(0.35+0.65*(s?s.gas:0))/(1+v*0.05),t,0.06); }
+    };
+    function events(s,u,load,dt){
+      /* off the gas with the boost up: it has to go somewhere */
+      bovT-=dt; popT-=dt;
+      if(b.bov&&X.turbo&&bovT<=0&&boost>0.5&&load<0.15&&(s.gas<0.2||s.shiftT>0)){ play(b.bov,gain,X.turbo*(s.shiftT>0?0.16:0.34)*boost,0,0.95+Math.random()*0.1); bovT=s.shiftT>0?0.25:0.6; }
+      if(X.pops){
+        if(was>0.6&&s.gas<0.12&&u>0.45&&popT<=0){ // lifting off high up: the overrun crackles
+          for(var i=Math.floor(Math.random()*3.4*X.pops+X.pops), at=0.09;i>=0;i--){ pop(X.pops*(0.10+Math.random()*0.22)*(0.5+0.5*u),at); at+=0.05+Math.random()*0.17; }
+          popT=0.9;
+        }
+        if(s.shifts!==shifts&&s.shiftDir>0&&s.gas>0.7&&u>0.5) pop(X.pops*(0.16+Math.random()*0.14),0.05); // the crack of a flat-out change up
+        if(s.limiter&&popT<=0){ pop(X.pops*0.22,0.02); popT=0.10; }
+      }
+      shifts=s.shifts; was=Math.max(s.gas,was-dt*6);
+    }
+    e.bang=function(){ if(!b.pop.length) return false; if(!MUTED) play(b.pop[2],gain,0.6,0,0.9+Math.random()*0.15); return true; };
+    /* the starter goes past the gain: the engine is not turning yet */
+    e.crank=function(){ if(!b.crank||MUTED) return 0; starter=play(b.crank.buf,o.to,0.42,0); return b.crank.t; };
+    e.letGo=function(){ if(starter) hush(ac,starter.g,starter.s,0.02); starter=null; };
+    e.kill=function(){ // ignition off: it runs down in a few turns
+      var t=ac.currentTime; e.letGo(); mix(on,Math.log(e.rev),0,t); mix(off,Math.log(e.rev),1,t);
+      turn(on,S.idle*0.3,t,0.13); turn(off,S.idle*0.3,t,0.13); gain.gain.setTargetAtTime(0,t+0.06,0.09);
+      if(motor) motor.g.gain.setTargetAtTime(0,t,0.06); if(whistle) whistle.g.gain.setTargetAtTime(0,t,0.04);
+      srcs.forEach(function(s){ try{ s.stop(t+0.8); }catch(x){ oops(); } });
+      setTimeout(function(){ try{ gain.disconnect(); }catch(x){ oops(); } },1000);
+    };
+    return e;
+  }
+
+  /* ---- the voice a car holds on to ----
+     The file may still be on its way, or the old synth has to stand
+     in for it: whoever drives does not need to know. */
+  function start(spec,veh,running,kit){
+    var ac=audio(); if(!ac) return null;
+    var b=want(spec.id), S=SHEET[b.id], X=EXTRA[b.id]||{}, e=null, old=null, over=false, age=0, catchAt=0, waited=0, oldT=0;
+    var cur=null, spark=true, cut=1, s={gas:0,shiftT:0,shiftDir:0,shifts:0,limiter:false,speed:0}, rev=S.idle, gasT=0, blipT=2.2+Math.random()*1.5, v={bank:b};
+    function ready(dt){
+      if(e) return true;
+      if(b.state==='ready'){
+        e=engine(ac,b,kit); if(old){ old.stop(); old=null; running=true; }
+        age=0; catchAt=running?0:e.crank(); if(!b.crank) running=true; return true;
+      }
+      waited+=dt; if(b.state==='bad') b=v.bank=want(spec.id);
+      if(!old&&spec.id!=='prius'&&(waited>2.5||b.state==='bad')) old=engineSynth(spec);
+      return false;
+    }
+    function far(){ // left running on its own, it stays behind when you walk off
+      if(cur||!veh||!PROX) return 0;
+      return Math.hypot(veh.group.position.x-PROX.player.x,veh.group.position.z-PROX.player.z);
+    }
+    /* it catches: up with a growl, then down to idle */
+    function flare(a){ return a<0.22?S.idle*(0.35+1.75*Math.sin(a/0.22*HALF)):S.idle*(1+1.1*Math.exp(-(a-0.22)/0.24)); }
+    /* once per frame. s: the state of DriftPhysics, spark: is there fuel, power: how well it runs, 0..1 */
+    v.drive=function(st,isOn,power){ cur=st; spark=isOn!==false; cut=power===undefined?1:0.35+0.65*lim(power,0,1); if(st.limiter) s.limiter=true; };
+    v.tick=function(dt){
+      var r, load, f;
+      if(cur){ r=spark?cur.rev:90; load=cur.load*cut; s.gas=Math.max(0,cur.throttle||0); s.shiftT=cur.shiftT; s.shiftDir=cur.shiftDir; s.shifts=cur.shifts; s.speed=cur.speed||0; }
+      else { // nobody at the wheel: idle, with a blip of the throttle now and then
+        blipT-=dt; gasT-=dt;
+        if(blipT<=0&&X.blip){ gasT=0.14+Math.random()*0.2; blipT=Math.random()<0.35?0.42:X.blip[0]+Math.random()*(X.blip[1]-X.blip[0]); }
+        s.gas=gasT>0?1:0; load=s.gas*0.9; rev+=s.gas?(S.red*0.9-rev)*Math.min(1,dt*4.2):(S.idle-rev)*Math.min(1,dt*2.9); r=rev;
+      }
+      if(!ready(dt)){ oldT-=dt; if(old&&cur&&oldT<=0){ oldT=0.09; old.setLoad(lim((r-S.idle)/(S.red-S.idle),0,1)); } return; }
+      age+=dt;
+      if(age<catchAt){ if(!(cur&&s.gas>0.25&&age>0.28)) return; catchAt=age; e.letGo(); } // still cranking - unless the foot is down already
+      if(!running){ f=flare(age-catchAt); if(f>r&&spark){ load=Math.max(load,age-catchAt<0.2?0.6:0.1); r=f; } }
+      e.set(r,load,far(),dt,s); s.limiter=false;
+    };
+    v.bang=function(){ return e?e.bang():false; };
+    /* true: you hear it run down, no extra sound needed */
+    v.stop=function(){ if(over) return true; over=true; voices.splice(voices.indexOf(v),1); if(old) old.stop(); if(e) e.kill(); return !!e; };
+    v.rest=function(){ if(e) e.set(90,0,99,0.016,null); };
+    v.state=function(){ return {bank:b.id,file:b.state,synth:!!old,rev:e?Math.round(e.rev):0,load:e?+e.load.toFixed(2):0,vol:e?+e.vol.toFixed(2):0}; };
+    voices.push(v); ready(0); return v;
+  }
+
+  /* ---- everybody else: a whisper of idle by a parked car of yours,
+     and up to two other cars driving past ---- */
+  var near=null, slots=[], scan=0;
+  function whisper(ac){
+    var best=null, bd=5.5, g, d;
+    PROX.cars.forEach(function(c){ g=c.group.position; d=Math.hypot(g.x-PROX.player.x,g.z-PROX.player.z); if(d<bd&&!c.engineOn){ bd=d; best=c; } });
+    var b=best&&PROX.isStarted()?want(best.spec.id):null;
+    if(bd>3.6||!b||b.state!=='ready') best=null;
+    if(near&&near.car!==best){ hush(ac,near.g,near.s,0.12); near=null; }
+    if(!best) return;
+    if(!near){ var s=ac.createBufferSource(), f=ac.createBiquadFilter(); g=ac.createGain(); s.buffer=b.off[0].buf; s.loop=true; f.type='lowpass'; f.frequency.value=750; g.gain.value=0; s.connect(f); f.connect(g); g.connect(output(ac).to); s.start(); near={car:best,s:s,g:g,bank:b}; }
+    near.g.gain.setTargetAtTime((3.6-bd)/3.6*0.22,ac.currentTime,0.25);
+  }
+  var TOPS=[4.4,8.6,14,21,32]; // m/s: where a car in traffic changes up
+  function passing(ac,dt){
+    var ear=PROX.ear(), list=[], i, j, c, q, r, t=ac.currentTime;
+    PROX.each(function(veh,loud){ var type=PASS[veh.spec.id]?veh.spec.id:(veh.spec.id==='prius'?'':'sedan'); if(!type||veh.group.visible===false||!(Math.abs(veh.speed)>0.3)) return;
+      var g=veh.group.position, d=Math.hypot(g.x-ear.x,g.z-ear.z); if(d<34) list.push({veh:veh,d:d/loud,type:type,loud:loud}); });
+    if(!list.length&&!slots.length) return;
+    list.sort(function(a,b){ return a.d-b.d; }); list.length=Math.min(2,list.length);
+    var b=want('traffic'); if(b.state!=='ready') return;
+    for(i=slots.length-1;i>=0;i--){ q=slots[i]; for(j=0,r=false;j<list.length;j++) if(list[j].veh===q.veh) r=list[j].has=true; if(!r){ hush(ac,q.g,q.s,0.16); slots.splice(i,1); } }
+    for(i=0;i<list.length&&slots.length<2;i++) if(!list[i].has){ c=list[i]; r=b.pass[c.type];
+      q={veh:c.veh,loud:c.loud,rpm:r.rpm,S:SHEET[c.type],s:ac.createBufferSource(),f:ac.createBiquadFilter(),g:ac.createGain(),p:ac.createStereoPanner?ac.createStereoPanner():null,d:0,v:Math.abs(c.veh.speed),gas:0.3,rev:0,near:0};
+      q.s.buffer=r.buf; q.s.loop=true; q.f.type='lowpass'; q.g.gain.value=0; q.s.connect(q.f); q.f.connect(q.g); if(q.p){ q.g.connect(q.p); q.p.connect(output(ac).to); } else q.g.connect(output(ac).to); q.s.start(t,Math.random()*r.buf.duration); slots.push(q); }
+    for(i=0;i<slots.length;i++){ q=slots[i]; var gp=q.veh.group.position, dx=gp.x-ear.x, dz=gp.z-ear.z, d=Math.hypot(dx,dz), v=Math.abs(q.veh.speed);
+      q.near+=((q.d?lim((q.d-d)/dt,-45,45):0)-q.near)*Math.min(1,dt*6); q.d=d;
+      q.gas+=((v-q.v>0.02?1:(v-q.v<-0.05?0:0.35))-q.gas)*Math.min(1,dt*5); q.v=v;
+      for(j=0;j<TOPS.length-1&&v>TOPS[j];j++);
+      r=Math.max(q.S.idle*1.2,q.S.red*(0.17+0.33*v/TOPS[j])); q.rev+=(r-q.rev)*(q.rev?Math.min(1,dt*7):1);
+      q.s.playbackRate.setTargetAtTime(q.rev/q.rpm/(1-q.near/343),t,0.06); // higher as it comes, lower once it is past
+      q.g.gain.setTargetAtTime(q.loud*(0.45+0.55*q.gas)/(1+(d/5.5)*(d/5.5)),t,0.07);
+      q.f.frequency.setTargetAtTime(700+9000/(1+(d/8)*(d/8)),t,0.08);
+      if(q.p) q.p.pan.setTargetAtTime(lim((dx*ear.rx+dz*ear.rz)/Math.max(3,d),-1,1)*0.75,t,0.08);
+    }
+  }
+  function update(dt){
+    var i; clock+=dt;
+    for(i=voices.length-1;i>=0;i--) voices[i].tick(dt);
+    if(!AC||!PROX) return;
+    for(i in banks) if(banks[i].raw) decode(banks[i]);
+    if(bus&&bus.off&&clock>bus.off){ bus.off=0; try{ bus.to.disconnect(bus.echo); }catch(e){ oops(); } }
+    scan+=dt; if(scan<0.05||MUTED) return; i=Math.min(0.2,scan); scan=0;
+    walls(PROX.inside()); whisper(AC); if(PROX.isStarted()) passing(AC,i);
+  }
+  /* another tab, another app: nothing moves, so nothing should drone on */
+  document.addEventListener('visibilitychange',function(){
+    if(!document.hidden||!AC) return;
+    voices.forEach(function(v){ v.rest(); }); slots.forEach(function(q){ q.g.gain.setTargetAtTime(0,AC.currentTime,0.05); }); if(near) near.g.gain.setTargetAtTime(0,AC.currentTime,0.05);
+  });
+  return {start:start,want:want,update:update,
+    state:function(){ var o={}; for(var k in banks) o[k]=banks[k].state; return {files:o,errors:errors,voices:voices.map(function(v){ return v.state(); }),passing:slots.map(function(q){ return q.veh.spec.id; }),near:near?near.car.spec.id:'',inside:!!(bus&&bus.inside)}; }};
+})();
+window.__ENGINE__=EngineSound; // headless verification hook, same spirit as __SFX__
+function startEngineAudio(car,veh,running,kit){ return EngineSound.start(car,veh,running,kit); }
+function stopEngineAudio(car){ var a=car._audio; car._audio=null; return a?a.stop():false; }
+
+/* the voice engines had before: a stack of oscillators. Only heard
+   when a car's own file does not arrive (no signal, first visit). */
+function engineSynth(car){
   var ac=audio(); if(!ac)return null; var t=ac.currentTime;
   /* v15 engine voices — richer, deeper, per-car character.
      Chain: voices -> waveshaper grit -> rpm-tracking lowpass -> master.
@@ -2243,40 +2577,7 @@ function startEngineAudio(car){
     var tt=ac.currentTime; try{ master.gain.cancelScheduledValues(tt); master.gain.setValueAtTime(master.gain.value,tt); master.gain.linearRampToValueAtTime(0,tt+.25);
     setTimeout(function(){ voices.forEach(function(v){try{v.o.stop()}catch(e){}}); [lope,nsrc,wh].forEach(function(o){ if(o)try{o.stop()}catch(e){} }); try{master.disconnect()}catch(e){} },320); }catch(e){} }};
 }
-function stopEngineAudio(car){ if(car._audio){ car._audio.stop(); car._audio=null; } }
-
-/* ---- proximity engine voices (v17 refresh): each car also has a
-   whisper-quiet idle voice of its own — same per-car character as
-   the full engine (the spec's idleHz, sub-octave weight) through a
-   low lowpass — that fades in as you walk up to the car and out as
-   you leave. It never doubles the real engine: while a car's
-   engine toggle is on, its proximity voice stays silent.
-   All of it obeys the HUD mute. ---- */
-var proxVoices={}, lastProxT=0, PROX=null; // PROX is wired by boot() — cars/player/started live in its scope
-function proxVoice(spec){
-  if(proxVoices[spec.id]) return proxVoices[spec.id];
-  if(!AC) return null;
-  var ac=AC;
-  var g=ac.createGain(); g.gain.value=0;
-  var lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=230; lp.Q.value=1.1;
-  lp.connect(g); g.connect(ac.destination);
-  var o1=ac.createOscillator(); o1.type='sawtooth'; o1.frequency.value=spec.idleHz;
-  var og1=ac.createGain(); og1.gain.value=0.5; o1.connect(og1); og1.connect(lp);
-  var o2=ac.createOscillator(); o2.type='square'; o2.frequency.value=spec.idleHz*0.5;
-  var og2=ac.createGain(); og2.gain.value=0.32; o2.connect(og2); og2.connect(lp);
-  o1.start(); o2.start();
-  var v={gain:g}; proxVoices[spec.id]=v; return v;
-}
-function updateProxAudio(t){
-  if(t-lastProxT<0.15) return; lastProxT=t;
-  if(!PROX||!AC) return;
-  PROX.cars.forEach(function(car){
-    var v=proxVoice(car.spec); if(!v) return;
-    var dx=PROX.player.x-car.group.position.x, dz=PROX.player.z-car.group.position.z, d=Math.sqrt(dx*dx+dz*dz); // v38: cars can be driven away from their bays now — measure from where the car actually is
-    var target=(!PROX.isStarted()||MUTED||car.engineOn)?0:Math.max(0,(3.6-d)/3.6)*0.05;
-    v.gain.gain.setTargetAtTime(target,AC.currentTime,0.25);
-  });
-}
+var PROX=null; // what EngineSound needs to know about the world, wired by boot(): cars, player and the rest live in its scope
 
 /* Defer all heavy scene work until after DOMContentLoaded so the page
    document finishes loading immediately, even on a slow renderer. */
@@ -6223,8 +6524,8 @@ function toggleInter(it){
     }
     else if(it.kind==='engine'){
       it.car.engineOn=it.on;
-      if(it.on){ SfxSystem.play('keyFob'); it.car._audio=startEngineAudio(it.car.spec); }
-      else { stopEngineAudio(it.car); SfxSystem.play('engineKill'); }
+      if(it.on){ SfxSystem.play('keyFob'); it.car._audio=startEngineAudio(it.car.spec,it.car,false,LoopSystem.perfFor(it.car.spec.id)); }
+      else if(!stopEngineAudio(it.car)) SfxSystem.play('engineKill');
     } else if(it.kind==='lights'){ SfxSystem.play('headlight',{p:it.on?1.12:0.88}); }
     else { clunk(.4,520); }
   }catch(e){ /* effect failed; the toggle itself still counts */ }
@@ -12063,7 +12364,7 @@ var DriveSystem={
   drifting:false, slipDeg:0, handbrake:false, phys:null,
   score:DriftScore.create(), _audio:null,
   _cam:new THREE.Vector3(), _camOk:false, _camH:0, _fov:72,
-  _hit:0, _audioT:0, _shake:0, _camPull:0,
+  _hit:0, _shake:0, _camPull:0,
   _findCollider:function(veh){
     var gp=veh.group.position, s=veh.spec;
     for(var i=0;i<colliders.length;i++){
@@ -12097,6 +12398,7 @@ var DriveSystem={
   _anim:false,
   enter:function(veh){
     if(this.driving||this._anim||!veh) return;
+    EngineSound.want(veh.spec.id); // its sounds are here by the time he sits down
     /* getting in is a scene now: he walks to the door and
        slides into the seat before the wheel is his */
     if(typeof PlayerCharSystem!=='undefined'&&PlayerCharSystem.ready()&&typeof started!=='undefined'&&started){
@@ -12112,10 +12414,9 @@ var DriveSystem={
     this.heading=veh.group.rotation.y; this.speed=0; this.velMag=0;
     this.drifting=false; this.slipDeg=0; this.handbrake=false;
     this.phys=DriftPhysics.create(veh.group.position.x,veh.group.position.z,this.heading);
-    this._camH=this.heading; this._hit=0; this._audioT=0; this._shake=0; this._camPull=0;
+    this._camH=this.heading; this._hit=0; this._shake=0; this._camPull=0;
     CarRigSystem.ready(veh);
     this._dropCollider(veh);
-    if(veh._audio){ stopEngineAudio(veh); } // a toggled-on engine hands its voice over
     if(veh.spec.id!=='prius') veh.engineOn=true;
     /* headlights come on with the engine when it's dark out
        (night, storm, fog); in daylight they stay off */
@@ -12124,8 +12425,11 @@ var DriveSystem={
     if(veh.headMat) veh.headMat.emissiveIntensity=darkOut?2.46:0.06;
     if(veh.tailMat&&!Array.isArray(veh.tailMat)) veh.tailMat.emissiveIntensity=darkOut?1.85:0.35;
     if(veh.glowMats) veh.glowMats.forEach(function(m){ m.opacity=darkOut?0.85:0; });
-    try{ this._audio=startEngineAudio({id:veh.spec.id,idleHz:veh.spec.idleHz||55,crankHz:veh.spec.crankHz||30}); }
+    /* an engine that is already running - switched on in the shop, or
+       taken from traffic - hands its voice over; the rest are started */
+    try{ this._audio=veh._audio||startEngineAudio({id:veh.spec.id,idleHz:veh.spec.idleHz||55,crankHz:veh.spec.crankHz||30},veh,veh.state==='stolen',LoopSystem.perfFor(veh.spec.id)); }
     catch(e){ this._audio=null; }
+    veh._audio=null;
     player.x=veh.group.position.x; player.z=veh.group.position.z;
     player.yaw=this.heading; camYaw=this.heading;
     /* chase cam eases in from wherever the get-in scene left
@@ -12395,12 +12699,8 @@ var DriveSystem={
       DriftFX.flash('bank',this.score.lastPoints.toLocaleString('en-US')+' pts');
     }
     DriftFX.drive(s,veh,dt,this.score,hb,th);
-    /* engine voice follows rpm while driving */
-    this._audioT-=dt;
-    if(this._audioT<=0){
-      this._audioT=0.09;
-      if(this._audio&&this._audio.setLoad){ try{ this._audio.setLoad(s.rpm); }catch(e){} }
-    }
+    /* the engine is heard at the revs and load it really has */
+    if(this._audio) this._audio.drive(s,!(veh.__fuel<=0.001),fuelPower);
     player.x=gp.x; player.z=gp.z; player.yaw=h; player.pitch=-0.05;
   },
   chaseCam:function(dt){
@@ -15075,6 +15375,7 @@ var LoopSystem=(function(){
       recovery:1+0.04*m.suspension+0.03*m.brakes+0.02*m.weight-(m.tires>=3?0.10:0),
       handbrake:1+0.14*m.brakes,
       powerMul:accel,
+      engine:m.engine, turbo:m.turbo,
       power:m.engine+m.turbo, handling:m.suspension+m.tires,
       braking:m.brakes, lightness:m.weight
     };
@@ -16443,7 +16744,7 @@ var CoolSystem=(function(){
       var th=phys.throttle||0;
       if(prevThrottle>0.65&&th<0.2&&(phys.rpm||0)>0.52&&spd>6&&flameCd<=0){
         flameCd=0.7;
-        SfxSystem.play('backfire',{v:0.9});
+        if(!(DriveSystem._audio&&DriveSystem._audio.bang())) SfxSystem.play('backfire',{v:0.9});
         var h=DriveSystem.heading;
         var back=(veh.spec.L||4.6)/2+0.15;
         var offs=(veh.spec.exhausts&&veh.spec.exhausts.length)?veh.spec.exhausts:[0.35];
@@ -19369,7 +19670,16 @@ if(!ConsoleUI){
   fb.addEventListener('click',startGame);
   document.body.appendChild(fb);
 }
-PROX={cars:cars,player:player,isStarted:function(){return started;}};
+PROX={cars:cars,player:player,isStarted:function(){return started;},
+  ear:function(){ var m=camera.matrixWorld.elements; EAR.x=player.x; EAR.z=player.z; EAR.rx=m[0]; EAR.rz=m[2]; return EAR; },
+  inside:function(){ return player.z<12&&player.z>-20&&Math.abs(player.x)<15; },
+  /* everyone else on the road, and how loud they are */
+  each:function(fn){
+    TrafficSystem.vehicles().forEach(function(v){ if(v.state==='traffic'&&!v._exploded) fn(v,1); });
+    GTASystem.copsList().forEach(function(c){ if(!c._exploded) fn(c,1.5); });
+    var ghost=AddictSystem.rivalBody(); if(ghost.state!=='parked') fn(ghost,1.6);
+  }};
+var EAR={x:0,z:0,rx:1,rz:0};
 /* ---- sound mute: suspends the whole context, so every voice —
    engines, proximity idles, clunks and clicks — goes quiet at
    once, and resumes exactly where it was. ---- */
@@ -19655,7 +19965,6 @@ function step(dt,t){
   // are overhead everywhere - town and drift park alike
   if(skyGroup) skyGroup.position.set(camera.position.x,0,camera.position.z);
   WorldSystem.update(scene,player,performance.now()); // zone culling: only the player's zone renders
-  updateProxAudio(t);
   // the neon wall sign breathes on its own phase, with the odd dip
   if(neonSignMat){
     var nf=0.92+Math.sin(t*23.7)*0.03+Math.sin(t*5.3)*0.05-(Math.sin(t*0.9)>0.996?0.35:0);
@@ -20202,14 +20511,11 @@ var RemasterSystem=(function(){
     'Funky Town Radio':['radio-phonk-1','radio-phonk-2','radio-phonk-3'],
     'Midnight Chill':['radio-lofi-1','radio-lofi-2','radio-lofi-3']
   };
-  var ENGINE_TRACKS={civic:'engine-civic',s15:'engine-s15',lambo:'engine-gallardo',
-    gallardo:'engine-gallardo',hero:'engine-hero',coupe:'engine-hero'};
   function mkAudio(src,loop,vol){
     var a=new Audio(); a.src=BASE+src+'.mp3'; a.loop=!!loop;
     a.volume=vol||0; a.preload='none'; return a;
   }
   var radioEl=null, radioStation='', radioIdx=0;
-  var engineEl=null, engineCar='';
   /* ambience elements created with NO src: 5 beds x 1.44MB were
      preload='auto' downloading 7.2MB before spawn. Src attaches
      lazily the first time a bed is actually audible. */
@@ -20232,12 +20538,11 @@ var RemasterSystem=(function(){
   function audioTick(){
     if(!started||MUTED){
       window.__REMASTER_RADIO_FILE__=false;
-      [radioEl,engineEl,ambCity,ambGarage,ambRainL,ambRainH,ambFair].forEach(function(a){
+      [radioEl,ambCity,ambGarage,ambRainL,ambRainH,ambFair].forEach(function(a){
         if(a&&!a.paused) a.pause(); });
       return;
     }
     var driving=(typeof DriveSystem!=='undefined'&&DriveSystem.driving);
-    var carId=driving&&DriveSystem.veh?DriveSystem.veh.spec.id:'';
     /* radio file tracks replace the generative loop while driving */
     var station=(typeof RadioSystem!=='undefined')?RadioSystem.state().station:'Radio off';
     if(driving&&RADIO_TRACKS[station]){
@@ -20258,21 +20563,8 @@ var RemasterSystem=(function(){
       if(radioEl&&!radioEl.paused) radioEl.pause();
       if(station==='Radio off') radioStation='';
     }
-    /* engine layer, pitch follows rpm */
-    if(driving){
-      var track=ENGINE_TRACKS[carId]||'engine-hero';
-      if(track!==engineCar){
-        engineCar=track;
-        if(engineEl) engineEl.pause();
-        engineEl=mkAudio(track,true,0.30);
-      }
-      var rpm=0.3;
-      try{ rpm=Math.min(1,Math.abs(DriveSystem.state().speed||0)/38); }catch(e){}
-      engineEl.playbackRate=0.62+rpm*0.85;
-      setVol(engineEl,0.20+rpm*0.22);
-    } else setVol(engineEl,0);
     /* transitions */
-    if(driving&&!wasDriving){ sfx('sfx-ignition',0.55); sfx('sfx-door-close',0.4); }
+    if(driving&&!wasDriving) sfx('sfx-door-close',0.4); // the engine and its starter: EngineSound
     if(!driving&&wasDriving) sfx('sfx-door-close',0.5);
     wasDriving=driving;
     /* ambient beds by place + weather */
@@ -20318,8 +20610,7 @@ var RemasterSystem=(function(){
   if(document.readyState==='complete') scheduleBoot();
   else window.addEventListener('load',scheduleBoot);
   return { plant:addSkyDressing, state:function(){ return {loaded:loaded,failed:failed,queued:queue.length,
-      radioStation:radioStation,radioPlaying:!!(radioEl&&!radioEl.paused),
-      engineCar:engineCar}; },
+      radioStation:radioStation,radioPlaying:!!(radioEl&&!radioEl.paused)}; },
     sfx:sfx };
 })();
 window.__REMASTER__=RemasterSystem;
@@ -20506,6 +20797,7 @@ function frame(now){
     var steps=0, maxSteps=LowEndSystem.cosmeticHalfRate()?2:3;
     while(acc>=TICK-0.0015&&steps<maxSteps){ step(TICK,now/1000); acc-=TICK; steps++; if(softwareGL){ acc=0; break; } }
     if(acc>1/30) acc=1/30;
+    SimulationSystem.guard('engine-sound',function(){ EngineSound.update(steps*TICK); }); // once per picture is enough for the ear
   }catch(err){ ErrorGuard.report(err,'simulation'); acc=0; }
   // adaptive quality reads clean windows only — never judge the
   // device by frames it spent parsing a streamed model
